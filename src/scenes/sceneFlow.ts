@@ -63,7 +63,9 @@ export function watchScene(
   let pausedAt: number | undefined;
   let rotatePrompt: HTMLElement | undefined;
   const refresh = () => {
-    const landscape = window.innerWidth > window.innerHeight;
+    // Rotate prompt only on touch phones/tablets; desktop keeps the letterboxed portrait canvas.
+    const touchDevice = window.matchMedia?.("(pointer: coarse)").matches === true && navigator.maxTouchPoints > 0;
+    const landscape = touchDevice && window.innerWidth > window.innerHeight;
     if (landscape) rotatePrompt ??= showRotatePrompt();
     else if (rotatePrompt) {
       rotatePrompt.remove();
