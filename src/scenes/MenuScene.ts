@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { coinAmount, formatNumber, getLocale, plural, t } from "../i18n";
 import { audio } from "./audio/AudioBus";
-import { CoinPurchaseResult, type MenuShopItem, type Reward } from "../meta";
+import { CoinPurchaseResult, type MenuShopItem, type MilestoneReward, type Reward } from "../meta";
 import economy from "../meta/economy.json";
 import { showDailyReward } from "../ui/dailyRewardPopup";
 import { avatarFrame, MENU_ATLAS, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
@@ -329,7 +329,7 @@ export class MenuScene extends Phaser.Scene {
         if (!reward) { daily(); return; }
         refreshHud?.();
         updateRewardBadges();
-        showReward({ ...reward, lives: meta.state().lives - previousLives }, false);
+        showReward({ ...reward, lives: meta.state().lives - previousLives });
       }), once(daily), once(() => {}), reduceMotion));
       tile(SIDE_INSET, TILE_TOP, "shop", () => shop());
       tile(SIDE_INSET, TILE_TOP + TILE_STEP, "no_ads", () => offer("noAds"));
@@ -362,12 +362,11 @@ export class MenuScene extends Phaser.Scene {
       fitText(milestoneClaim, 13, MILESTONE_WIDTH);
       let milestonePulse: Phaser.Tweens.Tween | undefined;
       const enableMilestone = control(202, MILESTONE_Y, 244, 48, () => {
-        const previousLives = meta.state().lives;
         const reward = meta.claimMilestone();
         if (!reward) return;
         drawMilestone();
         refreshHud?.();
-        showReward({ ...reward, lives: meta.state().lives - previousLives }, true);
+        showReward(reward);
       });
       const drawMilestone = () => {
         const { nextMilestone, into, span, claimable } = meta.getMilestoneProgress();
@@ -413,17 +412,24 @@ export class MenuScene extends Phaser.Scene {
       const rewardGift = art("gift", 0, 0).setOrigin(0.5).setDisplaySize(22, 26).setVisible(false);
       let rewardFade: Phaser.Tweens.Tween | undefined;
       let rewardFly: Phaser.Tweens.Tween | undefined;
-      const showReward = (reward: Reward, milestone: boolean) => {
+      const showReward = (reward: Reward | MilestoneReward) => {
+        const milestone = "booster" in reward;
         audio.play("purchase_success");
         rewardFade?.remove();
         rewardFly?.remove();
         rewardGift.setVisible(false);
         fitText(rewardTitle.setText(t(milestone ? "milestone.collected" : "daily.collected")), 13, 212);
-        rewardText.setText([
-          reward.coins ? `+${coinAmount(reward.coins)}` : "",
-          reward.timeStock ? t("reward.time", { count: reward.timeStock, duration: t("amount.seconds", { count: economy.time.seconds }) }) : "",
-          reward.lives ? `+${reward.lives} ❤` : "",
-        ].filter(Boolean).join(", ") || t("shop.livesFull"));
+        if (milestone) {
+          rewardText.setText(reward.booster
+            ? t("milestone.booster", { count: reward.boosterCount, booster: t(`booster.${reward.booster}`) })
+            : `+${coinAmount(reward.coins)}`);
+        } else {
+          rewardText.setText([
+            reward.coins ? `+${coinAmount(reward.coins)}` : "",
+            reward.timeStock ? t("reward.time", { count: reward.timeStock, duration: t("amount.seconds", { count: economy.time.seconds }) }) : "",
+            reward.lives ? `+${reward.lives} ❤` : "",
+          ].filter(Boolean).join(", ") || t("shop.livesFull"));
+        }
         fitText(rewardText, 17, 212);
         toast.setAlpha(1).setVisible(true);
         rewardFade = this.tweens.add({

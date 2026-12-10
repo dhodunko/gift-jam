@@ -99,6 +99,10 @@ export interface MoveResult {
   spawned: GiftDef[];
 }
 
+export interface GiftRemoval {
+  giftIds: number[];
+}
+
 export enum GameEvent {
   MoveApplied = 0,  // payload: MoveResult
   Delivered = 1,    // payload: MoveResult
@@ -110,6 +114,8 @@ export enum GameEvent {
 /** What Core exposes. Created by `createGame(level)`; Core never imports Phaser or the DOM. */
 export interface Game {
   apply(move: Move): MoveResult;
+  removeGifts(giftIds: number[]): GiftRemoval;
+  isDeadlocked(): boolean;
   tick(dtSeconds: number): void;
   addTime(seconds: number): void;
   state(): GameState;

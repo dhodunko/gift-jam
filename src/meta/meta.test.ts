@@ -52,6 +52,8 @@ describe("save", () => {
       profile: { name: "Гравець", avatarIndex: 0 },
       wheel: { day: null, spinsUsed: 0 },
       dailyReward: { lastClaimDay: null, day: 0 },
+      boosters: { rocket: 0, freeze: 0, grinch: 0 },
+      boostersUnlocked: { rocket: false, freeze: false, grinch: false },
       milestonesClaimed: 0,
     });
 
@@ -778,8 +780,83 @@ describe("daily rewards", () => {
   });
 });
 
+describe("booster inventory", () => {
+  it("stores one-time unlock grants independently of counts and survives reloads", () => {
+    const store = campaignStore();
+    let meta = createMeta(store);
+    expect(meta.getBoosters()).toEqual({ rocket: 0, freeze: 0, grinch: 0 });
+    expect(meta.beginAttempt(4)).not.toBeNull();
+    expect(meta.state().boostersUnlocked).toEqual({ rocket: false, freeze: false, grinch: false });
+    meta.beginAttempt(5);
+    expect(meta.getBoosters()).toEqual({ rocket: 2, freeze: 0, grinch: 0 });
+    expect(meta.useBooster("rocket")).toBe(true);
+    expect(meta.useBooster("rocket")).toBe(true);
+    expect(meta.useBooster("rocket")).toBe(false);
+    meta = createMeta(store);
+    meta.beginAttempt(8);
+    expect(meta.getBoosters()).toEqual({ rocket: 0, freeze: 0, grinch: 0 });
+    meta.beginAttempt(9);
+    expect(meta.getBoosters()).toEqual({ rocket: 0, freeze: 2, grinch: 0 });
+    meta.beginAttempt(12);
+    expect(meta.state().boostersUnlocked.grinch).toBe(false);
+    meta.beginAttempt(13);
+    expect(meta.getBoosters()).toEqual({ rocket: 0, freeze: 2, grinch: 2 });
+    meta.grantBooster("rocket", 3);
+    meta.grantBooster("rocket", -2);
+    meta.grantBooster("rocket", 1.5);
+    const snapshot = meta.getBoosters();
+    snapshot.rocket = 100;
+    meta.state().boostersUnlocked.freeze = false;
+    expect(createMeta(store).getBoosters()).toEqual({ rocket: 3, freeze: 2, grinch: 2 });
+    expect(meta.state().boostersUnlocked.freeze).toBe(true);
+  });
+
+  it("normalizes partial saves and grants each crossed unlock only after a playable start", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+      version: 1, unlockedLevel: 12, boosters: { rocket: 0, freeze: -3, grinch: 4 },
+      boostersUnlocked: { rocket: true, freeze: "true" },
+    }) });
+    const meta = createMeta(store);
+    expect(meta.beginAttempt(13)).toBeNull();
+    expect(meta.state().boostersUnlocked.grinch).toBe(false);
+    expect(meta.getBoosters()).toEqual({ rocket: 0, freeze: 0, grinch: 4 });
+    expect(meta.useBooster("grinch")).toBe(true);
+    meta.beginAttempt(12);
+    expect(meta.getBoosters()).toEqual({ rocket: 0, freeze: 2, grinch: 3 });
+  });
+
+  it.each([
+    [0.399, null], [0.4, "rocket"], [0.6, "freeze"], [0.8, "grinch"], [0.999, "grinch"],
+  ] as const)("selects the weighted milestone reward at %s", (sample, kind) => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+      version: 1, firstClearRewarded: Array.from({ length: 15 }, (_, i) => i + 1),
+    }) });
+    const meta = createMeta(store);
+    meta.beginAttempt(16);
+    expect(meta.claimMilestone(() => NaN)).toBeNull();
+    expect(meta.claimMilestone(() => sample)).toEqual({ coins: kind ? 0 : 300, booster: kind, boosterCount: kind ? 1 : 0 });
+    const reloaded = createMeta(store);
+    if (kind) expect(reloaded.getBoosters()[kind]).toBe(3);
+    else expect(reloaded.state().coins).toBe(500);
+    expect(reloaded.claimMilestone()).toBeNull();
+  });
+
+  it("renormalizes weights when only rocket is unlocked and guarantees coins with none", () => {
+    for (const level of [4, 5]) {
+      const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+        version: 1, firstClearRewarded: Array.from({ length: 15 }, (_, i) => i + 1),
+      }) });
+      const meta = createMeta(store);
+      meta.beginAttempt(level);
+      const rng = vi.fn(() => 0.7);
+      expect(meta.claimMilestone(rng)?.booster).toBe(level === 5 ? "rocket" : null);
+      expect(rng).toHaveBeenCalledTimes(level === 5 ? 1 : 0);
+    }
+  });
+});
+
 describe("level milestones", () => {
-  const reward = { coins: 0, lives: 1, timeStock: 2 };
+  const reward = { coins: 300, booster: null, boosterCount: 0 };
 
   it("counts distinct clears and persists one claim at each threshold", () => {
     const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, lives: 2 }) });
@@ -792,23 +869,23 @@ describe("level milestones", () => {
     expect(meta.claimMilestone()).toBeNull();
     complete(meta, 15);
     expect(meta.getMilestoneProgress()).toMatchObject({ cleared: 15, into: 15, claimable: true });
-    expect(meta.claimMilestone()).toEqual(reward);
+    expect(meta.claimMilestone(() => 0)).toEqual(reward);
     expect(meta.claimMilestone()).toBeNull();
     meta = createMeta(store);
     expect(meta.claimMilestone()).toBeNull();
-    expect(meta.state()).toMatchObject({ lives: 3, timeStock: 2 });
+    expect(meta.state()).toMatchObject({ coins: 1250, lives: 2, timeStock: 0 });
     expect(meta.getMilestoneProgress()).toEqual({
       cleared: 15, nextMilestone: 30, into: 0, span: 15, claimable: false, claimedCount: 1,
     });
     for (let id = 16; id <= 30; id++) complete(meta, id);
     expect(meta.getMilestoneProgress()).toMatchObject({ cleared: 30, into: 15, claimable: true });
-    expect(meta.claimMilestone()).toEqual(reward);
+    expect(meta.claimMilestone(() => 0)).toEqual(reward);
     meta = createMeta(store);
     expect(meta.getMilestoneProgress()).toEqual({
       cleared: 30, nextMilestone: null, into: 0, span: 15, claimable: false, claimedCount: 2,
     });
     expect(meta.claimMilestone()).toBeNull();
-    expect(meta.state()).toMatchObject({ lives: 4, timeStock: 4 });
+    expect(meta.state()).toMatchObject({ coins: 2300, lives: 2, timeStock: 0 });
   });
 
   it("recovers milestone eligibility when saved claim counts exceed distinct clears", () => {
@@ -819,7 +896,7 @@ describe("level milestones", () => {
     const meta = createMeta(store);
     expect(meta.getMilestoneProgress()).toMatchObject({ claimedCount: 0, nextMilestone: 15 });
     complete(meta, 15);
-    expect(meta.claimMilestone()).toEqual(reward);
+    expect(meta.claimMilestone(() => 0)).toEqual(reward);
     expect(createMeta(store).claimMilestone()).toBeNull();
   });
 
@@ -830,10 +907,10 @@ describe("level milestones", () => {
     const meta = createMeta(store);
     expect(meta.getDailyReward()).toMatchObject({ day: 1, canClaim: true });
     expect(meta.getMilestoneProgress()).toMatchObject({ cleared: 30, nextMilestone: 15, claimable: true });
-    expect(meta.claimMilestone()).toEqual(reward);
+    expect(meta.claimMilestone(() => 0)).toEqual(reward);
     expect(meta.getMilestoneProgress()).toMatchObject({ nextMilestone: 30, claimable: true });
-    expect(meta.claimMilestone()).toEqual(reward);
-    expect(createMeta(store).state()).toMatchObject({ coins: 75, timeStock: 4, gameCompleted: true });
+    expect(meta.claimMilestone(() => 0)).toEqual(reward);
+    expect(createMeta(store).state()).toMatchObject({ coins: 675, timeStock: 0, gameCompleted: true });
   });
 });
 

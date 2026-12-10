@@ -1,9 +1,9 @@
 import { Board, copyGift } from "./board";
 import { GameEvent, GameStatus } from "../shared/types";
-import type { Game, GameState, LevelData, Move, MoveResult } from "../shared/types";
+import type { Game, GameState, GiftRemoval, LevelData, Move, MoveResult } from "../shared/types";
 
-export { Board } from "./board";
-export { solve } from "./solver";
+export { Board, giftsOfColor } from "./board";
+export { solve, solveFrom } from "./solver";
 
 function snapshot(state: GameState): GameState {
   return {
@@ -21,6 +21,8 @@ class CoreGame implements Game {
   private readonly timed: boolean;
   private readonly listeners: ((payload: unknown) => void)[][] = [[], [], [], [], []];
   private current: GameState;
+  private usedRemoval = false;
+  private deadlocked = false;
 
   constructor(level: LevelData) {
     this.board = new Board(level);
@@ -30,16 +32,41 @@ class CoreGame implements Game {
 
   apply(move: Move): MoveResult {
     const before = this.current;
-    const { state, result } = this.board.apply(before, move);
+    const transition = this.board.apply(before, move);
+    const { result } = transition;
+    const state = result.blocked ? before : this.checkDeadlock(transition.state);
     this.current = state;
     if (before.status !== GameStatus.Playing) return result;
 
     this.emitMove(GameEvent.MoveApplied, result);
     if (result.blocked) return result;
     if (result.exitId !== -1) this.emitMove(GameEvent.Delivered, result);
+    this.publishBoard(state);
+    return result;
+  }
+
+  removeGifts(giftIds: number[]): GiftRemoval {
+    const { state, result } = this.board.removeGifts(this.current, giftIds);
+    if (result.giftIds.length) {
+      this.usedRemoval = true;
+      this.current = this.checkDeadlock(state);
+      this.publishBoard(this.current);
+    }
+    return result;
+  }
+
+  isDeadlocked(): boolean { return this.deadlocked; }
+
+  private checkDeadlock(state: GameState): GameState {
+    if (!this.usedRemoval || state.status !== GameStatus.Playing || this.board.hasLegalMove(state)) return state;
+    this.deadlocked = true;
+    return { ...state, status: GameStatus.Lost };
+  }
+
+  private publishBoard(state: GameState): void {
     this.emitState(GameEvent.StateChanged, state);
     if (state.status === GameStatus.Won) this.emitState(GameEvent.LevelWon, state);
-    return result;
+    if (state.status === GameStatus.Lost) this.emitState(GameEvent.LevelLost, state);
   }
 
   tick(dtSeconds: number): void {
@@ -58,7 +85,7 @@ class CoreGame implements Game {
 
   addTime(seconds: number): void {
     const state = this.current;
-    if (!this.timed || (state.status !== GameStatus.Playing && state.status !== GameStatus.Lost) ||
+    if (this.deadlocked || !this.timed || (state.status !== GameStatus.Playing && state.status !== GameStatus.Lost) ||
         !Number.isFinite(seconds) || seconds <= 0) return;
 
     const timeLeft = state.timeLeft + seconds;

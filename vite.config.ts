@@ -5,6 +5,8 @@ export default defineConfig({
   base: "/gift-jam/",
   define: {
     "import.meta.env.VITE_HAS_MUSIC": existsSync("public/assets/audio/music.mp3"),
+    "import.meta.env.VITE_HAS_BOOSTER_ATLAS": existsSync("public/assets/boosters.png")
+      && existsSync("public/assets/boosters.json"),
     __BUILD__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? "dev"),
   },
   build: {

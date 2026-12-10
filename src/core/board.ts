@@ -1,6 +1,6 @@
 import { Axis, GameStatus, Side } from "../shared/types";
 import type {
-  Cell, ExitDef, GameState, GiftDef, GiftState, LevelData, Move, MoveResult,
+  Cell, ExitDef, GameState, GiftColor, GiftDef, GiftRemoval, GiftState, LevelData, Move, MoveResult,
 } from "../shared/types";
 
 const directions = [
@@ -14,6 +14,14 @@ export interface ReachablePlacement extends Cell {
 
 export function copyGift(gift: GiftDef): GiftDef {
   return gift.cells ? { ...gift, cells: gift.cells.map(cell => ({ ...cell })) } : { ...gift };
+}
+
+export function giftsOfColor(state: GameState, color: GiftColor): number[] {
+  const ids: number[] = [];
+  for (const gift of state.gifts) {
+    if (!gift.delivered && gift.color === color) ids.push(gift.id);
+  }
+  return ids;
 }
 
 interface ExitFace extends ExitDef {
@@ -103,6 +111,31 @@ export class Board {
       }
     }
     return placements;
+  }
+
+  hasLegalMove(state: GameState): boolean {
+    return state.gifts.some(gift => {
+      if (gift.delivered) return false;
+      const placements = this.reachable(state, gift.id);
+      return placements.length > 1 || (placements[0]?.exits.length ?? 0) > 0;
+    });
+  }
+
+  /** Clear the selected visible gifts as one board change. */
+  removeGifts(state: GameState, giftIds: number[]): { state: GameState; result: GiftRemoval } {
+    const result: GiftRemoval = { giftIds: [] };
+    if (state.status !== GameStatus.Playing) return { state, result };
+    const next = { ...state, remaining: state.remaining.slice(), gifts: state.gifts.slice() };
+    for (let index = 0; index < next.gifts.length; index++) {
+      const gift = next.gifts[index];
+      if (gift.delivered || !giftIds.includes(gift.id)) continue;
+      next.gifts[index] = { ...gift, delivered: true };
+      next.remaining[gift.color]--;
+      result.giftIds.push(gift.id);
+    }
+    if (!result.giftIds.length) return { state, result };
+    if (next.gifts.every(gift => gift.delivered)) next.status = GameStatus.Won;
+    return { state: next, result };
   }
 
   apply(state: GameState, move: Move): Transition {

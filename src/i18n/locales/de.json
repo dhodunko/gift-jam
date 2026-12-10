@@ -230,5 +230,12 @@
   "win.body": "Alle Geschenke sind geliefert.",
   "win.decorated": "Alle Geschenke sind geliefert.\n+{points}",
   "win.double": "Belohnung verdoppeln",
-  "win.title": "Level geschafft!"
+  "win.title": "Level geschafft!",
+  "booster.rocket": "Rakete",
+  "booster.freeze": "Frost",
+  "booster.grinch": "Grinch",
+  "booster.unlocked": "Neuer Booster!",
+  "cheats.addBoosters": "+3 pro Booster",
+  "cheats.unlockBoosters": "Alle Booster freischalten",
+  "milestone.booster": "+{count} · {booster}"
 }

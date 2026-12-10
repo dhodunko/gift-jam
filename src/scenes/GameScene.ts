@@ -8,7 +8,7 @@ import type { Board } from "../core/board";
 import { forcedLevelBackground, startLevelTiming } from "../cheats";
 import { playLevel } from "./playLevel";
 import { starsForClear } from "../core/stars";
-import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
+import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type GiftColor, type GiftRemoval, type LevelData, type Move, type MoveResult } from "../shared/types";
 import { GIFT_SCALE } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
@@ -16,7 +16,8 @@ import { SmoothDrag } from "./smoothDrag";
 import { HEIGHT, TIME_COST, TIME_GRANT, WIDTH, outward } from "./geometry";
 import { cameraScrollAtRest } from "./renderCamera";
 import { scenePorts, type Popup, type ScenePorts } from "./ports";
-import type { MenuClearReward } from "../meta";
+import { BOOSTER_KINDS, type MenuClearReward } from "../meta";
+import { BoosterBar, boosterBoardBottom, preloadBoosterAtlas } from "./boosters";
 import { color, frameFor, label, palette, sprite } from "./presentation";
 import { addWorkshopBackdrop, addWorkshopSnow, addWorkshopTree, LEVEL_BACKDROPS } from "./background";
 import { gameTrimTexture, workshopButton } from "./workshopControls";
@@ -56,6 +57,8 @@ interface Attempt {
   seconds: number;
   timeLeft: number;
   hidden: boolean;
+  boosters?: BoosterBar;
+  boostersEnabled: boolean;
   leaving: boolean;
   animating: boolean;
   terminal?: GameStatus;
@@ -80,8 +83,8 @@ interface Drag {
 
 const SNAP_MS = 80;
 const availableBackdrops = Object.keys(import.meta.glob("/public/assets/level_bg_*.png"));
-// 54 ambient flakes, 26 delivery sparks, 24 sack flakes and 96 stars.
-const PARTICLES = { ambient: 54, delivery: 26, sack: 24, win: 96 };
+// Booster levels reserve 46 live particles for their three FX pools.
+const PARTICLES = { ambient: 54, delivery: 26, sack: 24, win: 96, boosterAmbient: 30, boosterWin: 74 };
 
 export class GameScene extends Phaser.Scene {
   private attempt?: Attempt;
@@ -101,6 +104,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    preloadBoosterAtlas(this, this.levelId, scenePorts().meta.state().boostersUnlocked);
     const key = LEVEL_BACKDROPS[this.background];
     if (!this.textures.exists(key) && availableBackdrops.includes(`/public/assets/${key}.png`)) {
       this.load.image(key, `${import.meta.env.BASE_URL}assets/${key}.png`);
@@ -110,6 +114,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const id = this.levelId;
     const ports = scenePorts();
+    const previouslyUnlocked = ports.meta.state().boostersUnlocked;
     const metaId = ports.meta.beginAttempt(id);
     if (metaId === null) {
       this.finishTiming = undefined;
@@ -134,7 +139,7 @@ export class GameScene extends Phaser.Scene {
     const timerFill = this.add.rectangle(124, 104, 72, 2, theme.timerFill).setOrigin(0).setVisible(level.timeLimit > 0);
     const timer = label(this, 166, 88, "", 22, theme.ink).setStroke(theme.stroke, 3).setFontFamily("monospace");
     const timerWarning = label(this, 126, 88, "!", 16, "#fff4db").setVisible(false);
-    const board = new BoardView(this, level, this.background, reduceMotion);
+    const board = new BoardView(this, level, this.background, reduceMotion, boosterBoardBottom(save.boostersUnlocked));
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
     const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
     this.add.image(coinX - 58, 750, gameTrimTexture(this, "wallet", this.background)).setOrigin(0).setScale(1 / density);
@@ -154,11 +159,12 @@ export class GameScene extends Phaser.Scene {
       id, metaId, ports, game, level, board, rules, dialogs: new DialogFlow(() => {
         if (this.attempt !== attempt) return;
         attempt.lastTick = performance.now();
+        attempt.boosters?.suspend(attempt.hidden, attempt.dialogs.busy);
         board.setEntrancePaused(attempt.dialogs.busy || attempt.status !== GameStatus.Playing);
       }),
       timer, timerSlot, timerTrack, timerFill, urgent: false, timerWarning,
       balance, rewardCoin, feedback, flash, bump, timed: level.timeLimit > 0,
-      bumpRequested: false, bumpSounded: false,
+      bumpRequested: false, bumpSounded: false, boostersEnabled: BOOSTER_KINDS.some(kind => save.boostersUnlocked[kind]),
       status: GameStatus.Playing, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
@@ -172,6 +178,19 @@ export class GameScene extends Phaser.Scene {
           fontSize: 17, colors: theme.hud, ink: theme.ink, stroke: theme.stroke, run: () => this.buyTime(attempt),
         });
     }
+
+    attempt.boosters = new BoosterBar(this, ports.meta, {
+      board, timer, timerSlot, timed: attempt.timed, reduceMotion,
+      canUse: () => this.ready(attempt) && !this.drag,
+      settleTime: () => { this.tickTimer(attempt, true); return this.ready(attempt) && !this.drag; },
+      resumeClock: () => { attempt.lastTick = performance.now(); },
+      state: () => game.state(),
+      remove: ids => {
+        attempt.animating = true;
+        return game.removeGifts(ids);
+      },
+      finish: (result, colors) => this.finishBooster(attempt, result, colors),
+    }, save.boostersUnlocked, BOOSTER_KINDS.some(kind => save.boostersUnlocked[kind] && !previouslyUnlocked[kind]));
 
     const initial = game.state();
     for (const gift of initial.gifts) if (!gift.delivered) this.addGift(attempt, gift);
@@ -204,6 +223,7 @@ export class GameScene extends Phaser.Scene {
       attempt.hidden = hidden;
       attempt.lastTick = performance.now();
       this.clearDrag();
+      attempt.boosters?.suspend(hidden, attempt.dialogs.busy);
       for (const emitter of [attempt.delivery, attempt.snow, attempt.celebrate, attempt.snowfall]) {
         if (hidden) emitter?.pause();
         else emitter?.resume();
@@ -220,7 +240,7 @@ export class GameScene extends Phaser.Scene {
         const character = sprite(this, mascot, 345, 85).setDisplaySize(69, 69);
         // Put delayed decoration behind dialogs and the reward flash.
         character.setDepth(-1);
-        attempt.snowfall = addWorkshopSnow(this, PARTICLES.ambient, this.background);
+        attempt.snowfall = addWorkshopSnow(this, attempt.boostersEnabled ? PARTICLES.boosterAmbient : PARTICLES.ambient, this.background);
         if (!reduceMotion) this.tweens.add({
           targets: [tree.setAlpha(0), character.setAlpha(0), attempt.snowfall.setAlpha(0)],
           alpha: 1, duration: 110, ease: "Sine.Out",
@@ -259,7 +279,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private tickTimer(attempt: Attempt, flush: boolean): void {
-    if (!attempt.timed || attempt.status !== GameStatus.Playing) return;
+    if (!attempt.timed || attempt.boosters?.frozen || attempt.status !== GameStatus.Playing) return;
     const now = performance.now();
     const elapsed = (now - attempt.lastTick) / 1000;
     // Core publishes a detached board snapshot on tick. Update at HUD boundaries
@@ -304,7 +324,7 @@ export class GameScene extends Phaser.Scene {
 
   private addGift(attempt: Attempt, gift: GiftDef): Phaser.GameObjects.Image {
     return attempt.board.addGift(gift, (pointer, selected) => {
-      if (!this.ready(attempt) || this.drag || !pointer.primaryDown) return;
+      if (!this.ready(attempt) || this.drag || !pointer.primaryDown || attempt.boosters?.pickGift(selected.id)) return;
       const state = attempt.game.state();
       const current = state.gifts.find(candidate => candidate.id === selected.id);
       const image = attempt.board.gifts.get(selected.id);
@@ -494,6 +514,24 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private finishBooster(attempt: Attempt, result: GiftRemoval, colors: GiftColor[]): void {
+    if (this.attempt !== attempt) return;
+    for (const id of result.giftIds) {
+      attempt.board.gifts.get(id)?.destroy();
+      attempt.board.gifts.delete(id);
+    }
+    attempt.tutorial?.close();
+    attempt.tutorial = undefined;
+    const state = attempt.game.state();
+    for (const giftColor of colors) {
+      if (!isColorDone(state, giftColor)) continue;
+      const layer = attempt.board.layer;
+      if (!attempt.snow) layer.add(attempt.snow = this.emitter("snow", PARTICLES.sack));
+      attempt.board.retireColor(giftColor, attempt.snow);
+    }
+    this.movementDone(attempt);
+  }
+
   private movementDone(attempt: Attempt): void {
     if (this.attempt !== attempt) return;
     attempt.animating = false;
@@ -523,6 +561,12 @@ export class GameScene extends Phaser.Scene {
   private queueTerminal(attempt: Attempt, status: GameStatus): void {
     if (this.attempt !== attempt) return;
     this.clearDrag();
+    attempt.boosters?.cancelSelection();
+    if (status === GameStatus.Lost && attempt.game.isDeadlocked()) {
+      attempt.terminal = status;
+      this.showTerminal(attempt);
+      return;
+    }
     if (status === GameStatus.Lost) {
       audio.play("timer_timeout");
       this.time.delayedCall(SFX_DURATION.timer_timeout, () => {
@@ -565,9 +609,10 @@ export class GameScene extends Phaser.Scene {
       });
     }
     for (const belt of attempt.board.belts.values()) attempt.board.pose(belt, "cheer");
-    const celebrate = attempt.celebrate ??= this.emitter("star", PARTICLES.win);
-    celebrate.explode(48, WIDTH / 2 - 54, 385);
-    celebrate.explode(48, WIDTH / 2 + 54, 385);
+    const winParticles = attempt.boostersEnabled ? PARTICLES.boosterWin : PARTICLES.win;
+    const celebrate = attempt.celebrate ??= this.emitter("star", winParticles);
+    celebrate.explode(winParticles / 2, WIDTH / 2 - 54, 385);
+    celebrate.explode(winParticles / 2, WIDTH / 2 + 54, 385);
     this.flash(attempt, 0.24);
     audio.play("win_jingle", stars === 3 ? "perfect_win" : undefined);
     // Let the last conveyor clear the view before the result covers it.
@@ -591,8 +636,9 @@ export class GameScene extends Phaser.Scene {
 
   private showLose(attempt: Attempt): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
-    const hasStock = !attempt.timeUsed && meta.state().timeStock > 0;
-    const canReward = meta.canAd("time", id, Date.now());
+    const canContinue = !attempt.game.isDeadlocked();
+    const hasStock = canContinue && !attempt.timeUsed && meta.state().timeStock > 0;
+    const canReward = canContinue && meta.canAd("time", id, Date.now());
     dialogs.show(once => ui.showLose(this, canReward,
       once(() => this.finishLoss(attempt, true, canReward)),
       once(() => this.ad(attempt, "time", granted => {
@@ -661,6 +707,7 @@ export class GameScene extends Phaser.Scene {
     this.tickTimer(attempt, true);
     if (!this.ready(attempt)) return;
     this.clearDrag();
+    attempt.boosters?.cancelSelection();
     audio.pauseMusic(true);
     attempt.dialogs.show(once => attempt.ports.ui.showPause(this,
       once(() => audio.pauseMusic(false)), once(() => this.leave(attempt, "Game")),
@@ -672,6 +719,7 @@ export class GameScene extends Phaser.Scene {
     this.tickTimer(attempt, true);
     if (!this.ready(attempt)) return;
     this.clearDrag();
+    attempt.boosters?.cancelSelection();
     const { meta, ui } = attempt.ports;
     const seconds = meta.useTimeStock(attempt.metaId);
     if (seconds > 0) { this.grantTime(attempt, seconds); return; }

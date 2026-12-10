@@ -230,5 +230,12 @@
   "win.body": "Todos los regalos entregados.",
   "win.decorated": "Todos los regalos entregados.\n+{points}",
   "win.double": "Duplicar premio",
-  "win.title": "¡Nivel superado!"
+  "win.title": "¡Nivel superado!",
+  "booster.rocket": "Cohete",
+  "booster.freeze": "Congelación",
+  "booster.grinch": "Grinch",
+  "booster.unlocked": "¡Nuevo potenciador!",
+  "cheats.addBoosters": "+3 de cada potenciador",
+  "cheats.unlockBoosters": "Desbloquear todos los potenciadores",
+  "milestone.booster": "+{count} · {booster}"
 }

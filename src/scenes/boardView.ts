@@ -227,7 +227,7 @@ export class BoardView {
   private top = -FRAME_TEXTURE_PADDING;
   private bottom: number;
 
-  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground, reduceMotion: boolean) {
+  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground, reduceMotion: boolean, private readonly stageBottom = HEIGHT - 114) {
     this.width = boardWidth(level.grid) * CELL;
     this.height = level.grid.length * CELL;
     this.right = this.width + FRAME_TEXTURE_PADDING;
@@ -340,7 +340,7 @@ export class BoardView {
 
   layout(): void {
     const stageTop = 136;
-    const stageBottom = HEIGHT - 114;
+    const stageBottom = this.stageBottom;
     const scale = Math.min((WIDTH - (this.compactSides ? 22 : 32)) / (this.right - this.left),
       (stageBottom - stageTop) / (this.bottom - this.top));
     this.layer.setScale(scale).setPosition((WIDTH - (this.left + this.right) * scale) / 2,

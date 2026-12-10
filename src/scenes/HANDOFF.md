@@ -54,3 +54,7 @@ Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for a
 The board renderer bakes the thicker rim and shadow into the table texture, keyed by theme, grid and exit openings. Each dock has cached entrance art in its gift colour. The chevrons pause under dialogs, on win or loss, and during scene suspension. Reduced motion keeps them static. The mouth and chevrons fade with the dock when its colour is cleared.
 
 For Unity, slice `conveyor-entrances.png` by palette row (72 px tall). Each row contains the one-, two- and three-cell mouth sprites (128, 256 and 384 px wide by 64 px tall) followed by the 48 × 72 px chevrons. All face up at double resolution.
+
+## Boosters
+
+Game alone loads the optional `boosters` atlas on entry once a booster is unlocked. Generated textures cover missing frames and are cached across attempts. BoardView reserves a separate strip for the indicator and controls, plus the picker strip when Grinch is unlocked. The booster FX pools and other Game emitters share a 200-particle live budget.

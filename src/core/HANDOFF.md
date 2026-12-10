@@ -36,3 +36,10 @@ delivered. Legacy twist data is ignored.
   `[]`. `null` means exhaustion or a node cap that prevented a solution.
 - Replay each returned path through `createGame(level).apply()` and require
   `GameStatus.Won`.
+
+## Booster removals
+
+- `giftsOfColor(state, color)` returns the IDs of visible gifts of that colour.
+- `game.removeGifts(ids)` clears the selected gifts together and updates the remaining counts. The returned IDs drive the scene transition. Core publishes the normal state and terminal events. The drag count stays unchanged.
+- After the first removal, Core checks for a legal drag following each board change. A loss from a stuck board sets `game.isDeadlocked()` and adding time cannot revive it.
+- The solver skips cleared gifts. Use `solveFrom(board, puzzleState, maxNodes)` to search from the current board snapshot.

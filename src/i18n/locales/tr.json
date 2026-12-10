@@ -230,5 +230,12 @@
   "win.body": "Tüm hediyeler teslim edildi.",
   "win.decorated": "Tüm hediyeler teslim edildi.\n+{points}",
   "win.double": "Ödülü ikiye katla",
-  "win.title": "Seviye tamamlandı!"
+  "win.title": "Seviye tamamlandı!",
+  "booster.rocket": "Roket",
+  "booster.freeze": "Dondurma",
+  "booster.grinch": "Grinç",
+  "booster.unlocked": "Yeni güçlendirici!",
+  "cheats.addBoosters": "Her güçlendiriciden +3",
+  "cheats.unlockBoosters": "Tüm güçlendiricileri aç",
+  "milestone.booster": "+{count} · {booster}"
 }
