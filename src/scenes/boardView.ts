@@ -1,7 +1,8 @@
 import Phaser from "phaser";
-import { Axis, Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
+import { Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
+import { GIFT_SCALE, giftTexture } from "./giftTexture";
 import { boardWidth, exitFace, outward } from "./geometry";
-import { frameFor, sprite } from "./presentation";
+import { frameFor, palette, sprite } from "./presentation";
 
 export const CELL = 64;
 export const CONVEYOR_FAREWELL_MS = 720;
@@ -9,6 +10,8 @@ const RECEIVERS = ["sleigh-0", "sleigh-1", "sack-0", "sack-1"] as const;
 
 interface Belt {
   image: Phaser.GameObjects.Image;
+  plate?: Phaser.GameObjects.Graphics;
+  track?: Phaser.GameObjects.Graphics;
   elf: Phaser.GameObjects.Image;
   receiver: Phaser.GameObjects.Image;
   sleigh: boolean;
@@ -25,36 +28,43 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame, 
   ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, x, y, w, h);
 }
 
-function giftTexture(scene: Phaser.Scene, gift: GiftDef): string {
-  const atlas = imageFrame(scene, `gift-${gift.color}`);
-  const key = `${atlas.texture.key}-gift-${gift.color}-${gift.w}x${gift.h}-${gift.axis ?? Axis.Any}`;
+// Keep the colour badge upright while the belt and its chevrons face the exit.
+function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side: Side): string {
+  const frame = imageFrame(scene, `belt-${color}-${width}`);
+  const key = `${frame.texture.key}-dock-${color}-${width}-${side}`;
   if (scene.textures.exists(key)) return key;
-  const width = CELL * gift.w - 6;
-  const height = CELL * gift.h - 6;
-  const texture = scene.textures.createCanvas(key, width, height)!;
+  const w = width * CELL;
+  const texture = scene.textures.createCanvas(key, w * 2, CELL * 2)!;
   const ctx = texture.context;
-  // Spread the edge strips across a rectangular gift while keeping its central symbol square.
-  const sx = [0, atlas.cutWidth * 0.2, atlas.cutWidth * 0.8, atlas.cutWidth];
-  const sy = [0, atlas.cutHeight * 0.2, atlas.cutHeight * 0.8, atlas.cutHeight];
-  const dx = [0, width / 2 - 17.4, width / 2 + 17.4, width];
-  const dy = [0, height / 2 - 17.4, height / 2 + 17.4, height];
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      ctx.drawImage(atlas.source.image as CanvasImageSource, atlas.cutX + sx[col], atlas.cutY + sy[row],
-        sx[col + 1] - sx[col], sy[row + 1] - sy[row], dx[col], dy[row],
-        dx[col + 1] - dx[col], dy[row + 1] - dy[row]);
-    }
-  }
-  if (gift.axis === Axis.Horizontal || gift.axis === Axis.Vertical) {
-    ctx.fillStyle = "#231c25";
+  ctx.scale(2, 2);
+  ctx.fillStyle = "#805035";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, CELL, 5);
+  ctx.fill();
+  ctx.fillStyle = "#f5ce8b";
+  ctx.fillRect(2, 2, w - 4, CELL - 4);
+  drawFrame(ctx, frame, 1, 0, w - 2, CELL);
+  ctx.save();
+  ctx.translate(w / 2, CELL / 2);
+  ctx.rotate(-side * Math.PI / 2);
+  ctx.beginPath();
+  ctx.arc(0, 0, 19, 0, Math.PI * 2);
+  ctx.clip();
+  // Sample a larger central medallion without enlarging the rails or rollers.
+  drawFrame(ctx, frame, -w * 0.58, -CELL * 0.58, w * 1.16, CELL * 1.16);
+  ctx.restore();
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (const x of [13, w - 13]) {
     ctx.beginPath();
-    ctx.roundRect(5, 5, 19, 19, 5);
-    ctx.fill();
-    ctx.font = "bold 17px Arial";
-    ctx.fillStyle = "#fff5dc";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(gift.axis === Axis.Horizontal ? "↔" : "↕", 14.5, 14.5);
+    ctx.moveTo(x - 4, 18);
+    ctx.lineTo(x, 13);
+    ctx.lineTo(x + 4, 18);
+    ctx.strokeStyle = "#684035";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = "#fff3c8";
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
   texture.refresh();
   return key;
@@ -69,52 +79,115 @@ export class BoardView {
   private selected?: Phaser.GameObjects.Image;
   private readonly width: number;
   private readonly height: number;
+  private left = -8;
+  private right: number;
+  private top = -8;
+  private bottom: number;
 
   constructor(private readonly scene: Phaser.Scene, level: LevelData) {
     this.width = boardWidth(level.grid) * CELL;
     this.height = level.grid.length * CELL;
+    this.right = this.width + 8;
+    this.bottom = this.height + 8;
     this.layer = scene.add.container();
     this.cacheTable(level.grid);
-    for (const exit of level.exits) {
+    const docks = level.exits.flatMap(exit => {
       const face = exitFace(level.grid, exit);
-      if (face === undefined) continue;
+      if (face === undefined) return [];
       const direction = outward[exit.side];
       const along = (exit.offset + exit.width / 2) * CELL;
       const across = (face + 0.5) * CELL;
-      const x = direction.x ? across + direction.x * CELL * 0.68 : along;
-      const y = direction.y ? across + direction.y * CELL * 0.68 : along;
-      const image = sprite(scene, `belt-${exit.color}-${exit.width}`, x, y)
-        .setDisplaySize(exit.width * CELL - 5, CELL * 0.39).setAngle(exit.side * 90);
+      const x = direction.x ? across + direction.x * CELL : along;
+      const y = direction.y ? across + direction.y * CELL : along;
+      return [{ exit, direction, x, y, w: direction.x ? CELL : exit.width * CELL,
+        h: direction.y ? CELL : exit.width * CELL }];
+    });
+    for (const dock of docks) {
+      const { direction, exit } = dock;
+      let { x, y } = dock;
+      let plate: Phaser.GameObjects.Graphics | undefined;
+      let track: Phaser.GameObjects.Graphics | undefined;
+      // Two perpendicular exits can meet in the same missing corner cell.
+      // Extend both tracks through a shared mounting plate to separate their heads.
+      if (docks.some(other => other !== dock && Math.abs(other.x - x) < (other.w + dock.w) / 2
+        && Math.abs(other.y - y) < (other.h + dock.h) / 2)) {
+        plate = scene.add.graphics();
+        track = scene.add.graphics();
+        this.layer.addAt(plate, 1);
+        this.layer.add(track);
+        plate.fillStyle(0xb78152).fillRect(x - dock.w / 2, y - dock.h / 2, dock.w, dock.h);
+        const dx = direction.x * CELL / 2;
+        const dy = direction.y * CELL / 2;
+        track.lineStyle(7, 0x795234).lineBetween(x - dx, y - dy, x + dx, y + dy);
+        track.lineStyle(3, Phaser.Display.Color.HexStringToColor(palette(scene).giftColors[exit.color]).color)
+          .lineBetween(x - dx, y - dy, x + dx, y + dy);
+        x += direction.x * CELL;
+        y += direction.y * CELL;
+      }
+      const image = scene.add.image(x, y, beltTexture(scene, exit.color, exit.width, exit.side))
+        .setDisplaySize(exit.width * CELL, CELL).setAngle(exit.side * 90);
       // LevelData has no separate seed. Include the exit ID so ordering doesn't affect the choice.
       const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
       const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
       const sleigh = receiverFrame.startsWith("sleigh");
-      const outsideX = x + direction.x * CELL * 0.48;
-      const outsideY = y + direction.y * CELL * 0.48;
-      const tangentX = Math.abs(direction.y) * CELL;
-      const tangentY = Math.abs(direction.x) * CELL;
-      const elf = sprite(scene, "elf-idle", outsideX - tangentX * 0.27, outsideY - tangentY * 0.27)
-        .setDisplaySize(CELL * 0.43, CELL * 0.54);
-      const receiver = sprite(scene, receiverFrame, outsideX + tangentX * 0.27, outsideY + tangentY * 0.27)
-        .setDisplaySize(CELL * (sleigh ? 0.62 : 0.43), CELL * (sleigh ? 0.31 : 0.50))
+      const horizontalEdge = direction.y !== 0;
+      const halfW = (horizontalEdge ? exit.width : 1) * CELL / 2;
+      const halfH = (horizontalEdge ? 1 : exit.width) * CELL / 2;
+      this.left = Math.min(this.left, x - halfW - 5);
+      this.right = Math.max(this.right, x + halfW + 5);
+      this.top = Math.min(this.top, y - halfH - 5);
+      this.bottom = Math.max(this.bottom, y + halfH + 5);
+      const elf = sprite(scene, "elf-idle", 0, 0).setDisplaySize(CELL * 0.86, CELL * 1.08);
+      const receiver = sprite(scene, receiverFrame, 0, 0)
+        .setDisplaySize(CELL * (sleigh ? 1.24 : 0.86), CELL * (sleigh ? 0.62 : 1))
         .setFlipX(sleigh && exit.side === Side.Left);
       this.layer.add([image, receiver, elf]);
-      this.belts.set(exit.id, { image, elf, receiver, sleigh, color: exit.color, side: exit.side });
+      this.belts.set(exit.id, { image, plate, track, elf, receiver, sleigh, color: exit.color, side: exit.side });
     }
+    this.placeReceivers();
     this.selection = scene.add.graphics();
     this.layer.add(this.selection);
     this.layout();
   }
 
+  private placeReceivers(): void {
+    for (const upper of [true, false]) {
+      const edge = upper ? this.top : this.bottom;
+      const groups = [...this.belts.values()].filter(({ side, image }) =>
+        (side === Side.Top || ((side === Side.Left || side === Side.Right) && image.y <= this.height / 2)) === upper
+      ).sort((a, b) => a.image.x - b.image.x);
+      const slot = CELL * 1.94;
+      const capacity = Math.max(1, Math.floor((this.right - this.left) / slot));
+      for (let start = 0; start < groups.length; start += capacity) {
+        const row = groups.slice(start, start + capacity);
+        const y = edge + (upper ? -1 : 1) * (0.64 + Math.floor(start / capacity) * 1.13) * CELL;
+        let next = this.left;
+        row.forEach((belt, index) => {
+          const x = Phaser.Math.Clamp(belt.image.x - slot / 2, next, this.right - (row.length - index) * slot);
+          next = x + slot;
+          belt.elf.setPosition(x + CELL * 0.43, y);
+          belt.receiver.setPosition(x + slot - belt.receiver.displayWidth / 2, y + (CELL * 1.08 - belt.receiver.displayHeight) / 2);
+        });
+        this.top = Math.min(this.top, y - CELL * 0.54);
+        this.bottom = Math.max(this.bottom, y + CELL * 0.54);
+      }
+    }
+  }
+
   layout(): void {
     const { width, height } = this.scene.scale.gameSize;
-    const scale = Math.min(1.06, (width - 28) / (this.width + 2.1 * CELL),
-      (height - 322) / (this.height + 2.1 * CELL));
-    this.layer.setScale(scale).setPosition((width - this.width * scale) / 2, height / 2 - this.height * scale / 2 + 17);
+    const stageTop = 136;
+    const stageBottom = height - 114;
+    const scale = Math.min((width - 32) / (this.right - this.left),
+      (stageBottom - stageTop) / (this.bottom - this.top));
+    this.layer.setScale(scale).setPosition((width - (this.left + this.right) * scale) / 2,
+      (stageTop + stageBottom - (this.top + this.bottom) * scale) / 2);
   }
 
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
-    const image = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, giftTexture(this.scene, gift))
+    const frame = giftTexture(this.scene, gift, CELL);
+    const image = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name)
+      .setScale(GIFT_SCALE)
       .setOrigin(0).setInteractive({ useHandCursor: true });
     image.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
     this.layer.add(image);
@@ -133,7 +206,7 @@ export class BoardView {
     if (!selected) return;
     this.selected = selected;
     this.selection.lineStyle(4, 0xffe7ad, 1)
-      .strokeRoundedRect(selected.x, selected.y, selected.width, selected.height, 8);
+      .strokeRoundedRect(selected.x, selected.y, selected.displayWidth, selected.displayHeight, 8);
     for (const { image, color, side } of this.belts.values()) {
       if (color !== gift.color) continue;
       const vertical = side === Side.Left || side === Side.Right;
@@ -192,22 +265,41 @@ export class BoardView {
         },
       });
       this.scene.tweens.add({
-        targets: image, alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
-        onComplete: () => image.destroy(),
+        targets: [image, belt.plate, belt.track].filter(Boolean), alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
+        onComplete: () => {
+          image.destroy();
+          belt.plate?.destroy();
+          belt.track?.destroy();
+        },
       });
     }
   }
 
   pose(belt: Belt, pose: "idle" | "pack" | "cheer"): void {
     const { key, frame } = frameFor(this.scene, `elf-${pose}`);
-    belt.elf.setTexture(key, frame).setDisplaySize(CELL * 0.43, CELL * 0.54);
+    belt.elf.setTexture(key, frame).setDisplaySize(CELL * 0.86, CELL * 1.08);
   }
 
   private cacheTable(grid: string[]): void {
     const key = "workshop-table-current";
-    const texture = this.scene.textures.createCanvas(key, this.width, this.height)!;
+    const texture = this.scene.textures.createCanvas(key, this.width + 16, this.height + 16)!;
     const tile = imageFrame(this.scene, "tile");
     const hole = imageFrame(this.scene, "hole");
+    const ctx = texture.context;
+    ctx.translate(8, 8);
+    // Paint each molding layer across all cells before the next. Adjacent edges
+    // disappear under the tiles while islands and concave corners keep their rim.
+    for (const [padding, fill] of [[8, "#754631"], [6, "#bd8658"], [3, "#ffe1a6"]] as const) {
+      ctx.fillStyle = fill;
+      grid.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+          if (row[x] === " ") continue;
+          ctx.beginPath();
+          ctx.roundRect(x * CELL - padding, y * CELL - padding, CELL + 2 * padding, CELL + 2 * padding, padding);
+          ctx.fill();
+        }
+      });
+    }
     grid.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === "." || row[x] === "#") {
@@ -216,7 +308,7 @@ export class BoardView {
       }
     });
     texture.refresh();
-    const table = this.scene.add.image(0, 0, key).setOrigin(0);
+    const table = this.scene.add.image(-8, -8, key).setOrigin(0);
     this.layer.add(table);
     table.once(Phaser.GameObjects.Events.DESTROY, () => this.scene.textures.remove(key));
   }

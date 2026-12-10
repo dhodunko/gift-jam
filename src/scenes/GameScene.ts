@@ -1,11 +1,17 @@
 import Phaser from "phaser";
 import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
+import parcelsUrl from "./parcels.png";
+import parcelsData from "./parcels.json";
+import { GIFT_SCALE, PARCEL_ATLAS } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { Cues } from "./cues";
 import { LAST_LEVEL, TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
 import { scenePorts, type ClearReward, type Popup, type ScenePorts } from "./ports";
-import { backdrop, button, color, frameFor, label, palette, sprite } from "./presentation";
+import { color, frameFor, label, palette, sprite } from "./presentation";
+import backdropUrl from "./workshop-backdrop.png";
+import { addWorkshopBackground, BACKDROP } from "./background";
+import { paintPill, workshopButton, WORKSHOP_INK } from "./workshopControls";
 import { DialogFlow, watchScene } from "./sceneFlow";
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
@@ -20,6 +26,8 @@ interface Attempt {
   dialogs: DialogFlow;
   timer: Text;
   remaining: Text;
+  balance: Text;
+  rewardCoin: Phaser.GameObjects.Image;
   feedback: Text;
   flash: Phaser.GameObjects.Rectangle;
   delivery: Emitter;
@@ -59,6 +67,11 @@ export class GameScene extends Phaser.Scene {
     this.levelId = data.levelId ?? 1;
   }
 
+  preload(): void {
+    if (!this.textures.exists(PARCEL_ATLAS)) this.load.atlas(PARCEL_ATLAS, parcelsUrl, parcelsData);
+    if (!this.textures.exists(BACKDROP)) this.load.image(BACKDROP, backdropUrl);
+  }
+
   create(): void {
     const id = this.levelId;
     const ports = scenePorts();
@@ -67,14 +80,22 @@ export class GameScene extends Phaser.Scene {
     ports.meta.beginAttempt(id);
 
     this.cameras.main.setScroll(0, 0);
-    backdrop(this);
-    label(this, 33, 57, `Рівень ${id}`, 25, "#fff3db", "left");
-    const timer = label(this, 33, 106, "", 17, "#f0ce99", "left");
-    const remaining = label(this, 229, 106, "", 17);
+    const snowfall = addWorkshopBackground(this);
+    const trim = this.add.graphics();
+    paintPill(trim, 160, 91, 294, 54);
+    trim.lineStyle(1, 0xbf865b, 0.65).lineBetween(119, 75, 119, 107).lineBetween(201, 75, 201, 107);
+    label(this, 67, 91, `Рівень ${id}`, 19, WORKSHOP_INK);
+    const timer = label(this, 160, 91, "", 17, WORKSHOP_INK);
+    const remaining = label(this, 232, 91, "", 17, WORKSHOP_INK);
     const board = new BoardView(this, level);
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
-    sprite(this, mascot, 63, 767).setDisplaySize(69, 69);
-    const feedback = label(this, WIDTH / 2, 802, "", 16, "#ffd899");
+    sprite(this, mascot, 345, 85).setDisplaySize(69, 69);
+    const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
+    paintPill(trim, coinX, 774, 112, 44);
+    sprite(this, "coin", coinX - 28, 774).setDisplaySize(26, 26);
+    const balance = label(this, coinX + 10, 774, String(ports.meta.state().coins), 20, WORKSHOP_INK);
+    const rewardCoin = sprite(this, "coin", coinX - 28, 774).setDisplaySize(30, 30).setVisible(false);
+    const feedback = label(this, WIDTH / 2, 823, "", 16, "#512d29");
     const flash = this.add.rectangle(195, 422, 390, 844, 0xffe8a8).setAlpha(0).setScrollFactor(0);
     const delivery = this.emitter("spark", 56);
     const snow = this.emitter("snow", 32);
@@ -83,12 +104,14 @@ export class GameScene extends Phaser.Scene {
 
     const attempt: Attempt = {
       id, ports, game, level, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
-      timer, remaining, feedback, flash, delivery, snow, celebrate, cues: new Cues(), timed: level.timeLimit > 0,
+      timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, cues: new Cues(), timed: level.timeLimit > 0,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
-    button(this, 322, 57, 74, "Пауза", () => this.pause(attempt));
-    if (attempt.timed) button(this, WIDTH / 2, 767, 130, "+30 с", () => this.buyTime(attempt));
+    workshopButton(this, 283, 91, 42, 42, "Ⅱ", { style: "red", run: () => this.pause(attempt) });
+    if (attempt.timed) workshopButton(this, 252, 774, 170, 46, `⏱ +30 с  ·  🪙 ${TIME_COST}`, {
+      fontSize: 17, run: () => this.buyTime(attempt),
+    });
 
     const initial = game.state();
     for (const gift of initial.gifts) if (!gift.delivered) this.addGift(attempt, gift);
@@ -128,7 +151,7 @@ export class GameScene extends Phaser.Scene {
       attempt.lastTick = performance.now();
       this.clearDrag();
       attempt.cues.suspend(hidden);
-      for (const emitter of [delivery, snow, celebrate]) {
+      for (const emitter of [delivery, snow, celebrate, snowfall]) {
         if (hidden) emitter.pause();
         else emitter.resume();
       }
@@ -177,14 +200,14 @@ export class GameScene extends Phaser.Scene {
     const seconds = Math.ceil(state.timeLeft);
     if (seconds !== attempt.seconds) {
       attempt.seconds = seconds;
-      attempt.timer.setText(attempt.timed ? `Час  ${seconds} с` : "Без таймера");
-      attempt.timer.setColor(attempt.timed && seconds <= 5 ? "#ffb49e" : "#f0ce99");
+      attempt.timer.setText(attempt.timed ? `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "⏱ ∞");
+      attempt.timer.setColor(attempt.timed && seconds <= 5 ? "#a52d33" : WORKSHOP_INK);
     }
     let count = 0;
     for (let index = 0; index < state.remaining.length; index++) count += state.remaining[index];
     if (count !== attempt.count) {
       attempt.count = count;
-      attempt.remaining.setText(`Залишилось  ${count}`);
+      attempt.remaining.setText(`🎁 ${count}`);
     }
   }
 
@@ -198,6 +221,10 @@ export class GameScene extends Phaser.Scene {
       if (!this.ready(attempt) || this.drag || !pointer.primaryDown) return;
       this.drag = { pointerId: pointer.id, gift: selected, x: pointer.x, y: pointer.y, sent: false };
       attempt.board.highlight(selected);
+      const image = attempt.board.gifts.get(selected.id)!;
+      this.tweens.killTweensOf(image);
+      image.setScale(GIFT_SCALE);
+      this.tweens.add({ targets: image, scale: 1.055 * GIFT_SCALE, duration: 70, yoyo: true, ease: "Sine.easeOut" });
       if (attempt.ports.meta.state().settings.sfx) attempt.cues.unlock();
     });
   }
@@ -231,6 +258,8 @@ export class GameScene extends Phaser.Scene {
   private animateMove(attempt: Attempt, result: MoveResult): void {
     const image = attempt.board.gifts.get(result.giftId);
     if (!image) return;
+    this.tweens.killTweensOf(image);
+    image.setScale(GIFT_SCALE);
     attempt.animating = true;
     if (result.blocked) {
       this.tweens.add({
@@ -355,6 +384,19 @@ export class GameScene extends Phaser.Scene {
     if (terminal === GameStatus.Lost) { this.showLose(attempt); return; }
     if (attempt.reward) return;
     attempt.reward = attempt.ports.meta.clear(attempt.id);
+    if (attempt.reward.coins > 0) {
+      const coin = attempt.rewardCoin;
+      const endX = coin.x;
+      const endY = coin.y;
+      coin.setPosition(WIDTH / 2, 400).setVisible(true).setDepth(2);
+      this.tweens.add({
+        targets: coin, x: endX, y: endY, duration: 540, ease: "Cubic.easeIn",
+        onComplete: () => {
+          coin.setVisible(false);
+          attempt.balance.setText(String(attempt.ports.meta.state().coins));
+        },
+      });
+    }
     for (const belt of attempt.board.belts.values()) attempt.board.pose(belt, "cheer");
     attempt.celebrate.explode(48, WIDTH / 2 - 54, 385);
     attempt.celebrate.explode(48, WIDTH / 2 + 54, 385);
@@ -371,7 +413,10 @@ export class GameScene extends Phaser.Scene {
       reward.canDouble && meta.canAd("double", id, Date.now()),
       once(() => this.advance(attempt)),
       once(() => this.ad(attempt, "double", granted => {
-        if (granted) attempt.reward = { ...reward, coins: reward.coins * 2, canDouble: false };
+        if (granted) {
+          attempt.reward = { ...reward, coins: reward.coins * 2, canDouble: false };
+          attempt.balance.setText(String(meta.state().coins));
+        }
         this.showWin(attempt);
       }))));
   }
@@ -435,7 +480,10 @@ export class GameScene extends Phaser.Scene {
     this.clearDrag();
     const { meta, ui } = attempt.ports;
     attempt.dialogs.show(once => ui.showPurchaseConfirm(this, `+30 с за ${TIME_COST} монет`, once(() => {
-      if (meta.buyTime()) attempt.game.addTime(TIME_GRANT);
+      if (meta.buyTime()) {
+        attempt.game.addTime(TIME_GRANT);
+        attempt.balance.setText(String(meta.state().coins));
+      }
       else {
         attempt.feedback.setText("Недостатньо монет");
         attempt.feedbackTimer?.remove(false);
