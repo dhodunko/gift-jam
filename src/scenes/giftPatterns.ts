@@ -1,20 +1,27 @@
-import { GiftColor } from "../shared/types";
+import type { GiftColor, LevelData } from "../shared/types";
 
-const PATTERN_VERSION = "tone-on-tone-v1";
 const LIGHTNESS_DELTA = 15;
 const STROKE_WIDTH = 2.5;
 
-// Variant 1 uses opaque ink. Space out the widened strokes for the half-scale board.
-export const GIFT_PATTERNS = {
-  [GiftColor.Red]: { kind: "stripes", xPeriod: 24, yPeriod: 24, stroke: STROKE_WIDTH },
-  [GiftColor.Blue]: { kind: "dots", xPeriod: 12, yPeriod: 12, radius: 2.45 },
-  [GiftColor.Green]: { kind: "diamonds", xPeriod: 12, yPeriod: 12, halfWidth: 3.3, halfHeight: 4 },
-  [GiftColor.Gold]: { kind: "waves", xPeriod: 16, yPeriod: 20, stroke: STROKE_WIDTH, rise: 4 },
-  [GiftColor.Purple]: { kind: "zigzags", xPeriod: 16, yPeriod: 20, stroke: STROKE_WIDTH, rise: 5 },
-} as const;
+// Space out the opaque strokes for the half-scale board.
+export const GIFT_PATTERNS = [
+  { kind: "stripes", xPeriod: 24, yPeriod: 24, stroke: STROKE_WIDTH },
+  { kind: "dots", xPeriod: 12, yPeriod: 12, radius: 2.45 },
+  { kind: "diamonds", xPeriod: 12, yPeriod: 12, halfWidth: 3.3, halfHeight: 4 },
+  { kind: "waves", xPeriod: 16, yPeriod: 20, stroke: STROKE_WIDTH, rise: 4 },
+  { kind: "zigzags", xPeriod: 16, yPeriod: 20, stroke: STROKE_WIDTH, rise: 5 },
+] as const;
 
-export function patternTextureKey(base: string): string {
-  return `${base}-${PATTERN_VERSION}`;
+// Cycle through the motifs within each colour in stable gift ID order.
+export function giftPatternIndices(level: Pick<LevelData, "id" | "gifts">): ReadonlyMap<number, number> {
+  const indices = new Map<number, number>();
+  const nextByColor = new Map<GiftColor, number>();
+  for (const gift of [...level.gifts].sort((a, b) => a.id - b.id)) {
+    const index = nextByColor.get(gift.color) ?? (level.id + gift.id) % GIFT_PATTERNS.length;
+    indices.set(gift.id, index);
+    nextByColor.set(gift.color, (index + 1) % GIFT_PATTERNS.length);
+  }
+  return indices;
 }
 
 export function patternInk(hex: string): string {
@@ -41,9 +48,9 @@ export function patternRepeat(offset: number, length: number, period: number) {
   return { start: (Math.floor(offset / period) - 1) * period, end: offset + length + period };
 }
 
-export function drawPattern(ctx: CanvasRenderingContext2D, color: GiftColor, paper: string,
+export function drawPattern(ctx: CanvasRenderingContext2D, patternIndex: number, paper: string,
                             width: number, height: number, offsetX = 0, offsetY = 0): void {
-  const motif = GIFT_PATTERNS[color];
+  const motif = GIFT_PATTERNS[patternIndex];
   const path = new Path2D();
   const rows = patternRepeat(offsetY, height, motif.yPeriod);
   if (motif.kind === "stripes") {

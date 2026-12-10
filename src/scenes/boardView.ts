@@ -4,6 +4,7 @@ import { forcedLevelBackground } from "../cheats";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { Side, type Cell, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
+import { giftPatternIndices } from "./giftPatterns";
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
 import { HEIGHT, WIDTH, boardWidth, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
@@ -196,8 +197,8 @@ function selectionTexture(scene: Phaser.Scene, gift: GiftDef, shadow: boolean): 
   return key;
 }
 
-function prepareGift(scene: Phaser.Scene, gift: GiftDef): void {
-  giftTexture(scene, gift, CELL);
+function prepareGift(scene: Phaser.Scene, gift: GiftDef, patternIndex: number): void {
+  giftTexture(scene, gift, CELL, patternIndex);
   selectionTexture(scene, gift, false);
   selectionTexture(scene, gift, true);
 }
@@ -206,13 +207,14 @@ export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): voi
   const variant = forcedLevelBackground() ?? backgroundForLevel(level.id);
   const density = Math.max(2, Math.ceil(scene.cameras.main.zoom));
   const colors = palette(scene).giftColors;
-  for (const { exit, mouthWidth } of boardGeometry(level).docks) {
+  const { docks, giftPatterns } = boardGeometry(level);
+  for (const { exit, mouthWidth } of docks) {
     beltTexture(scene, exit.color, exit.width);
-    entranceTextures(scene, mouthWidth, exit.color, colors[exit.color], density, variant);
-    giftTexture(scene, { id: 0, color: exit.color, x: 0, y: 0, w: 1, h: 1 }, CELL);
+    entranceTextures(scene, mouthWidth, colors[exit.color], density, variant);
+    frameFor(scene, `gift-${exit.color}`);
   }
   for (const gift of level.gifts) {
-    prepareGift(scene, gift);
+    prepareGift(scene, gift, giftPatterns.get(gift.id)!);
     axisArrowTexture(scene, gift, CELL);
   }
 }
@@ -247,7 +249,7 @@ function deriveBoardGeometry(level: LevelData) {
       h: direction.y ? CELL : exit.width * CELL, mouthWidth: (end - start) * CELL, mouthX: direction.x ? edge * CELL : along,
       mouthY: direction.y ? edge * CELL : along };
   });
-  return { compactSides, docks, gaps, segments: frameSegments(gaps, CELL) };
+  return { compactSides, docks, gaps, segments: frameSegments(gaps, CELL), giftPatterns: giftPatternIndices(level) };
 }
 
 export class BoardView {
@@ -256,6 +258,7 @@ export class BoardView {
   private readonly parcels: Parcel[] = [];
   readonly belts = new Map<number, Belt>();
   private readonly rimPatches: { image: Phaser.GameObjects.Image; exitIds: number[] }[];
+  private readonly giftPatterns: ReadonlyMap<number, number>;
   private readonly frameProgress = new Map<number, number>();
   private giftOutline: Phaser.GameObjects.Image;
   private giftShadow: Phaser.GameObjects.Image;
@@ -283,7 +286,8 @@ export class BoardView {
     const table = tableTexture(scene, level, variant);
     this.layer.add(scene.add.image(-FRAME_TEXTURE_PADDING, -FRAME_TEXTURE_PADDING, table, "table").setOrigin(0).setScale(1 / tableDensity));
     const colors = palette(scene).giftColors;
-    const { compactSides, docks, segments } = boardGeometry(level);
+    const { compactSides, docks, segments, giftPatterns } = boardGeometry(level);
+    this.giftPatterns = giftPatterns;
     this.rimPatches = segments.map(({ x, y, exitIds }, index) => {
       const image = scene.add.image(x, y, table, `rim-${index}`).setOrigin(0).setScale(1 / tableDensity).setVisible(false);
       this.layer.add(image);
@@ -328,13 +332,13 @@ export class BoardView {
       const receiverArt = sprite(scene, receiverFrame, 0, 0)
         .setDisplaySize(CELL * (sleigh ? 1.24 : 0.86), CELL * (sleigh ? 0.62 : 1))
         .setFlipX(sleigh && exit.side === Side.Left);
-      const parcelFrame = giftTexture(scene, { id: 0, color: exit.color, x: 0, y: 0, w: 1, h: 1 }, CELL);
+      const parcelSize = (CELL - 6) * 0.35;
       const parcels = receiverParcelLayout(MAX_RECEIVER_PARCELS, sleigh, receiverArt.flipX).map(({ x, y }) =>
-        scene.add.image(x, y, parcelFrame.texture.key, parcelFrame.name).setScale(GIFT_SCALE * 0.35).setVisible(false));
+        sprite(scene, `gift-${exit.color}`, x, y).setDisplaySize(parcelSize, parcelSize).setVisible(false));
       const receiver = scene.add.container(0, 0, [receiverArt, ...parcels])
         .setSize(receiverArt.displayWidth, receiverArt.displayHeight);
       const { mouthX, mouthY } = dock;
-      const art = entranceTextures(scene, dock.mouthWidth, exit.color, colors[exit.color], density, variant);
+      const art = entranceTextures(scene, dock.mouthWidth, colors[exit.color], density, variant);
       const mouth = scene.add.image(mouthX, mouthY, art.mouth).setAngle(exit.side * 90).setScale(1 / density);
       const mouthGlow = scene.add.image(mouthX, mouthY, art.glow)
         .setAngle(exit.side * 90).setScale(1 / density).setAlpha(0.76).setVisible(false);
@@ -433,7 +437,7 @@ export class BoardView {
   }
 
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Parcel {
-    const frame = giftTexture(this.scene, gift, CELL);
+    const frame = giftTexture(this.scene, gift, CELL, this.giftPatterns.get(gift.id)!);
     const face = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name).setOrigin(0);
     const arrows = axisArrowTexture(this.scene, gift, CELL);
     const image = arrows ? new AxisParcel(this.scene, face, arrows, gift, CELL, this.reduceMotion) : face.setScale(GIFT_SCALE);

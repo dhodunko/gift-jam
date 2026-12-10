@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
-import { Side, type ExitDef, type GiftColor } from "../shared/types";
+import { Side, type ExitDef } from "../shared/types";
 import { exitFace, outward } from "./geometry";
-import { drawPattern, patternTextureKey } from "./giftPatterns";
 import type { LevelBackground } from "./levelBackground";
 import { BOARD_THEMES } from "./boardTheme";
 
@@ -68,9 +67,9 @@ export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[],
 }
 
 // Art is authored facing up, like the belts. Bake colour into it for Canvas as well as WebGL.
-export function entranceTextures(scene: Phaser.Scene, width: number, giftColor: GiftColor, color: string,
+export function entranceTextures(scene: Phaser.Scene, width: number, color: string,
                                  density: number, variant: LevelBackground) {
-  const mouth = patternTextureKey(`board-mouth-${variant}-${width}-${giftColor}-${color}-${density}`);
+  const mouth = `board-mouth-${variant}-${width}-${color}-${density}`;
   if (!scene.textures.exists(mouth)) {
     const texture = scene.textures.createCanvas(mouth, width * density, 32 * density)!;
     const ctx = texture.context;
@@ -84,15 +83,6 @@ export function entranceTextures(scene: Phaser.Scene, width: number, giftColor: 
     ctx.globalAlpha = 0.55;
     ctx.fillStyle = glow;
     ctx.fillRect(-1, -1, 2, 2);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(7, 3);
-    ctx.beginPath();
-    ctx.roundRect(0, 0, width - 14, 13, 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.clip();
-    drawPattern(ctx, giftColor, color, width - 14, 13);
     ctx.restore();
     for (const x of [0, width - 6]) {
       ctx.fillStyle = "#292232";

@@ -1,10 +1,34 @@
-import { describe, expect, it } from "vitest";
+import type Phaser from "phaser";
+import { describe, expect, it, vi } from "vitest";
 import { GiftColor, Side, type ExitDef } from "../shared/types";
-import { frameGaps, frameSegments } from "./boardFrame";
+import { entranceTextures, frameGaps, frameSegments } from "./boardFrame";
 
 function exit(side: Side, offset: number, width: number, id = 1): ExitDef {
   return { id, color: GiftColor.Red, side, offset, width };
 }
+
+it("paints and caches plain entrance textures by colour without a pattern strip", () => {
+  const gradient = { addColorStop: vi.fn() };
+  const ctx = {
+    scale: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn(), fillRect: vi.fn(),
+    createRadialGradient: vi.fn(() => gradient), createLinearGradient: vi.fn(() => gradient),
+  };
+  const cached = new Set<string>();
+  const createCanvas = vi.fn((key: string) => {
+    cached.add(key);
+    return { context: ctx, refresh: vi.fn() };
+  });
+  const scene = { textures: { exists: (key: string) => cached.has(key), createCanvas } } as unknown as Phaser.Scene;
+
+  const red = entranceTextures(scene, 64, "#D74D59", 2, "warm");
+  expect(createCanvas.mock.calls).toEqual([[red.mouth, 128, 64], [red.glow, 128, 32]]);
+  expect(ctx.fillRect).toHaveBeenCalledTimes(8);
+  expect(entranceTextures(scene, 64, "#D74D59", 2, "warm")).toEqual(red);
+  expect(createCanvas).toHaveBeenCalledTimes(2);
+  const blue = entranceTextures(scene, 64, "#3188BB", 2, "warm");
+  expect(blue.mouth).not.toBe(red.mouth);
+  expect(blue.glow).not.toBe(red.glow);
+});
 
 describe("board frame gaps", () => {
   const grid = [".....", ".....", ".....", "....."];

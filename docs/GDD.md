@@ -4,7 +4,7 @@ Full version: `docs/GDD.html`. Decisions: `DECISIONS.md`. Sketches: `docs/sketch
 
 1. Santa's workshop: gifts got mixed up on a grid table; elves wait at conveyors on the edges.
 2. Drag a gift horizontally or vertically; it slides until it hits something. No rotation, no diagonals.
-3. Each conveyor has a colour, a matching gift pattern and a width of 1 or 2 cells. Picking up a gift highlights the entrances it can reach.
+3. Each conveyor has a colour and a width of 1 or 2 cells. Tone-on-tone patterns decorate the gifts. Picking up a gift highlights the entrances it can reach.
 4. A gift exits only through a conveyor of its colour and only if it is not wider than the conveyor; a foreign exit is a wall.
 5. Win: all gifts delivered. Lose: timer runs out. Level 1 has no timer and is an interactive tutorial.
 6. Boards may have holes, cut corners, L/plus shapes or two separate parts.
