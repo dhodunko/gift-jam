@@ -10,12 +10,15 @@ export interface SaveStore {
 export interface MetaSaveData extends SaveData {
   lives: number;
   decorationPoints: number;
+  placedDecorationStage: number;
   gameCompleted: boolean;
   timeStock: number;
   settings: SaveData["settings"] & { reduceMotion: boolean };
   profile: { name: string; avatarIndex: number };
   wheel: { day: number | null; spinsUsed: number };
 }
+
+type StoredSave = Omit<MetaSaveData, "decorationPoints"> & { earnedDecorationPoints: number };
 
 export const SAVE_KEY = "gift-jam/save/v1";
 export const INTERSTITIAL_KEY = "gift-jam/interstitial/v1";
@@ -82,13 +85,18 @@ export function readRecord(store: SaveStore, key: string): {
 export function writeRecord(
   store: SaveStore,
   key: string,
-  data: MetaSaveData | InterstitialRecord,
+  data: StoredSave | InterstitialRecord,
 ): void {
   try {
     store.setItem(key, JSON.stringify(data));
   } catch {
     // Keep the committed session state when storage is denied or full.
   }
+}
+
+export function writeSave(store: SaveStore, save: MetaSaveData): void {
+  const { decorationPoints, ...fields } = save;
+  writeRecord(store, SAVE_KEY, { ...fields, earnedDecorationPoints: decorationPoints });
 }
 
 export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
@@ -115,7 +123,18 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   const wheel = asRecord(data.wheel);
   const day = count(wheel.day, -1);
   const avatarIndex = count(profile.avatarIndex, menu.profile.defaultAvatarIndex);
-  const { lives } = economy.demoBalance;
+  const { lives, decoration } = economy.demoBalance;
+  const legacyPoints = count(data.decorationPoints, -1);
+  const savedPoints = count(data.earnedDecorationPoints, -1);
+  const decorationPoints = legacyPoints >= 0 ? legacyPoints
+    : savedPoints >= 0 ? savedPoints : firstClearRewarded.length * economy.firstClear.decorationPoints;
+  const earnedStage = Math.min(decoration.maxStage, Math.floor(decorationPoints / decoration.pointsPerStage));
+  // The existing cheat panel writes decorationPoints and reloads. In a migrated
+  // record that field is an override, even if it equals the current points total.
+  // Before placement was saved, the menu displayed every earned stage.
+  const previousStage = savedPoints < 0 ? earnedStage : 0;
+  const placedDecorationStage = legacyPoints >= 0 && savedPoints >= 0
+    ? earnedStage : Math.min(earnedStage, count(data.placedDecorationStage, previousStage));
   return {
     version: VERSION,
     unlockedLevel,
@@ -130,7 +149,8 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     },
     firstClearRewarded,
     lives: Math.min(lives.max, count(data.lives, lives.initial)),
-    decorationPoints: count(data.decorationPoints, firstClearRewarded.length * economy.firstClear.decorationPoints),
+    decorationPoints,
+    placedDecorationStage,
     gameCompleted: stars[lastLevel] > 0,
     timeStock: count(data.timeStock, 0),
     profile: {

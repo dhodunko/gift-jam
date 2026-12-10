@@ -12,6 +12,7 @@ import {
   normalizeSave,
   readRecord,
   writeRecord,
+  writeSave,
 } from "./storage";
 import type { InterstitialRecord, MetaSaveData, SaveStore } from "./storage";
 
@@ -56,12 +57,12 @@ export interface MenuShopItem extends ShopItem {
 
 export interface MenuClearReward extends ClearReward {
   decorationPoints: number;
-  stageUp: boolean;
 }
 
 export interface DecorationProgress {
   points: number;
   stage: number;
+  pendingStage: number | null;
   progressToNext: { have: number; need: number };
   completedLabel: string | null;
 }
@@ -129,6 +130,8 @@ export interface MenuMeta extends Meta {
   beginLossInterstitial(attemptId: number, nowMs: number): boolean;
   clear(levelId: number): MenuClearReward;
   decoration(): DecorationProgress;
+  canPlaceDecoration(): boolean;
+  placeDecoration(): number | null;
   difficulty(levelId: number): LevelDifficulty | null;
   buyLives(): CoinPurchaseResult;
   buyTimeStock(): CoinPurchaseResult;
@@ -193,6 +196,9 @@ class OfflineMeta implements MenuMeta {
     const saveRecord = readRecord(store, SAVE_KEY);
     this.save = normalizeSave(saveRecord.data);
     this.saveWritable = saveRecord.writable;
+    if (saveRecord.data.earnedDecorationPoints === undefined || saveRecord.data.decorationPoints !== undefined) {
+      this.persistSave();
+    }
 
     const impressionRecord = readRecord(store, INTERSTITIAL_KEY);
     this.lastImpression = normalizeInterstitial(impressionRecord.data);
@@ -267,14 +273,13 @@ class OfflineMeta implements MenuMeta {
 
   clear(levelId: number): MenuClearReward {
     const attempt = this.attempt;
-    const noReward = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0, stageUp: false };
+    const noReward = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0 };
     if (!attempt || attempt.levelId !== levelId || attempt.cleared) {
       return noReward;
     }
     attempt.cleared = true;
     if (this.save.stars[levelId] !== 0) return noReward;
 
-    const stageBefore = this.decorationStage();
     const { coins, stars, decorationPoints } = economy.firstClear;
     this.creditCoins(coins);
     this.save.decorationPoints = Math.min(Number.MAX_SAFE_INTEGER, this.save.decorationPoints + decorationPoints);
@@ -286,22 +291,35 @@ class OfflineMeta implements MenuMeta {
     this.save.gameCompleted = levelId === economy.campaign.lastLevel;
     attempt.pendingDouble = true;
     this.persistSave();
-    return { coins, stars, canDouble: true, decorationPoints, stageUp: this.decorationStage() > stageBefore };
+    return { coins, stars, canDouble: true, decorationPoints };
   }
 
   decoration(): DecorationProgress {
     const points = this.save.decorationPoints;
-    const stage = this.decorationStage();
+    const stage = this.save.placedDecorationStage;
     const finished = stage === decoration.maxStage;
     return {
       points,
       stage,
+      pendingStage: this.canPlaceDecoration() ? stage + 1 : null,
       progressToNext: finished ? { have: 0, need: 0 } : {
-        have: points % decoration.pointsPerStage,
+        have: Math.min(decoration.pointsPerStage, points - stage * decoration.pointsPerStage),
         need: decoration.pointsPerStage,
       },
       completedLabel: finished ? decoration.finishedLabel : null,
     };
+  }
+
+  canPlaceDecoration(): boolean {
+    const stage = this.save.placedDecorationStage;
+    return stage < decoration.maxStage && this.save.decorationPoints >= (stage + 1) * decoration.pointsPerStage;
+  }
+
+  placeDecoration(): number | null {
+    if (!this.canPlaceDecoration()) return null;
+    const stage = ++this.save.placedDecorationStage;
+    this.persistSave();
+    return stage;
   }
 
   difficulty(levelId: number): LevelDifficulty | null {
@@ -545,10 +563,6 @@ class OfflineMeta implements MenuMeta {
     this.save.coins = Math.min(Number.MAX_SAFE_INTEGER, this.save.coins + amount);
   }
 
-  private decorationStage(): number {
-    return Math.min(decoration.maxStage, Math.floor(this.save.decorationPoints / decoration.pointsPerStage));
-  }
-
   private utcDay(): number | null {
     const now = this.nowMs();
     if (!isTimestamp(now)) return null;
@@ -563,7 +577,7 @@ class OfflineMeta implements MenuMeta {
   }
 
   private persistSave(): void {
-    if (this.saveWritable) writeRecord(this.store, SAVE_KEY, this.save);
+    if (this.saveWritable) writeSave(this.store, this.save);
   }
 }
 

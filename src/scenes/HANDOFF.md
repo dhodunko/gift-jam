@@ -33,4 +33,4 @@ Integration verification passed 131 tests, the production build and a Node-based
 
 ## Main menu integration
 
-On Node 22, all 158 tests and the production build passed. A Node-based Phaser Canvas smoke run covered purchases, wheel lock and visibility suspension, leaderboard paging, launching and clearing a level, decoration reveal, stored time, depleted lives, refill, campaign completion and save reload. Star sparkles reuse a pool of 32 particles. Phone touch, WebGL rendering and frame rate still need device verification.
+On Node 22, all 158 tests and the production build passed. A Node-based Phaser Canvas smoke run covered purchases, wheel lock and visibility suspension, leaderboard paging, launching and clearing a level, decoration reveal, stored time, depleted lives, refill, campaign completion and save reload. First-clear points fly from Play to the decoration button. Each tap places one funded stage. Reduced motion uses fades, and star sparkles share a pool capped at 48 live particles. Phone touch, WebGL rendering and frame rate still need device verification.
