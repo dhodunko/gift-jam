@@ -46,3 +46,7 @@ Boot loads the shared menu, workshop and parcel atlases and warms belt, parcel, 
 Each attempt gets fresh Core state and reuses the level data and preview rules. Reachability still runs at pickup. Game uses a 120 ms reveal unless reduced motion is enabled. The mascot, tree and ambient snow are added after the first render. Game's four particle pools have a combined live cap of 200. Any active WebGL glow still uses Phaser's shader.
 
 Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for average FPS and the worst frame over the last 120 rendered frames. With cheats enabled, the console reports scene init through first render for each accepted attempt.
+
+## Level backgrounds
+
+`backgroundForLevel` shuffles Warm, Night and Snow for each group of three level pairs using a fixed seed. Game requests only its selected alternate PNG when the file is present in `public/assets` and its texture is absent. A missing texture uses the Warm backdrop and theme. The frame, shadow and HUD text colors follow the art handoff in `art/backgrounds/HANDOFF.md`. Use `Фон рівня` in the cheats panel to force a variant or return to automatic selection.

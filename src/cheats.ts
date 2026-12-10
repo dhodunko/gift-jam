@@ -5,11 +5,13 @@ import { getLocale, LANGUAGES, setLocale, t } from "./i18n";
 import type Phaser from "phaser";
 import economy from "./meta/economy.json";
 import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
+import type { LevelBackground } from "./scenes/levelBackground";
 
 const cheatText: typeof t = (key, params) => t(key, params, "uk");
 const FLAG_KEY = "gift-jam/cheats";
 let cheatsEnabled = false;
 let stopHud: (() => void) | undefined;
+const BACKGROUND_KEY = "gift-jam/level-background";
 const FIRST = economy.campaign.firstLevel;
 const LAST = economy.campaign.lastLevel;
 const POINTS_PER_CLEAR = economy.firstClear.decorationPoints;
@@ -20,6 +22,13 @@ type Save = Record<string, unknown>;
 
 function store(): Storage | null {
   try { return window.localStorage; } catch { return null; }
+}
+
+export function forcedLevelBackground(): LevelBackground | undefined {
+  try {
+    const value = store()?.getItem(BACKGROUND_KEY);
+    if (value === "warm" || value === "night" || value === "snow") return value;
+  } catch { return undefined; }
 }
 
 function readSave(): Save {
@@ -199,7 +208,25 @@ function buildPanel(game: Phaser.Game, closePanel: () => void): HTMLDivElement {
   });
   perf.setAttribute("aria-pressed", String(Boolean(stopHud)));
   grid.append(perf, reset, close);
-  panel.append(head, grid);
+
+  const background = document.createElement("label");
+  background.textContent = "Фон рівня: ";
+  background.style.cssText = "display:block;margin-top:8px";
+  const select = document.createElement("select");
+  select.style.cssText = "min-height:44px;border-radius:10px;padding:0 10px;font:600 16px system-ui";
+  select.add(new Option("авто", "auto"));
+  select.add(new Option("тепла", "warm"));
+  select.add(new Option("ніч", "night"));
+  select.add(new Option("сніг", "snow"));
+  select.value = forcedLevelBackground() ?? "auto";
+  select.addEventListener("change", () => {
+    const storage = store();
+    if (select.value === "auto") storage?.removeItem(BACKGROUND_KEY);
+    else storage?.setItem(BACKGROUND_KEY, select.value);
+    location.reload();
+  });
+  background.append(select);
+  panel.append(head, grid, background);
   return panel;
 }
 
@@ -207,7 +234,10 @@ export function installCheats(game: Phaser.Game): void {
   const s = store();
   const params = new URLSearchParams(location.search);
   if (params.get("cheats") === "1") s?.setItem(FLAG_KEY, "1");
-  if (params.get("cheats") === "0") s?.removeItem(FLAG_KEY);
+  if (params.get("cheats") === "0") {
+    s?.removeItem(FLAG_KEY);
+    s?.removeItem(BACKGROUND_KEY);
+  }
 
   cheatsEnabled = params.get("cheats") === "1" || s?.getItem(FLAG_KEY) === "1";
 
