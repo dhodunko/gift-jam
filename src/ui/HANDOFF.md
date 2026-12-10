@@ -4,7 +4,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 
 | Function | Caller inputs and actions |
 | --- | --- |
-| `showWin` | Earned coins, double eligibility, next, and double |
+| `showWin` | Earned coins, double eligibility, next, double, and optional earned decoration points |
 | `showLose` | Rewarded time eligibility, retry, reward, menu exit, and an optional stored-time action |
 | `showPause` | Resume, restart, and menu |
 | `showSettings` | Current music and SFX flags, immediate change callback, back, and an optional reduce-motion flag |
@@ -12,7 +12,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 | `showAdConfirm` | Placement (`time`, `double`, or `interstitial`), accept, and cancel |
 | `showFakeAd` | Completion callback receiving `true` after three visible seconds or `false` on early close |
 | `showPurchaseConfirm` | Localized offer label, accept, and cancel. For coin purchases, end the label with the price as in `+30 с за 100 монет` or `+30 с · 100 монет`. Mock shop offers pass the item label. |
-| `showTutorial` | Localized hint. Close its handle on the first successful move. |
+| `showTutorial` | Localized hint and an optional anchor callback returning the gift center X and board assembly top Y in scene coordinates. Close its handle on the first successful move. |
 | `showComingSoon` | Back from the Santa seasons teaser |
 | `showFinal` | Total stars and menu |
 

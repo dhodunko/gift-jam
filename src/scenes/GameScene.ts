@@ -32,7 +32,12 @@ interface Attempt {
   rules: Board;
   dialogs: DialogFlow;
   timer: Text;
+  timerSlot: Phaser.GameObjects.Graphics;
+  timerWarning: Text;
   remaining: Text;
+  deliveryDelta: Text;
+  deliveryDeltaTimer?: Phaser.Time.TimerEvent;
+  deliveryPending: boolean;
   balance: Text;
   rewardCoin: Phaser.GameObjects.Image;
   feedback: Text;
@@ -108,10 +113,12 @@ export class GameScene extends Phaser.Scene {
     const snowfall = addWorkshopBackground(this);
     const trim = this.add.graphics();
     paintPill(trim, 160, 91, 294, 54);
-    trim.lineStyle(1, 0xbf865b, 0.65).lineBetween(119, 75, 119, 107).lineBetween(201, 75, 201, 107);
     label(this, 67, 91, `Рівень ${id}`, 19, WORKSHOP_INK);
-    const timer = label(this, 160, 91, "", 17, WORKSHOP_INK);
-    const remaining = label(this, 232, 91, "", 17, WORKSHOP_INK);
+    const timerSlot = this.add.graphics();
+    const timer = label(this, 164, 88, "", 22, WORKSHOP_INK).setFontFamily("monospace");
+    const timerWarning = label(this, 125, 88, "!", 16, "#fff4db").setVisible(false);
+    const remaining = label(this, 209, 91, "", 17, WORKSHOP_INK, "left");
+    const deliveryDelta = label(this, 0, 92, "−1", 16, "#8f2835", "left").setVisible(false);
     const board = new BoardView(this, level);
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
     sprite(this, mascot, 345, 85).setDisplaySize(69, 69);
@@ -135,12 +142,13 @@ export class GameScene extends Phaser.Scene {
 
     const attempt: Attempt = {
       id, metaId, ports, game, level, board, rules: new Board(level), dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
-      timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, timed: level.timeLimit > 0,
+      timer, timerSlot, timerWarning, remaining, deliveryDelta, deliveryPending: false,
+      balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, timed: level.timeLimit > 0,
       bumpRequested: false, bumpSounded: false,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
-    workshopButton(this, 283, 91, 42, 42, "Ⅱ", { style: "red", run: () => this.pause(attempt) });
+    workshopButton(this, 288, 91, 42, 42, "", { icon: "pause", style: "red", run: () => this.pause(attempt) });
     if (attempt.timed) {
       const stock = ports.meta.state().timeStock;
       attempt.timeButton = workshopButton(this, 252, 774, 170, 46,
@@ -153,7 +161,9 @@ export class GameScene extends Phaser.Scene {
     for (const gift of initial.gifts) if (!gift.delivered) this.addGift(attempt, gift);
     this.renderState(attempt, initial);
     if (id === 1 && initial.moves === 0 && initial.status === GameStatus.Playing) {
-      attempt.tutorial = ports.ui.showTutorial(this, "Потягни подарунок праворуч → до конвеєра із зіркою.");
+      const firstGift = initial.gifts.reduce((rightmost, gift) => gift.x > rightmost.x ? gift : rightmost);
+      attempt.tutorial = ports.ui.showTutorial(this, "Потягни подарунок праворуч → до конвеєра із зіркою.",
+        () => board.tutorialAnchor(firstGift));
     }
 
     game.on(GameEvent.MoveApplied, payload => {
@@ -234,15 +244,39 @@ export class GameScene extends Phaser.Scene {
         audio.play("timer_warning", seconds <= 3 ? "urgent" : undefined);
       }
       attempt.seconds = seconds;
-      attempt.timer.setText(attempt.timed ? `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "⏱ ∞");
-      attempt.timer.setColor(attempt.timed && seconds <= 5 ? "#a52d33" : WORKSHOP_INK);
+      const urgent = attempt.timed && seconds <= 10;
+      attempt.timer.setText(attempt.timed ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "∞");
+      attempt.timer.setColor(urgent ? "#fff4db" : WORKSHOP_INK);
+      attempt.timerWarning.setVisible(urgent);
+      const slot = attempt.timerSlot.clear();
+      slot.fillStyle(urgent ? 0x8f2835 : 0xffedc5).fillRoundedRect(114, 69, 92, 44, 13);
+      if (attempt.timed) {
+        const fraction = Math.min(1, seconds / attempt.level.timeLimit);
+        slot.fillStyle(urgent ? 0x611d26 : 0xcd9c6c).fillRect(124, 104, 72, 2);
+        slot.fillStyle(urgent ? 0xfff4db : 0x8f2835).fillRect(124, 104, 72 * fraction, 2);
+      }
     }
+    if (!attempt.deliveryPending) this.renderCount(attempt, state);
+  }
+
+  private renderCount(attempt: Attempt, state: GameState): void {
     let count = 0;
     for (let index = 0; index < state.remaining.length; index++) count += state.remaining[index];
     if (count !== attempt.count) {
       attempt.count = count;
       attempt.remaining.setText(`🎁 ${count}`);
+      attempt.deliveryDelta.setX(attempt.remaining.x + attempt.remaining.width + 3);
     }
+  }
+
+  private deliveryLanded(attempt: Attempt): void {
+    const previous = attempt.count;
+    attempt.deliveryPending = false;
+    this.renderCount(attempt, attempt.game.state());
+    if (attempt.count >= previous) return;
+    attempt.deliveryDelta.setVisible(true);
+    attempt.deliveryDeltaTimer?.remove();
+    attempt.deliveryDeltaTimer = this.time.delayedCall(450, () => attempt.deliveryDelta.setVisible(false));
   }
 
   private ready(attempt: Attempt): boolean {
@@ -268,6 +302,7 @@ export class GameScene extends Phaser.Scene {
       attempt.board.highlight(current);
       this.tweens.killTweensOf(image);
       image.setScale(1.025 * GIFT_SCALE);
+      attempt.board.previewDrop(placements[0]);
     });
   }
 
@@ -296,13 +331,17 @@ export class GameScene extends Phaser.Scene {
     const { start } = motion;
     const scale = attempt.board.layer.scaleX * CELL;
     const previous = motion.snap();
+    const previousExit = motion.exit;
     const wasBlocked = motion.blocked;
     // Convert backbuffer deltas to board cells without letting the camera bump move the drag.
     const { zoomX, zoomY } = this.cameras.main;
     motion.aim(start.x + (pointer.x - drag.pointerX) / (scale * zoomX),
       start.y + (pointer.y - drag.pointerY) / (scale * zoomY));
     attempt.board.moveSelection(drag.startX + (motion.x - start.x) * CELL, drag.startY + (motion.y - start.y) * CELL);
-    if (previous !== motion.snap()) audio.play("cell_tick");
+    const target = motion.snap();
+    const exit = motion.exit;
+    if (previous !== target || previousExit !== exit) attempt.board.previewDrop(target, exit);
+    if (previous !== target) audio.play("cell_tick");
     if (motion.blocked && !wasBlocked) {
       attempt.bumpRequested = true;
       attempt.bumpSounded = false;
@@ -354,6 +393,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.killTweensOf(image);
     image.setScale(GIFT_SCALE);
     attempt.animating = true;
+    attempt.deliveryPending = result.exitId !== -1;
     if (result.blocked) {
       image.setPosition(result.from.x * CELL + 3, result.from.y * CELL + 3);
       this.tweens.add({
@@ -382,6 +422,7 @@ export class GameScene extends Phaser.Scene {
       if (!belt) {
         attempt.board.gifts.delete(result.giftId);
         image.destroy();
+        this.deliveryLanded(attempt);
         this.finishMove(attempt, result);
         return;
       }
@@ -418,6 +459,7 @@ export class GameScene extends Phaser.Scene {
             image.destroy();
             attempt.delivery.particleTint = color(palette(this).giftColors[belt.color]);
             attempt.delivery.explode(12, landX, landY);
+            this.deliveryLanded(attempt);
             audio.play("gift_delivery");
             if (isColorDone(attempt.game.state(), belt.color, attempt.level)) attempt.board.retireColor(belt.color, attempt.snow);
             else attempt.board.pose(belt, "idle");
@@ -534,7 +576,7 @@ export class GameScene extends Phaser.Scene {
           attempt.balance.setText(String(meta.state().coins));
         }
         this.showWin(attempt);
-      }))));
+      })), reward.decorationPoints));
   }
 
   private showLose(attempt: Attempt): void {

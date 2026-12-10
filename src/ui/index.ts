@@ -22,11 +22,14 @@ function coinAmount(coins: number, one = "монета"): string {
   return `${numbers.format(coins)} ${unit}`;
 }
 
-export function showWin(s: S, coins: number, canDouble: boolean, next: Act, double: Act): Popup {
+export function showWin(s: S, coins: number, canDouble: boolean, next: Act, double: Act, decorationPoints = 0): Popup {
   return showModal(s, {
     title: "Рівень пройдено!",
+    star: true,
     resultCue: true,
-    body: "Усі подарунки доставлено.",
+    body: decorationPoints > 0
+      ? `Усі подарунки доставлено.\n+${numbers.format(decorationPoints)} ${decorationPoints === 1 ? "очко" : "очки"} прикрашання`
+      : "Усі подарунки доставлено.",
     badge: { text: coins ? `+${coinAmount(coins)}` : coinAmount(coins), icon: "coin" },
     actions: [
       { label: "Далі", run: next, primary: true },
@@ -37,9 +40,9 @@ export function showWin(s: S, coins: number, canDouble: boolean, next: Act, doub
 
 export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act): Popup {
   return showModal(s, {
-    title: "Час вийшов",
+    title: "Час вичерпано",
     resultCue: true,
-    body: "Якщо завершити спробу, буде втрачено одне життя.",
+    body: "Нова спроба або вихід коштуватимуть 1 життя.",
     actions: [
       ...(stock ? [{ label: "+30 с із запасу", run: stock, primary: true }] : []),
       ...(canReward ? [{ label: "+30 с за рекламу", run: reward, primary: true }] : []),
@@ -191,8 +194,8 @@ export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Ac
   });
 }
 
-export function showTutorial(s: S, hint: string): Popup {
-  return showHint(s, hint);
+export function showTutorial(s: S, hint: string, anchor?: () => { x: number; y: number }): Popup {
+  return showHint(s, hint, anchor);
 }
 
 export function showComingSoon(s: S, back: Act): Popup {

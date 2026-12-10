@@ -7,7 +7,7 @@ const CREAM = 0xffe5af;
 const RED = 0xa4373c;
 const BROWN = 0x985837;
 
-type Icon = "play" | "coin" | "gear" | "left" | "right" | "lock";
+type Icon = "play" | "pause" | "coin" | "gear" | "left" | "right" | "lock";
 
 export function paintPill(
   face: Phaser.GameObjects.Graphics, x: number, y: number, width: number, height: number,
@@ -31,6 +31,9 @@ export function drawIcon(g: Phaser.GameObjects.Graphics, icon: Icon, x: number, 
   switch (icon) {
     case "play":
       g.fillTriangle(x - 6, y - 9, x - 6, y + 9, x + 9, y);
+      break;
+    case "pause":
+      g.fillRect(x - 5, y - 7.5, 3, 15).fillRect(x + 2, y - 7.5, 3, 15);
       break;
     case "coin":
       g.fillStyle(0xffce6d).fillCircle(x, y, 10).lineStyle(1.5, 0xa66535).strokeCircle(x, y, 9);
@@ -79,20 +82,36 @@ export function workshopButton(
   paint(false);
   view.once(Phaser.GameObjects.Events.DESTROY, () => { if (face.scene) face.destroy(); });
   if (run) {
+    let hit: Phaser.GameObjects.Text | Phaser.GameObjects.Zone = view;
     const hitX = x - textX + (view.width - width) / 2;
     const hitY = (view.height - height) / 2;
-    if (width === height) {
+    if (icon === "pause") {
+      const zone = scene.add.zone(x, y, 48, 48);
+      const bounds = new Phaser.Geom.Rectangle();
+      const resize = () => {
+        const w = Math.max(48, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX));
+        const h = Math.max(48, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY));
+        zone.setSize(w, h).setOrigin(0.5);
+        bounds.setTo(0, 0, w, h);
+      };
+      resize();
+      zone.setInteractive(bounds, Phaser.Geom.Rectangle.Contains);
+      scene.scale.on(Phaser.Scale.Events.RESIZE, resize);
+      zone.once(Phaser.GameObjects.Events.DESTROY, () => scene.scale.off(Phaser.Scale.Events.RESIZE, resize));
+      view.once(Phaser.GameObjects.Events.DESTROY, () => { if (zone.scene) zone.destroy(); });
+      hit = zone;
+    } else if (width === height) {
       view.setInteractive(new Phaser.Geom.Circle(hitX + width / 2, hitY + height / 2, width / 2), Phaser.Geom.Circle.Contains);
     } else {
       view.setInteractive(new Phaser.Geom.Rectangle(hitX, hitY, width, height), Phaser.Geom.Rectangle.Contains);
     }
-    if (view.input) view.input.cursor = "pointer";
+    if (hit.input) hit.input.cursor = "pointer";
     let pressed: number | undefined;
     const activate = () => { audio.play("ui_tap"); run(); };
-    view.on("pointerover", () => paint(true));
-    view.on("pointerdown", (pointer: Phaser.Input.Pointer) => { if (pointer.primaryDown) pressed = pointer.id; });
-    view.on("pointerout", () => { pressed = undefined; paint(false); });
-    view.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+    hit.on("pointerover", () => paint(true));
+    hit.on("pointerdown", (pointer: Phaser.Input.Pointer) => { if (pointer.primaryDown) pressed = pointer.id; });
+    hit.on("pointerout", () => { pressed = undefined; paint(false); });
+    hit.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pressed !== pointer.id) return;
       pressed = undefined;
       if (!pointer.wasCanceled) activate();

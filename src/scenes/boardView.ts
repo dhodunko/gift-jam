@@ -1,12 +1,13 @@
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
-import { Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
+import { Side, type Cell, type ExitDef, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
 import { HEIGHT, WIDTH, boardWidth, exitFace, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
 
 export const CELL = 64;
 export const CONVEYOR_FAREWELL_MS = 720;
+const MIN_GRAB = 46;
 const RECEIVERS = ["sleigh-0", "sleigh-1", "sack-0", "sack-1"] as const;
 
 interface Belt {
@@ -89,10 +90,13 @@ export class BoardView {
   private selection: Phaser.GameObjects.Graphics;
   private giftOutline: Phaser.GameObjects.Graphics;
   private giftShadow: Phaser.GameObjects.Graphics;
+  private dropOutline: Phaser.GameObjects.Graphics;
   private glow?: Phaser.FX.Glow;
   private selected?: Phaser.GameObjects.Image;
+  private selectedGift?: GiftDef;
   private readonly width: number;
   private readonly height: number;
+  private readonly compactSides: boolean;
   private left = -8;
   private right: number;
   private top = -8;
@@ -105,19 +109,23 @@ export class BoardView {
     this.bottom = this.height + 8;
     this.layer = scene.add.container();
     this.cacheTable(level.grid);
+    const sideCount = [Side.Left, Side.Right].filter(side => level.exits.some(exit => exit.side === side)).length;
+    this.compactSides = this.width / CELL * MIN_GRAB + sideCount * (MIN_GRAB + 4) >
+      WIDTH - 32;
     const docks = level.exits.flatMap(exit => {
       const face = exitFace(level.grid, exit);
       if (face === undefined) return [];
       const direction = outward[exit.side];
       const along = (exit.offset + exit.width / 2) * CELL;
       const across = (face + 0.5) * CELL;
-      const x = direction.x ? across + direction.x * CELL : along;
+      const depth = direction.x && this.compactSides ? CELL / 2 : CELL;
+      const x = direction.x ? across + direction.x * (CELL + depth) / 2 : along;
       const y = direction.y ? across + direction.y * CELL : along;
-      return [{ exit, direction, x, y, w: direction.x ? CELL : exit.width * CELL,
+      return [{ exit, direction, x, y, depth, w: direction.x ? depth : exit.width * CELL,
         h: direction.y ? CELL : exit.width * CELL }];
     });
     for (const dock of docks) {
-      const { direction, exit } = dock;
+      const { direction, exit, depth } = dock;
       let { x, y } = dock;
       let plate: Phaser.GameObjects.Graphics | undefined;
       let track: Phaser.GameObjects.Graphics | undefined;
@@ -130,25 +138,26 @@ export class BoardView {
         this.layer.addAt(plate, 1);
         this.layer.add(track);
         plate.fillStyle(0xb78152).fillRect(x - dock.w / 2, y - dock.h / 2, dock.w, dock.h);
-        const dx = direction.x * CELL / 2;
+        const dx = direction.x * depth / 2;
         const dy = direction.y * CELL / 2;
         track.lineStyle(7, 0x795234).lineBetween(x - dx, y - dy, x + dx, y + dy);
         track.lineStyle(3, Phaser.Display.Color.HexStringToColor(palette(scene).giftColors[exit.color]).color)
           .lineBetween(x - dx, y - dy, x + dx, y + dy);
-        x += direction.x * CELL;
+        x += direction.x * depth;
         y += direction.y * CELL;
       }
       const image = scene.add.image(x, y, beltTexture(scene, exit.color, exit.width, exit.side))
-        .setDisplaySize(exit.width * CELL, CELL).setAngle(exit.side * 90);
+        .setDisplaySize(exit.width * CELL, depth).setAngle(exit.side * 90);
       // LevelData has no separate seed. Include the exit ID so ordering doesn't affect the choice.
       const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
       const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
       const sleigh = receiverFrame.startsWith("sleigh");
       const horizontalEdge = direction.y !== 0;
-      const halfW = (horizontalEdge ? exit.width : 1) * CELL / 2;
+      const halfW = (horizontalEdge ? exit.width * CELL : depth) / 2;
       const halfH = (horizontalEdge ? 1 : exit.width) * CELL / 2;
-      this.left = Math.min(this.left, x - halfW - 5);
-      this.right = Math.max(this.right, x + halfW + 5);
+      const sidePadding = this.compactSides ? 0 : 5;
+      this.left = Math.min(this.left, x - halfW - sidePadding);
+      this.right = Math.max(this.right, x + halfW + sidePadding);
       this.top = Math.min(this.top, y - halfH - 5);
       this.bottom = Math.max(this.bottom, y + halfH + 5);
       const elf = sprite(scene, "elf-idle", 0, 0).setDisplaySize(CELL * 0.86, CELL * 1.08);
@@ -165,7 +174,8 @@ export class BoardView {
     this.selection = scene.add.graphics();
     this.giftOutline = scene.add.graphics();
     this.giftShadow = scene.add.graphics();
-    this.layer.add([this.selection, this.giftShadow, this.giftOutline]);
+    this.dropOutline = scene.add.graphics();
+    this.layer.add([this.selection, this.giftShadow, this.giftOutline, this.dropOutline]);
     this.layout();
   }
 
@@ -196,7 +206,7 @@ export class BoardView {
   layout(): void {
     const stageTop = 136;
     const stageBottom = HEIGHT - 114;
-    const scale = Math.min((WIDTH - 32) / (this.right - this.left),
+    const scale = Math.min((WIDTH - (this.compactSides ? 22 : 32)) / (this.right - this.left),
       (stageBottom - stageTop) / (this.bottom - this.top));
     this.layer.setScale(scale).setPosition((WIDTH - (this.left + this.right) * scale) / 2,
       (stageTop + stageBottom - (this.top + this.bottom) * scale) / 2);
@@ -211,20 +221,50 @@ export class BoardView {
     }
   }
 
+  tutorialAnchor(gift: GiftDef): Cell {
+    return {
+      x: this.layer.x + (gift.x + gift.w / 2) * CELL * this.layer.scaleX,
+      y: this.layer.y + this.top * this.layer.scaleY,
+    };
+  }
+
+  private inGrabArea(gift: GiftDef, col: number, row: number, padding: number): boolean {
+    if (col < -padding || col >= gift.w + padding || row < -padding || row >= gift.h + padding) return false;
+    return !gift.cells || gift.cells.some(cell =>
+      col >= cell.x - padding && col < cell.x + 1 + padding &&
+      row >= cell.y - padding && row < cell.y + 1 + padding);
+  }
+
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
     const frame = giftTexture(this.scene, gift, CELL);
     const image = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name)
       .setScale(GIFT_SCALE)
       .setOrigin(0);
-    const cells = gift.cells;
-    if (cells) {
-      image.setInteractive(cells, (_area, x, y) => {
-        const col = Math.floor((x * GIFT_SCALE + 3) / CELL);
-        const row = Math.floor((y * GIFT_SCALE + 3) / CELL);
-        return cells.some(cell => cell.x === col && cell.y === row);
-      }, false);
-      image.input!.cursor = "pointer";
-    } else image.setInteractive({ useHandCursor: true });
+    image.setData("gift", gift);
+    const hitAreaCallback: Phaser.Types.Input.HitAreaCallback = (_area, x, y) => {
+      // Different sprite transforms can introduce tiny rounding differences at shared edges.
+      const boardX = Phaser.Math.RoundTo(image.x + x * image.scaleX, -6);
+      const boardY = Phaser.Math.RoundTo(image.y + y * image.scaleY, -6);
+      const displayScale = this.scene.scale.displayScale;
+      const cellCssSize = CELL * this.layer.scaleX / Math.max(displayScale.x / this.scene.cameras.main.zoomX, displayScale.y / this.scene.cameras.main.zoomY);
+      const padding = Math.max(0, (MIN_GRAB / cellCssSize - 1) / 2);
+      if (!this.inGrabArea(gift, (boardX - image.x + 3) / CELL, (boardY - image.y + 3) / CELL, padding)) return false;
+      let closest = Infinity;
+      let winner: number | undefined;
+      for (const [id, parcel] of this.gifts) {
+        const shape: GiftDef = parcel.getData("gift");
+        const col = (boardX - parcel.x + 3) / CELL;
+        const row = (boardY - parcel.y + 3) / CELL;
+        if (this.inGrabArea(shape, col, row, 0)) return id === gift.id;
+        if (!this.inGrabArea(shape, col, row, padding)) continue;
+        const distance = (col - shape.w / 2) ** 2 + (row - shape.h / 2) ** 2;
+        if (distance > closest || (distance === closest && winner !== undefined && id > winner)) continue;
+        closest = distance;
+        winner = id;
+      }
+      return winner === gift.id;
+    };
+    image.setInteractive({ hitArea: gift, hitAreaCallback, useHandCursor: true });
     image.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
     this.layer.add(image);
     this.layer.bringToTop(this.selection);
@@ -237,16 +277,20 @@ export class BoardView {
     if (this.glow && this.selected?.preFX) this.selected.preFX.remove(this.glow);
     this.glow = undefined;
     this.selected = undefined;
+    this.selectedGift = undefined;
     this.selection.clear();
     this.giftOutline.clear();
     this.giftShadow.clear();
+    this.dropOutline.clear();
     if (!gift) return;
     const selected = this.gifts.get(gift.id);
     if (!selected) return;
     this.selected = selected;
+    this.selectedGift = gift;
     this.layer.bringToTop(this.giftShadow);
     this.layer.bringToTop(selected);
     this.layer.bringToTop(this.giftOutline);
+    this.layer.bringToTop(this.dropOutline);
     this.giftOutline.lineStyle(4, 0xffe7ad, 1);
     this.giftShadow.fillStyle(0x3a2022, 0.48);
     if (gift.cells && hasJoinedWrap(gift)) {
@@ -274,6 +318,55 @@ export class BoardView {
     if (this.scene.game.renderer.type === Phaser.WEBGL && selected.preFX) {
       selected.preFX.setPadding(8);
       this.glow = selected.preFX.addGlow(0xffdf99, 2, 0, false);
+    }
+  }
+
+  previewDrop(target: Cell, exit?: ExitDef): void {
+    const gift = this.selectedGift;
+    if (!gift) return;
+    const outline = this.dropOutline.clear();
+    const width = 2 / this.layer.scaleX;
+    const dash = (x1: number, y1: number, x2: number, y2: number) => {
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      for (let start = 0; start < length; start += 5 * width) {
+        const end = Math.min(length, start + 3 * width);
+        outline.lineStyle(width + 2, 0x482621)
+          .lineBetween(x1 + (x2 - x1) * start / length, y1 + (y2 - y1) * start / length,
+            x1 + (x2 - x1) * end / length, y1 + (y2 - y1) * end / length);
+        outline.lineStyle(width, 0xfff4db)
+          .lineBetween(x1 + (x2 - x1) * start / length, y1 + (y2 - y1) * start / length,
+            x1 + (x2 - x1) * end / length, y1 + (y2 - y1) * end / length);
+      }
+    };
+    const box = (left: number, top: number, right: number, bottom: number) => {
+      dash(left, top, right, top);
+      dash(right, top, right, bottom);
+      dash(right, bottom, left, bottom);
+      dash(left, bottom, left, top);
+    };
+    const belt = exit && this.belts.get(exit.id);
+    if (belt && exit) {
+      const image = belt.image;
+      const vertical = exit.side === Side.Left || exit.side === Side.Right;
+      const halfW = (vertical ? image.displayHeight : image.displayWidth) / 2;
+      const halfH = (vertical ? image.displayWidth : image.displayHeight) / 2;
+      box(image.x - halfW, image.y - halfH, image.x + halfW, image.y + halfH);
+      return;
+    }
+    const x = target.x * CELL;
+    const y = target.y * CELL;
+    const cells = gift.cells;
+    if (!cells) {
+      box(x, y, x + gift.w * CELL, y + gift.h * CELL);
+      return;
+    }
+    for (const cell of cells) {
+      const left = x + cell.x * CELL;
+      const top = y + cell.y * CELL;
+      if (!cells.some(other => other.x === cell.x && other.y === cell.y - 1)) dash(left, top, left + CELL, top);
+      if (!cells.some(other => other.x === cell.x + 1 && other.y === cell.y)) dash(left + CELL, top, left + CELL, top + CELL);
+      if (!cells.some(other => other.x === cell.x && other.y === cell.y + 1)) dash(left + CELL, top + CELL, left, top + CELL);
+      if (!cells.some(other => other.x === cell.x - 1 && other.y === cell.y)) dash(left, top + CELL, left, top);
     }
   }
 
