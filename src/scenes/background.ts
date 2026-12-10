@@ -13,9 +13,11 @@ export function addWorkshopBackground(scene: Phaser.Scene): Phaser.GameObjects.P
   const tree = sprite(scene, "tree", 37, HEIGHT - 45);
   tree.setScale(70 / tree.height).setDepth(-98);
 
+  const density = Math.ceil(scene.cameras.main.zoom);
   if (!scene.textures.exists(FLAKE)) {
-    const texture = scene.textures.createCanvas(FLAKE, 8, 8)!;
+    const texture = scene.textures.createCanvas(FLAKE, 8 * density, 8 * density)!;
     const ctx = texture.getContext();
+    ctx.scale(density, density);
     const glow = ctx.createRadialGradient(4, 4, 1, 4, 4, 4);
     glow.addColorStop(0, "#fffaf0");
     glow.addColorStop(1, "#fffaf000");
@@ -26,7 +28,7 @@ export function addWorkshopBackground(scene: Phaser.Scene): Phaser.GameObjects.P
   return scene.add.particles(0, 0, FLAKE, {
     x: { min: 0, max: WIDTH }, y: -8,
     speedX: { min: -13, max: 13 }, speedY: { min: 64, max: 92 },
-    lifespan: 10100, scale: { min: 0.32, max: 0.8 }, alpha: { start: 0.85, end: 0.3 },
+    lifespan: 10100, scale: { min: 0.32 / density, max: 0.8 / density }, alpha: { start: 0.85, end: 0.3 },
     frequency: 190, reserve: SNOW_LIMIT, maxAliveParticles: SNOW_LIMIT,
     advance: 6800,
   }).setDepth(-99);

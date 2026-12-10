@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 import { audio } from "../scenes/audio/AudioBus";
+import { HEIGHT, WIDTH } from "../scenes/geometry";
+import { cameraScrollAtRest } from "../scenes/renderCamera";
 
 const INK = "#512d26";
 const PAPER = 0xfff3db;
@@ -41,7 +43,7 @@ function popupText(scene: Phaser.Scene, value: string, width: number, size: numb
     fontStyle: bold ? "bold" : "normal",
     color: INK,
     align: "center",
-    resolution: 2,
+    resolution: scene.cameras.main.zoom,
     lineSpacing: 3,
     wordWrap: { width, useAdvancedWrap: true },
   }).setOrigin(0.5, 0);
@@ -50,12 +52,12 @@ function popupText(scene: Phaser.Scene, value: string, width: number, size: numb
 export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const revision = (modalRevision.get(scene) ?? 0) + 1;
   modalRevision.set(scene, revision);
-  const { width, height } = scene.scale.gameSize;
-  const panelWidth = Math.min(width - 32, 342);
+  const panelWidth = Math.min(WIDTH - 32, 342);
   const innerWidth = panelWidth - 2 * INSET;
-  const minButtonHeight = Math.max(BUTTON_MIN_HEIGHT, Math.ceil(44 * scene.scale.displayScale.y));
-  const root = scene.add.container(width / 2, height / 2).setDepth(POPUP_DEPTH).setScrollFactor(0);
-  const scrim = scene.add.rectangle(0, 0, width, height, 0x221614, 0.73).setScrollFactor(0).setInteractive();
+  const minButtonHeight = Math.max(BUTTON_MIN_HEIGHT, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY));
+  const offset = cameraScrollAtRest(scene);
+  const root = scene.add.container(WIDTH / 2 - offset.x, HEIGHT / 2 - offset.y).setDepth(POPUP_DEPTH).setScrollFactor(0);
+  const scrim = scene.add.rectangle(0, 0, WIDTH, HEIGHT, 0x221614, 0.73).setScrollFactor(0).setInteractive();
   const panel = scene.add.graphics();
   root.add([scrim, panel]);
 
@@ -269,9 +271,9 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
 }
 
 export function showHint(scene: Phaser.Scene, hint: string): Popup {
-  const { width } = scene.scale.gameSize;
-  const hintWidth = Math.min(width - 32, 342);
-  const root = scene.add.container(width / 2, 148).setDepth(POPUP_DEPTH - 1).setScrollFactor(0);
+  const hintWidth = Math.min(WIDTH - 32, 342);
+  const offset = cameraScrollAtRest(scene);
+  const root = scene.add.container(WIDTH / 2 - offset.x, 148 - offset.y).setDepth(POPUP_DEPTH - 1).setScrollFactor(0);
   const label = popupText(scene, hint, hintWidth - 28, 16, true);
   const panelHeight = label.height + 24;
   const panel = scene.add.graphics()

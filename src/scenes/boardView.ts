@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
-import { boardWidth, exitFace, outward } from "./geometry";
+import { HEIGHT, WIDTH, boardWidth, exitFace, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
 
 export const CELL = 64;
@@ -33,7 +33,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame, 
 function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side: Side): string {
   const artWidth = Math.min(width, 2);
   const frame = imageFrame(scene, `belt-${color}-${artWidth}`);
-  const density = Math.min(frame.cutHeight / CELL, Math.max(2, Math.ceil(globalThis.devicePixelRatio || 1)));
+  const density = Math.min(frame.cutHeight / CELL, Math.max(2, Math.ceil(scene.cameras.main.zoom)));
   const key = `${frame.texture.key}-dock-${color}-${width}-${side}-${density}`;
   if (scene.textures.exists(key)) return key;
   const w = width * CELL;
@@ -194,18 +194,18 @@ export class BoardView {
   }
 
   layout(): void {
-    const { width, height } = this.scene.scale.gameSize;
     const stageTop = 136;
-    const stageBottom = height - 114;
-    const scale = Math.min((width - 32) / (this.right - this.left),
+    const stageBottom = HEIGHT - 114;
+    const scale = Math.min((WIDTH - 32) / (this.right - this.left),
       (stageBottom - stageTop) / (this.bottom - this.top));
-    this.layer.setScale(scale).setPosition((width - (this.left + this.right) * scale) / 2,
+    this.layer.setScale(scale).setPosition((WIDTH - (this.left + this.right) * scale) / 2,
       (stageTop + stageBottom - (this.top + this.bottom) * scale) / 2);
     // Snap resting centers after the board fit, in backing-canvas pixels.
+    const { zoomX, zoomY } = this.scene.cameras.main;
     for (const { image, receiver } of this.belts.values()) {
       for (const part of [image, receiver]) {
-        const x = Math.round(this.layer.x + part.getData("boardX") * scale);
-        const y = Math.round(this.layer.y + part.getData("boardY") * scale);
+        const x = Math.round((this.layer.x + part.getData("boardX") * scale) * zoomX) / zoomX;
+        const y = Math.round((this.layer.y + part.getData("boardY") * scale) * zoomY) / zoomY;
         part.setPosition((x - this.layer.x) / scale, (y - this.layer.y) / scale);
       }
     }
@@ -291,9 +291,8 @@ export class BoardView {
       this.belts.delete(id);
       const { image, elf, receiver, sleigh, side } = belt;
       const direction = outward[side];
-      const { width, height } = this.scene.scale.gameSize;
-      const x = ((direction.x < 0 ? 0 : width) - this.layer.x) / this.layer.scaleX + direction.x * CELL;
-      const y = ((direction.y < 0 ? 0 : height) - this.layer.y) / this.layer.scaleY + direction.y * CELL;
+      const x = ((direction.x < 0 ? 0 : WIDTH) - this.layer.x) / this.layer.scaleX + direction.x * CELL;
+      const y = ((direction.y < 0 ? 0 : HEIGHT) - this.layer.y) / this.layer.scaleY + direction.y * CELL;
       if (sleigh) {
         this.scene.tweens.add({
           targets: receiver, x: direction.x ? x : receiver.x, y: direction.y ? y : receiver.y,
@@ -347,10 +346,12 @@ export class BoardView {
 
   private cacheTable(grid: string[]): void {
     const key = "workshop-table-current";
-    const texture = this.scene.textures.createCanvas(key, this.width + 16, this.height + 16)!;
+    const density = Math.ceil(this.scene.cameras.main.zoom);
+    const texture = this.scene.textures.createCanvas(key, (this.width + 16) * density, (this.height + 16) * density)!;
     const tile = imageFrame(this.scene, "tile");
     const hole = imageFrame(this.scene, "hole");
     const ctx = texture.context;
+    ctx.scale(density, density);
     ctx.translate(8, 8);
     // Paint each molding layer across all cells before the next. Adjacent edges
     // disappear under the tiles while islands and concave corners keep their rim.
@@ -373,7 +374,7 @@ export class BoardView {
       }
     });
     texture.refresh();
-    const table = this.scene.add.image(-8, -8, key).setOrigin(0);
+    const table = this.scene.add.image(-8, -8, key).setOrigin(0).setScale(1 / density);
     this.layer.add(table);
     table.once(Phaser.GameObjects.Events.DESTROY, () => this.scene.textures.remove(key));
   }

@@ -9,7 +9,8 @@ import { GIFT_SCALE, PARCEL_ATLAS } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { SmoothDrag } from "./smoothDrag";
-import { TIME_COST, TIME_GRANT, WIDTH, outward } from "./geometry";
+import { HEIGHT, TIME_COST, TIME_GRANT, WIDTH, outward } from "./geometry";
+import { cameraScrollAtRest } from "./renderCamera";
 import { scenePorts, type Popup, type ScenePorts } from "./ports";
 import type { MenuClearReward } from "../meta";
 import { color, frameFor, label, palette, sprite } from "./presentation";
@@ -104,7 +105,6 @@ export class GameScene extends Phaser.Scene {
     audio.setSettings(music, sfx);
     audio.setMusic("game_loop");
 
-    this.cameras.main.setScroll(0, 0);
     const snowfall = addWorkshopBackground(this);
     const trim = this.add.graphics();
     paintPill(trim, 160, 91, 294, 54);
@@ -121,12 +121,14 @@ export class GameScene extends Phaser.Scene {
     const balance = label(this, coinX + 10, 774, String(ports.meta.state().coins), 20, WORKSHOP_INK);
     const rewardCoin = sprite(this, "coin", coinX - 28, 774).setDisplaySize(30, 30).setVisible(false);
     const feedback = label(this, WIDTH / 2, 823, "", 16, "#512d29");
-    const flash = this.add.rectangle(195, 422, 390, 844, 0xffe8a8).setAlpha(0).setScrollFactor(0);
+    const { x: scrollX, y: scrollY } = cameraScrollAtRest(this);
+    const flash = this.add.rectangle(WIDTH / 2 - scrollX, HEIGHT / 2 - scrollY, WIDTH, HEIGHT, 0xffe8a8)
+      .setAlpha(0).setScrollFactor(0);
     const delivery = this.emitter("spark", 56);
     const snow = this.emitter("snow", 32);
     const celebrate = this.emitter("star", 140);
     const bump = this.tweens.add({
-      targets: this.cameras.main, scrollX: { from: 0, to: 1.8 }, duration: 26,
+      targets: this.cameras.main, scrollX: { from: scrollX, to: scrollX + 1.8 }, duration: 26,
       yoyo: true, repeat: 1, ease: "Sine.easeInOut", paused: true, persist: true,
     });
     board.layer.add([delivery, snow]);
@@ -295,7 +297,10 @@ export class GameScene extends Phaser.Scene {
     const scale = attempt.board.layer.scaleX * CELL;
     const previous = motion.snap();
     const wasBlocked = motion.blocked;
-    motion.aim(start.x + (pointer.x - drag.pointerX) / scale, start.y + (pointer.y - drag.pointerY) / scale);
+    // Convert backbuffer deltas to board cells without letting the camera bump move the drag.
+    const { zoomX, zoomY } = this.cameras.main;
+    motion.aim(start.x + (pointer.x - drag.pointerX) / (scale * zoomX),
+      start.y + (pointer.y - drag.pointerY) / (scale * zoomY));
     attempt.board.moveSelection(drag.startX + (motion.x - start.x) * CELL, drag.startY + (motion.y - start.y) * CELL);
     if (previous !== motion.snap()) audio.play("cell_tick");
     if (motion.blocked && !wasBlocked) {

@@ -40,7 +40,7 @@ export class MenuScene extends Phaser.Scene {
     audio.setSettings(music, sfx);
     audio.setMusic("menu_loop");
     const text = (x: number, y: number, value: string, size: number, ink = WORKSHOP_INK) =>
-      label(this, x, y, value, size, ink, "center", 2);
+      label(this, x, y, value, size, ink);
     const art = (frame: string, x: number, y: number) => menuArt(this, frame, x, y);
     const controls: Phaser.GameObjects.Zone[] = [];
     let leaving = false;
@@ -50,8 +50,8 @@ export class MenuScene extends Phaser.Scene {
       const outline = this.add.rectangle(x, y, width - 4, height - 4).setStrokeStyle(2, 0xffdf88).setVisible(false);
       const hit = this.add.zone(x, y, width, height).setInteractive({ useHandCursor: true });
       const sizeHitArea = () => hit.setSize(
-        Math.max(width, Math.ceil(44 * this.scale.displayScale.x)),
-        Math.max(height, Math.ceil(44 * this.scale.displayScale.y)),
+        Math.max(width, Math.ceil(44 * this.scale.displayScale.x / this.cameras.main.zoomX)),
+        Math.max(height, Math.ceil(44 * this.scale.displayScale.y / this.cameras.main.zoomY)),
       );
       sizeHitArea();
       this.scale.on(Phaser.Scale.Events.RESIZE, sizeHitArea);
