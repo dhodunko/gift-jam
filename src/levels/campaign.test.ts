@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Axis, COLOR_SYMBOL, GameStatus, Side } from "../shared/types";
+import { Axis, COLOR_SYMBOL, GameStatus, GiftColor, Side } from "../shared/types";
 import type { Move } from "../shared/types";
 import { Board, createGame, solve } from "../core";
 import { getLevel } from "./index";
@@ -41,16 +41,30 @@ describe("campaign content", () => {
     }
   });
 
-  it("fills 70–85% of every playable board with starting gift cells", () => {
-    for (const { id, grid, gifts } of campaignLevels) {
-      const playable = grid.join("").split(".").length - 1;
-      const occupied = gifts.reduce((count, gift) => count + (gift.cells?.length ?? gift.w * gift.h), 0);
-      expect(occupied / playable, `level ${id}`).toBeGreaterThanOrEqual(0.70);
-      expect(occupied / playable, `level ${id}`).toBeLessThanOrEqual(0.85);
+  it("requires at least two rows and columns and excludes 2×2 campaign boards", () => {
+    for (const { id, grid } of campaignLevels) {
+      const rows = grid.length;
+      const cols = grid[0]?.length ?? 0;
+      expect(rows >= 2 && cols >= 2 && !(rows === 2 && cols === 2), `level ${id}: ${cols}×${rows}`).toBe(true);
     }
   });
 
-  it.each([1, 2, 3])("teaches straight deliveries on level %i", (id) => {
+  it("keeps lighter fill on levels 1 and 3 and 70–85% on the other boards", () => {
+    for (const { id, grid, gifts } of campaignLevels) {
+      const playable = grid.join("").split(".").length - 1;
+      const occupied = gifts.reduce((count, gift) => count + (gift.cells?.length ?? gift.w * gift.h), 0);
+      const fill = occupied / playable;
+      if (id === 1) {
+        expect(fill, "tutorial fill").toBeCloseTo(1 / 3);
+      } else {
+        const [min, max] = id === 3 ? [0.55, 0.70] : [0.70, 0.85];
+        expect(fill, `level ${id}`).toBeGreaterThanOrEqual(min);
+        expect(fill, `level ${id}`).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+
+  it.each([1, 2])("teaches straight deliveries on level %i", (id) => {
     const level = getLevel(id);
     const game = createGame(level);
     const directions = {
@@ -65,6 +79,32 @@ describe("campaign content", () => {
       expect(game.apply({ giftId, ...directions[exit.side] }).exitId).toBe(exit.id);
     }
     expect(game.state().status).toBe(GameStatus.Won);
+  });
+
+  it("gives the tutorial's rightmost gift a clear drag to the star conveyor", () => {
+    const tutorial = getLevel(1);
+    expect(tutorial.grid).toEqual(["...", "...", "..."]);
+    const [exit] = tutorial.exits;
+    const firstGift = tutorial.gifts.reduce((rightmost, gift) => gift.x > rightmost.x ? gift : rightmost);
+    expect(exit).toMatchObject({ side: Side.Right, color: GiftColor.Red, offset: firstGift.y });
+    expect(tutorial.solution?.[0].giftId).toBe(firstGift.id);
+    const secondGift = tutorial.gifts.find(gift => gift.id !== firstGift.id)!;
+    expect(createGame(tutorial).apply({ giftId: secondGift.id, deliver: true }).blocked).toBe(true);
+  });
+
+  it("teaches a turn on level 3 after clearing the front gift", () => {
+    const level = getLevel(3);
+    expect(level.grid).toEqual(["...", "...", "..."]);
+    expect(level.gifts).toHaveLength(3);
+    expect(new Set(level.gifts.map(gift => gift.color)).size).toBe(2);
+    const [front, rear] = level.gifts;
+    const [goldExit] = level.exits;
+    const game = createGame(level);
+    expect(game.apply({ giftId: rear.id, deliver: true }).blocked).toBe(true);
+    expect(game.apply({ giftId: front.id, dx: 0, dy: 1 }).exitId).toBe(goldExit.id);
+    const delivery = game.apply({ giftId: rear.id, deliver: true });
+    expect(delivery.exitId).toBe(goldExit.id);
+    expect(delivery.to.x).not.toBe(delivery.from.x);
   });
 
   it("introduces mechanics in order and includes a late relief puzzle", () => {

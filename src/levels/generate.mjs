@@ -21,16 +21,16 @@ const plus = [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]];
 // Gift: [colour, x, y, width?, height?, axis?, occupied offsets?].
 // Exit: [colour, side, offset, width?]. Row spaces are significant.
 const levels = [
-  // Straight deliveries first, then parking puzzles.
-  [["...."],
-    [[red, 3, 0], [red, 0, 0, 2]],
+  // Straight deliveries first, then turns and parking puzzles.
+  [["...", "...", "..."],
+    [[red, 2, 0], [red, 0, 0, 2]],
     [[red, right, 0]]],
   [["...", "..."],
     [[green, 2, 1], [gold, 0, 0, 2], [gold, 0, 1, 2]],
     [[green, bottom, 2], [gold, left, 0, 2]]],
-  [["..", ".."],
-    [[gold, 1, 1], [gold, 1, 0], [purple, 0, 0]],
-    [[gold, bottom, 1], [purple, top, 0]]],
+  [["...", "...", "..."],
+    [[gold, 0, 1, 2], [gold, 1, 0, 2], [purple, 2, 1, 1, 2]],
+    [[gold, bottom, 0, 2], [purple, top, 2]]],
   [["....", "...."],
     [[purple, 0, 0], [red, 3, 0, 1, 2], [blue, 0, 1], [purple, 2, 0, 1, 2]],
     [[purple, bottom, 2], [red, bottom, 1], [blue, top, 0]]],
@@ -167,6 +167,7 @@ const report = [
   "# Campaign density",
   "",
   "Fill counts gift cells on playable tiles. Every level is won by delivering all gifts on the board.",
+  "Campaign boards have at least two rows and two columns and cannot be 2×2. Levels 1 and 3 use lighter fill.",
   "",
   "Decision #33 sets each countdown to 65% of its previous value, rounded to whole seconds.",
   "The minimum is 22 s for routes of at least three moves and 14 s for shorter routes. Level 1 is untimed.",

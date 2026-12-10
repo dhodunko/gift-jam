@@ -1,9 +1,12 @@
 # Levels handoff
 
 Import `getLevel(id)` from `src/levels/index.ts`. It returns a
-detached level for integer IDs 1–30. Its `name` is a locale key. Starting gifts cover 70–85% of playable
-tiles. Levels 1–3 teach straight deliveries in 2–3 drags, with two rightward
-deliveries to one conveyor on the untimed level 1. Levels 4–5 take 4–6 drags.
+detached level for integer IDs 1–30. Its `name` is a locale key. Campaign boards have at least two rows
+and two columns and cannot be 2×2. Starting gifts cover 70–85% of playable
+tiles on most levels. The untimed 3×3 tutorial uses 33.3% fill and two
+rightward deliveries to the star conveyor. Level 2 teaches matching colours
+in three straight drags. Level 3 uses 66.7% fill on a 3×3 board and takes
+three deliveries, one with a turn. Levels 4–5 take 4–6 drags.
 Decision #33 sets each countdown to 65% of the previous budget (9 seconds per
 optimal move plus 10 seconds, with a 40-second minimum on levels 2–3), rounded
 to whole seconds. The new minimum is 22 seconds for modes requiring at least
