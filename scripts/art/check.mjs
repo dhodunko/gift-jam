@@ -45,8 +45,8 @@ for (const [index, sprite] of sprites.entries()) {
   const { key, file = key, x, y } = sprite;
   const svg = readFileSync(new URL(`${file}.svg`, source), 'utf8');
   const [, sourceWidth, sourceHeight] = svg.match(/^<svg\b[^>]*\bwidth="(\d+)"[^>]*\bheight="(\d+)"/);
-  const w = Number(sourceWidth);
-  const h = Number(sourceHeight);
+  const w = Number(sourceWidth) * (sprite.scale ?? 1);
+  const h = Number(sourceHeight) * (sprite.scale ?? 1);
   const entry = atlas.frames[key];
   assert.deepEqual(entry.frame, { x, y, w, h }, `${key} frame rectangle`);
   assert.deepEqual(entry.spriteSourceSize, { x: 0, y: 0, w, h }, `${key} sprite source rectangle`);
@@ -120,7 +120,8 @@ for (const [index, color] of theme.giftColors.entries()) {
   for (const size of [1, 2]) {
     const { x, y } = atlas.frames[`belt-${index}-${size}`].frame;
     // This point sits on the conveyor's flat accent between two roller seams.
-    const offset = (y + 23) * stride + (x + 13) * 4;
+    const scale = atlas.frames[`belt-${index}-${size}`].frame.h / 64;
+    const offset = (y + 23 * scale) * stride + (x + 13 * scale) * 4;
     assert.equal(pixels.subarray(offset, offset + 4).toString('hex'), color.slice(1).toLowerCase() + 'ff',
       `Conveyor palette slot ${index}, width ${size}`);
   }

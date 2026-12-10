@@ -2,10 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { sheet, sprites } from './layout.mjs';
 
-const brave = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+import { createRequire } from 'node:module';
+
+const sharp = createRequire(import.meta.url)(process.env.SHARP_MODULE || 'sharp');
 const out = new URL('../../public/assets/', import.meta.url);
 const source = new URL('../../art/src/', import.meta.url);
 const theme = JSON.parse(readFileSync(new URL('theme.json', out), 'utf8'));
@@ -51,7 +53,7 @@ function readSvg(file) {
   return { attributes, content, width, height };
 }
 
-function prepareSprite({ key, file = key, x, y, color, symbol, pose }) {
+function prepareSprite({ key, file = key, x, y, color, symbol, pose, scale = 1 }) {
   const { attributes, content, width, height } = readSvg(file);
   const tokens = { ...palette };
   if (color !== undefined) {
@@ -60,10 +62,17 @@ function prepareSprite({ key, file = key, x, y, color, symbol, pose }) {
     tokens['accent-light'] = mix(accent, white, 62);
     tokens['accent-deep'] = mix(accent, theme.ink, 48);
   }
-  const root = attributes.replace(' data-pose="idle"', '');
+  const root = attributes.replace(`width="${width}"`, `width="${width * scale}"`)
+    .replace(`height="${height}"`, `height="${height * scale}"`).replace(' data-pose="idle"', '');
+  let glyph = symbol && readSvg(`symbol-${symbol}`).content;
+  if (glyph && file.startsWith('belt-')) {
+    const outline = glyph.replace(/ stroke="currentColor"| stroke-width="[\d.]+"/g, '')
+      .replace('<path ', `<path stroke="var(--ink, #422835)" stroke-width="${symbol === 'snowflake' ? 4.5 : 3.5}" `);
+    glyph = outline + glyph;
+  }
   let drawing = symbol
     ? content.replace(/(<svg data-symbol=""[^>]*>)[\s\S]*?(<\/svg>)/,
-      (_, open, close) => `${open}${readSvg(`symbol-${symbol}`).content}${close}`)
+      (_, open, close) => `${open}${glyph}${close}`)
     : content;
   if (pose) {
     drawing = drawing.replace(/<style>[\s\S]*?<\/style>/, '')
@@ -74,7 +83,7 @@ function prepareSprite({ key, file = key, x, y, color, symbol, pose }) {
   drawing = drawing.replace(/id="([^"]+)"/g, `id="${key}-$1"`)
     .replace(/url\(#([^)]+)\)/g, `url(#${key}-$1)`)
     .replace(/var\(--([\w-]+), ([^)]+)\)/g, (_, token, fallback) => tokens[token] ?? fallback);
-  return { width, height, markup: `<svg${root} x="${x}" y="${y}">${drawing}</svg>` };
+  return { width: width * scale, height: height * scale, markup: `<svg${root} x="${x}" y="${y}">${drawing}</svg>` };
 }
 
 const frames = {};
@@ -103,37 +112,15 @@ const atlas = {
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sheet.width}" height="${sheet.height}" viewBox="0 0 ${sheet.width} ${sheet.height}">
 ${artwork.join('\n')}
 </svg>`;
-const html = `<!doctype html>
-<meta charset="utf-8">
-<style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; } svg { display: block; }</style>
-${svg}
-`;
-// The composed page contains inline SVGs only. Keep the browser profile and PNG staging out of the repo.
 const temp = mkdtempSync(join(tmpdir(), 'gift-jam-art-'));
 try {
-  const page = join(temp, 'sheet.html');
   const staged = join(temp, 'assets');
   mkdirSync(staged);
-  const screenshot = join(staged, 'workshop.png');
-  writeFileSync(page, html);
-  execFileSync(brave, [
-    '--headless=new',
-    '--disable-background-networking',
-    '--disable-component-update',
-    '--disable-default-apps',
-    '--disable-sync',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--no-proxy-server',
-    '--host-resolver-rules=MAP * ~NOTFOUND',
-    `--user-data-dir=${join(temp, 'profile')}`,
-    '--force-device-scale-factor=1',
-    '--default-background-color=00000000',
-    `--window-size=${sheet.width},${sheet.height}`,
-    `--screenshot=${screenshot}`,
-    pathToFileURL(page).href,
-  ], { timeout: 30_000, stdio: 'inherit' });
-  writeFileSync(join(staged, 'workshop.json'), `${JSON.stringify(atlas, null, 2)}\n`);
+  const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
+  const json = JSON.stringify(atlas, null, 2) + '\n';
+  if (png.length + Buffer.byteLength(json) > 114762 + 150000) throw Error('Workshop atlas exceeds growth budget');
+  writeFileSync(join(staged, 'workshop.png'), png);
+  writeFileSync(join(staged, 'workshop.json'), json);
   copyFileSync(new URL('theme.json', out), join(staged, 'theme.json'));
   execFileSync(process.execPath, [fileURLToPath(new URL('check.mjs', import.meta.url)), staged], { stdio: 'inherit' });
   for (const name of ['workshop.png', 'workshop.json']) {

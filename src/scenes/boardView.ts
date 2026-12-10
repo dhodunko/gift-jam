@@ -32,28 +32,37 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame, 
 function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side: Side): string {
   const artWidth = Math.min(width, 2);
   const frame = imageFrame(scene, `belt-${color}-${artWidth}`);
-  const key = `${frame.texture.key}-dock-${color}-${width}-${side}`;
+  const density = Math.min(frame.cutHeight / CELL, Math.max(2, Math.ceil(globalThis.devicePixelRatio || 1)));
+  const key = `${frame.texture.key}-dock-${color}-${width}-${side}-${density}`;
   if (scene.textures.exists(key)) return key;
   const w = width * CELL;
-  const texture = scene.textures.createCanvas(key, w * 2, CELL * 2)!;
+  const texture = scene.textures.createCanvas(key, w * density, CELL * density)!;
   const ctx = texture.context;
-  ctx.scale(2, 2);
+  ctx.scale(density, density);
   ctx.fillStyle = "#805035";
   ctx.beginPath();
   ctx.roundRect(0, 0, w, CELL, 5);
   ctx.fill();
   ctx.fillStyle = "#f5ce8b";
   ctx.fillRect(2, 2, w - 4, CELL - 4);
-  drawFrame(ctx, frame, 1, 0, w - 2, CELL);
+  // Repeat the outer roller strip on extra-wide docks so the badge stays circular.
+  const extra = (width - artWidth) * CELL / 2;
+  if (extra > 0) {
+    const strip = frame.cutWidth / 4;
+    const source = frame.source.image as CanvasImageSource;
+    ctx.drawImage(source, frame.cutX, frame.cutY, strip, frame.cutHeight, 0, 0, extra, CELL);
+    ctx.drawImage(source, frame.cutX + frame.cutWidth - strip, frame.cutY, strip, frame.cutHeight,
+      w - extra, 0, extra, CELL);
+  }
+  drawFrame(ctx, frame, extra, 0, artWidth * CELL, CELL);
   ctx.save();
   ctx.translate(w / 2, CELL / 2);
   ctx.rotate(-side * Math.PI / 2);
   ctx.beginPath();
   ctx.arc(0, 0, 19, 0, Math.PI * 2);
   ctx.clip();
-  // Sample a larger central medallion without enlarging the rails or rollers.
   const badgeWidth = artWidth * CELL;
-  drawFrame(ctx, frame, -badgeWidth * 0.58, -CELL * 0.58, badgeWidth * 1.16, CELL * 1.16);
+  drawFrame(ctx, frame, -badgeWidth / 2, -CELL / 2, badgeWidth, CELL);
   ctx.restore();
   ctx.lineCap = ctx.lineJoin = "round";
   for (const x of [13, w - 13]) {
@@ -149,6 +158,9 @@ export class BoardView {
       this.belts.set(exit.id, { image, plate, track, elf, receiver, sleigh, color: exit.color, side: exit.side });
     }
     this.placeReceivers();
+    for (const { image, receiver } of this.belts.values()) {
+      for (const part of [image, receiver]) part.setData({ boardX: part.x, boardY: part.y });
+    }
     this.selection = scene.add.graphics();
     this.giftOutline = scene.add.graphics();
     this.giftShadow = scene.add.graphics();
@@ -188,6 +200,14 @@ export class BoardView {
       (stageBottom - stageTop) / (this.bottom - this.top));
     this.layer.setScale(scale).setPosition((width - (this.left + this.right) * scale) / 2,
       (stageTop + stageBottom - (this.top + this.bottom) * scale) / 2);
+    // Snap resting centers after the board fit, in backing-canvas pixels.
+    for (const { image, receiver } of this.belts.values()) {
+      for (const part of [image, receiver]) {
+        const x = Math.round(this.layer.x + part.getData("boardX") * scale);
+        const y = Math.round(this.layer.y + part.getData("boardY") * scale);
+        part.setPosition((x - this.layer.x) / scale, (y - this.layer.y) / scale);
+      }
+    }
   }
 
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
