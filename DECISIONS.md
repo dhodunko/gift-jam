@@ -10,5 +10,6 @@
   between levels (not on 1–5, max once per 3 levels and 3 min), shop: coins, +30 s, starter pack, No Ads. No boosters.
 - Stack: Phaser 3 + Vite + TypeScript, GitHub Pages. Juicy VFX with tight performance budget (see AGENTS.md).
 - Art: elves at every conveyor packing gifts, Santa's sleigh, level mascot (Santa / reindeer / snowman, random per level).
+- #10: level goals panel (icons + counts) and queued gifts appearing in freed cells, only on some levels from 13, one hidden layer.
 - #11: next to each conveyor's elf stands Santa's sleigh or Santa's sack (random festive colour/shape); when a colour is done the sleigh drives off / sack disappears, the elf leaves, the conveyor vanishes with an effect.
 - Open: meta tree decoration now or as an update.
