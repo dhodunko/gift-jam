@@ -14,6 +14,7 @@ export interface SaveStore {
 }
 
 export interface MetaSaveData extends SaveData {
+  comicSeen: boolean;
   bestStars: number[];
   lives: number;
   decorationPoints: number;
@@ -165,6 +166,7 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     ? Math.min(earnedStage, decoration.treeStage) : Math.min(earnedStage, count(data.placedDecorationStage, previousStage));
   return {
     version: VERSION,
+    comicSeen: data.comicSeen === true,
     unlockedLevel,
     stars,
     bestStars,

@@ -114,6 +114,7 @@ export function showSettings(
   change: (music: boolean, sfx: boolean, reduceMotion?: boolean) => void,
   back: Act,
   reduceMotion?: boolean,
+  replayComic?: Act,
 ): Popup {
   const current = getLocale();
   let open = true;
@@ -157,6 +158,9 @@ export function showSettings(
         tone: code === current ? "positive" as const : "neutral" as const,
         run: () => { void select(code as Locale); },
       })),
+      ...(replayComic ? [{ label: t("comic.replay"), choice: true, staysOpen: true, run: () => {
+        if (!selecting) popup.finish(replayComic);
+      } }] : []),
       { label: t("action.back"), primary: true, staysOpen: true, run: () => {
         if (!selecting) popup.finish(back);
       } },
@@ -182,22 +186,6 @@ export function showShop(s: S, coins: number, items: ShopItem[], owned: string[]
         };
       }),
       { label: t("action.back"), run: back, primary: !available, tone: "negative" },
-    ],
-  });
-}
-
-const adCopy = new Map([
-  ["time", "ad.time"],
-  ["interstitial", "ad.interstitial"],
-]);
-
-export function showAdConfirm(s: S, placement: string, accept: Act, cancel: Act): Popup {
-  return showModal(s, {
-    title: t("ad.title"),
-    body: t(adCopy.get(placement) ?? "ad.generic"),
-    actions: [
-      { label: t("action.watch"), run: accept, primary: true, tone: "neutral" },
-      { label: t("action.skip"), run: cancel, tone: "negative" },
     ],
   });
 }

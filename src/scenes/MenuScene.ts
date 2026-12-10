@@ -228,7 +228,10 @@ export class MenuScene extends Phaser.Scene {
             displayedPoints = progress.points;
             drawDecoration();
           }
-        }), once(() => {}), flags.reduceMotion));
+        }), once(() => {}), flags.reduceMotion, once(() => {
+          leaving = true;
+          this.scene.start("Comic", { replay: true });
+        })));
       };
       const shop = (filter?: "coins", message = "") => {
         const { coins, lives, timeStock, settings } = meta.state();

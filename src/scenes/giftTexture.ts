@@ -1,22 +1,20 @@
 import type Phaser from "phaser";
 import { Axis, type Cell, type GiftDef } from "../shared/types";
+import { drawPattern, patternTextureKey } from "./giftPatterns";
 import { palette } from "./presentation";
 
 const DENSITY = 3;
 export const GIFT_SCALE = 1 / DENSITY;
 
-export const PARCEL_ATLAS = "workshop-parcels-v2";
+const distance = (a: Cell, b: Cell) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-function drawPattern(_ctx: CanvasRenderingContext2D, _color: string, _w: number, _h: number): void {
-  // Reserved for the approved gift patterns.
-}
-
-// The joined ribbon artwork fits an elbow or a four-armed plus.
+// The joined ribbon artwork fits an elbow, T or four-armed plus.
 export function hasJoinedWrap(gift: GiftDef): boolean {
   const cells = gift.cells;
   if (!cells) return false;
   const elbow = cells.length === 3 && gift.w === 2 && gift.h === 2;
   if (elbow) return true;
+  if (cells.length === 4) return cells.some(hub => cells.filter(cell => distance(hub, cell) === 1).length === 3);
   return cells.length === 5 && gift.w === 3 && gift.h === 3 &&
     cells.every(({ x, y }) => x === 1 || y === 1);
 }
@@ -54,18 +52,14 @@ export function giftOutline(cells: Cell[], size: number): Cell[] {
   return outline;
 }
 
-function parcelFrame(gift: GiftDef): string {
-  // Atlas frames for locked gifts contain the old lock badge.
-  return `parcel-${gift.color}-${gift.w}x${gift.h}-${Axis.Any}`;
+export function giftTextureKey(gift: GiftDef, cell: number, accent: string): string {
+  const footprint = gift.cells?.map(({ x, y }) => `${x},${y}`).sort().join("_") ?? "solid";
+  return patternTextureKey(`workshop-parcel-${gift.color}-${gift.w}x${gift.h}-${gift.axis ?? Axis.Any}-${cell}-${accent}-${footprint}`);
 }
 
 export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): Phaser.Textures.Frame {
-  const frame = parcelFrame(gift);
-  if (!gift.cells && scene.textures.exists(PARCEL_ATLAS) && scene.textures.get(PARCEL_ATLAS).has(frame)) {
-    return scene.textures.getFrame(PARCEL_ATLAS, frame);
-  }
-  const footprint = gift.cells?.map(({ x, y }) => `${x},${y}`).sort().join("_") ?? "solid";
-  const key = `${PARCEL_ATLAS}-${frame}-${cell}-${footprint}`;
+  const accent = palette(scene).giftColors[gift.color];
+  const key = giftTextureKey(gift, cell, accent);
   if (scene.textures.exists(key)) return scene.textures.getFrame(key);
   const w = cell * gift.w - 6;
   const h = cell * gift.h - 6;
@@ -73,15 +67,24 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
   const ctx = texture.context;
   ctx.scale(DENSITY, DENSITY);
   if (gift.cells && !hasJoinedWrap(gift)) {
-    const tile = giftTexture(scene, { ...gift, w: 1, h: 1, cells: undefined }, cell);
+    const tile = { ...gift, w: 1, h: 1, cells: undefined };
     for (const { x, y } of gift.cells) {
-      ctx.drawImage(tile.source.image as CanvasImageSource, tile.cutX, tile.cutY,
-        tile.cutWidth, tile.cutHeight, x * cell, y * cell, cell - 6, cell - 6);
+      ctx.save();
+      ctx.translate(x * cell, y * cell);
+      paintGift(ctx, tile, cell, accent, x * cell, y * cell);
+      ctx.restore();
     }
-    texture.refresh();
-    return scene.textures.getFrame(key);
+  } else {
+    paintGift(ctx, gift, cell, accent);
   }
-  const accent = palette(scene).giftColors[gift.color];
+  texture.refresh();
+  return scene.textures.getFrame(key);
+}
+
+function paintGift(ctx: CanvasRenderingContext2D, gift: GiftDef, cell: number, accent: string,
+                   offsetX = 0, offsetY = 0): void {
+  const w = cell * gift.w - 6;
+  const h = cell * gift.h - 6;
   const paper = ctx.createLinearGradient(0, 0, w * 0.35, h);
   paper.addColorStop(0, accent);
   paper.addColorStop(1, "#432938");
@@ -99,11 +102,11 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     parcel.moveTo(outline[0].x, outline[0].y);
     for (const { x, y } of outline.slice(1)) parcel.lineTo(x, y);
     parcel.closePath();
-    const distance = (a: Cell, b: Cell) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     const degree = (a: Cell) => gift.cells!.filter(b => distance(a, b) === 1).length;
     const ordered = [...gift.cells].sort((a, b) => degree(b) - degree(a) || a.y - b.y || a.x - b.x);
     const [hub, ...arms] = ordered;
-    const ends = arms.length === 4 ? arms.filter(arm => arm.x === hub.x) : arms.slice(0, 2);
+    const vertical = arms.filter(arm => arm.x === hub.x);
+    const ends = arms.length < 3 ? arms : vertical.length === 2 ? vertical : arms.filter(arm => arm.y === hub.y);
     const center = (lane: number) => (lane + 0.5) * cell - 3;
     knotX = center(hub.x);
     knotY = center(hub.y);
@@ -112,9 +115,12 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     ctx.fillStyle = "#673f36";
     ctx.fill(parcel);
     ctx.translate(0, -4);
-    ctx.fillStyle = paper;
+    ctx.fillStyle = accent;
     ctx.fill(parcel);
-    drawPattern(ctx, accent, w, h);
+    ctx.save();
+    ctx.clip(parcel);
+    drawPattern(ctx, gift.color, accent, w, h);
+    ctx.restore();
     ctx.strokeStyle = "#ffdfb4";
     ctx.lineWidth = 3;
     ctx.stroke(parcel);
@@ -144,7 +150,10 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     ctx.lineWidth = 1;
     ctx.stroke();
     box(4, 3, w - 8, h - 12, 6, accent);
-    drawPattern(ctx, accent, w, h);
+    ctx.save();
+    ctx.clip();
+    drawPattern(ctx, gift.color, accent, w, h, offsetX, offsetY);
+    ctx.restore();
     const ribbon = ctx.createLinearGradient(knotX - 4, 0, knotX + 4, 0);
     ribbon.addColorStop(0, "#d89067");
     ribbon.addColorStop(0.45, "#ffedbb");
@@ -163,7 +172,4 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
   ctx.stroke(bow);
   box(-3, -4, 6, 6, 2, "#e9ae64");
   ctx.restore();
-
-  texture.refresh();
-  return scene.textures.getFrame(key);
 }

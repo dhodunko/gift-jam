@@ -1,0 +1,93 @@
+{
+  "frames": {
+    "panel1": {
+      "frame": {
+        "x": 1,
+        "y": 1,
+        "w": 780,
+        "h": 1688
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 780,
+        "h": 1688
+      },
+      "sourceSize": {
+        "w": 780,
+        "h": 1688
+      }
+    },
+    "panel2": {
+      "frame": {
+        "x": 783,
+        "y": 1,
+        "w": 780,
+        "h": 1688
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 780,
+        "h": 1688
+      },
+      "sourceSize": {
+        "w": 780,
+        "h": 1688
+      }
+    },
+    "panel3": {
+      "frame": {
+        "x": 1,
+        "y": 1691,
+        "w": 780,
+        "h": 1688
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 780,
+        "h": 1688
+      },
+      "sourceSize": {
+        "w": 780,
+        "h": 1688
+      }
+    },
+    "panel4": {
+      "frame": {
+        "x": 783,
+        "y": 1691,
+        "w": 780,
+        "h": 1688
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 780,
+        "h": 1688
+      },
+      "sourceSize": {
+        "w": 780,
+        "h": 1688
+      }
+    }
+  },
+  "meta": {
+    "image": "comic.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1564,
+      "h": 3380
+    },
+    "scale": "1"
+  }
+}

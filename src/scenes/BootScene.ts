@@ -9,9 +9,6 @@ import { scenePorts } from "./ports";
 import { WORKSHOP_ATLAS, frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
 import { paintPill, prepareGameTrim, WORKSHOP_INK, workshopLogo } from "./workshopControls";
-import parcelsUrl from "./parcels.png";
-import parcelsData from "./parcels.json";
-import { PARCEL_ATLAS } from "./giftTexture";
 import { prepareBoardTextures, prepareTable } from "./boardView";
 import { playLevel } from "./playLevel";
 import { MENU_ATLAS } from "../ui/menuPopups";
@@ -67,17 +64,17 @@ export class BootScene extends Phaser.Scene {
     watchScene(this, suspended => { if (suspended) snow.pause(); else snow.resume(); });
     const assets = `${import.meta.env.BASE_URL}assets/`;
     this.load.atlas(MENU_ATLAS, `${assets}menu.png`, `${assets}menu.json`);
-    this.load.atlas(PARCEL_ATLAS, parcelsUrl, parcelsData);
     if (scenePorts().atlasAvailable) {
-      this.load.atlas(WORKSHOP_ATLAS, `${assets}workshop.png?v=2`, `${assets}workshop.json`);
+      this.load.atlas(WORKSHOP_ATLAS, `${assets}workshop.png?v=3`, `${assets}workshop.json`);
       this.load.json("workshop-theme", `${assets}theme.json`);
     }
   }
 
   create(): void {
     const debugMap = import.meta.env.DEV && new URLSearchParams(window.location.search).get("map") === "1";
-    const target = debugMap ? "LevelMap" : "Menu";
-    const current = scenePorts().meta.currentLevel();
+    const { meta } = scenePorts();
+    const target = debugMap ? "LevelMap" : meta.state().comicSeen ? "Menu" : "Comic";
+    const current = meta.currentLevel();
     const jobs: (() => void)[] = [
       () => {
         for (const frame of ["tree", "santa", "reindeer", "snowman", "coin", "spark", "snow", "star",

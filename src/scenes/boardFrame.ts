@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
-import { Side, type ExitDef } from "../shared/types";
+import { Side, type ExitDef, type GiftColor } from "../shared/types";
 import { exitFace, outward } from "./geometry";
+import { drawPattern, patternTextureKey } from "./giftPatterns";
 import type { LevelBackground } from "./levelBackground";
 import { BOARD_THEMES } from "./boardTheme";
 
@@ -67,8 +68,9 @@ export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[],
 }
 
 // Art is authored facing up, like the belts. Bake colour into it for Canvas as well as WebGL.
-export function entranceTextures(scene: Phaser.Scene, width: number, color: string, density: number, variant: LevelBackground) {
-  const mouth = `board-mouth-${variant}-${width}-${color}-${density}`;
+export function entranceTextures(scene: Phaser.Scene, width: number, giftColor: GiftColor, color: string,
+                                 density: number, variant: LevelBackground) {
+  const mouth = patternTextureKey(`board-mouth-${variant}-${width}-${giftColor}-${color}-${density}`);
   if (!scene.textures.exists(mouth)) {
     const texture = scene.textures.createCanvas(mouth, width * density, 32 * density)!;
     const ctx = texture.context;
@@ -82,6 +84,15 @@ export function entranceTextures(scene: Phaser.Scene, width: number, color: stri
     ctx.globalAlpha = 0.55;
     ctx.fillStyle = glow;
     ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(7, 3);
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width - 14, 13, 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.clip();
+    drawPattern(ctx, giftColor, color, width - 14, 13);
     ctx.restore();
     for (const x of [0, width - 6]) {
       ctx.fillStyle = "#292232";
@@ -109,25 +120,5 @@ export function entranceTextures(scene: Phaser.Scene, width: number, color: stri
     texture.refresh();
   }
 
-  const chevrons = `board-chevrons-${color}-${density}`;
-  if (!scene.textures.exists(chevrons)) {
-    const texture = scene.textures.createCanvas(chevrons, 24 * density, 36 * density)!;
-    const ctx = texture.context;
-    ctx.scale(density, density);
-    ctx.lineCap = ctx.lineJoin = "round";
-    ctx.beginPath();
-    for (const y of [8, 18, 28]) {
-      ctx.moveTo(6, y + 3);
-      ctx.lineTo(12, y - 2);
-      ctx.lineTo(18, y + 3);
-    }
-    ctx.strokeStyle = "#fff4d9";
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    texture.refresh();
-  }
-  return { mouth, glow, chevrons };
+  return { mouth, glow };
 }

@@ -157,6 +157,7 @@ export interface MilestoneProgress {
 
 export interface MenuMeta extends Meta {
   state(): MetaSaveData;
+  markComicSeen(): void;
   catalog(): MenuShopItem[];
   currentLevel(): number | null;
   canPlay(): boolean;
@@ -258,7 +259,7 @@ class OfflineMeta implements MenuMeta {
     const previousLocale = previousSettings && typeof previousSettings === "object" && "locale" in previousSettings
       ? previousSettings.locale : undefined;
     if (saveRecord.data.earnedDecorationPoints === undefined || saveRecord.data.decorationPoints !== undefined
-      || previousLocale !== this.save.settings.locale) {
+      || previousLocale !== this.save.settings.locale || saveRecord.data.comicSeen !== this.save.comicSeen) {
       this.persistSave();
     }
 
@@ -293,6 +294,12 @@ class OfflineMeta implements MenuMeta {
       boosters: this.getBoosters(),
       boostersUnlocked: { ...this.save.boostersUnlocked },
     };
+  }
+
+  markComicSeen(): void {
+    if (this.save.comicSeen) return;
+    this.save.comicSeen = true;
+    this.persistSave();
   }
 
   catalog(): MenuShopItem[] {

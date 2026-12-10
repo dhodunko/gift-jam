@@ -132,7 +132,6 @@ describe("win reward", () => {
       ...fixturePorts.ui,
       showWin: vi.fn(fixturePorts.ui.showWin).mockReturnValue(popup),
       showFakeAd: vi.fn(fixturePorts.ui.showFakeAd).mockReturnValue(popup),
-      showAdConfirm: vi.fn(fixturePorts.ui.showAdConfirm).mockReturnValue(popup),
     };
     const attempt = {
       id: 1, reward, dialogs: new DialogFlow(), balance: { setText: vi.fn() },
@@ -143,7 +142,6 @@ describe("win reward", () => {
     const claim = ui.showWin.mock.calls[0][4];
     claim();
     claim();
-    expect(ui.showAdConfirm).not.toHaveBeenCalled();
     expect(ui.showFakeAd).toHaveBeenCalledTimes(noAds ? 0 : 1);
     if (!noAds) {
       expect(meta.state().coins).toBe(balance);

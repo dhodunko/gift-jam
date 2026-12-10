@@ -32,11 +32,25 @@ function finish(meta: MenuMeta, placement: string, levelId: number, completed = 
 }
 
 describe("save", () => {
+  it("defaults legacy saves to an unseen comic and records completion only once", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, coins: 810, unlockedLevel: 7 }) });
+    const meta = createMeta(store);
+    expect(meta.state().comicSeen).toBe(false);
+    store.setItem.mockClear();
+
+    meta.markComicSeen();
+    meta.markComicSeen();
+
+    expect(store.setItem).toHaveBeenCalledTimes(1);
+    expect(createMeta(store).state()).toMatchObject({ comicSeen: true, coins: 810, unlockedLevel: 7 });
+  });
+
   it("starts fresh and persists committed progress and settings", () => {
     const store = memoryStore();
     const meta = createMeta(store);
     expect(meta.state()).toEqual({
       version: 1,
+      comicSeen: false,
       unlockedLevel: 1,
       stars: Array(31).fill(0),
       bestStars: Array(31).fill(0),
