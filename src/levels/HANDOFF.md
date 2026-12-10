@@ -1,28 +1,25 @@
 # Levels handoff
 
 Import `getLevel(id, enableTwist = false)` from `src/levels/index.ts`. It returns a
-detached `LevelData` for integer IDs 1–30. Level 1 is untimed and teaches two
-rightward deliveries to the same conveyor. Levels 2–5 allow at least 40 seconds.
+detached level for integer IDs 1–30. Level 1 is untimed and teaches two
+rightward deliveries to one conveyor. Levels 2–5 allow at least 40 seconds.
 Other timers use 9 seconds per optimal move plus 10 seconds.
 
-Decision #10 enables explicit colour goals and a FIFO spawn queue on levels
-13, 19, 26 and 30. Both modes use the same board, initial gifts and exits. Each
-mode has its own optimal solution with explicit step counts and a timer based on
-that route.
+Decision #13 allows a drag to follow a free path and turn corners. Starting
+with level 3, the optimal route in every level needs at least one parking move.
+Larger gifts arrive at 6, holes at 13, split/L/plus tables at 21–23, and axis
+locks at 24. Peaks are at 10, 15, 20, 25 and 30.
 
-Edit the layouts and routes in `src/levels/generate.mjs`, then run
-`node src/levels/generate.mjs` to rebuild `levels/level-01.json` through `levels/level-30.json`.
-The runtime loads those files directly. `levels/example.json` remains the ID 0 contract fixture.
+Twists enable explicit colour goals and two FIFO spawns on levels 13, 19, 26
+and 30. Both modes use the same board, initial gifts and exits. Each mode has
+its own optimal route and timer.
 
-The campaign introduces turns and conveyor queues in 1–5, larger gift footprints
-and tighter boards in 6–12, and holes and inset or narrow conveyors in 13–20.
-Split, L-shaped and plus-shaped boards arrive on 21–23 and axis locks on 24.
-Level 29 gives a breather before the two-part finale.
+Edit the authored layouts in `src/levels/generate.mjs` and run
+`node src/levels/generate.mjs` with the project dependencies installed. The
+generator solves and replays each mode before writing the 30 JSON files. The
+runtime loads those files directly. `levels/example.json` is the ID 0 contract
+fixture and still contains legacy commands.
 
-The campaign gate validates the geometry, checks the difficulty bands and timer
-formula, then independently solves all 30 base levels and four twists. Every
-solver route and stored route must replay through Core to `Won` in the same
-optimal move count within the 100,000-expansion solver budget.
-
-On Node 22.19.0, two generator runs produced identical output. The full test
-suite passed 142 tests and `npm run build` passed.
+The campaign gate checks board geometry, difficulty, timers and all 34
+variants. Both the stored route and the solver route must reach `Won` in the
+same move count, with a budget of 100,000 solver expansions per variant.

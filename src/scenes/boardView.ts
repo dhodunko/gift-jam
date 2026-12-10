@@ -70,12 +70,26 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
   return key;
 }
 
+function shapedGiftFrame(scene: Phaser.Scene, gift: GiftDef): Phaser.Textures.Frame {
+  if (!gift.cells) return giftTexture(scene, gift, CELL);
+  const key = `shaped-gift-${gift.color}-${gift.axis ?? 0}-${gift.w}x${gift.h}-${gift.cells.map(({ x, y }) => `${x},${y}`).join("_")}`;
+  if (scene.textures.exists(key)) return scene.textures.getFrame(key);
+  const frame = giftTexture(scene, { ...gift, w: 1, h: 1, cells: undefined }, CELL);
+  const texture = scene.textures.createCanvas(key, (gift.w * CELL - 6) / GIFT_SCALE,
+    (gift.h * CELL - 6) / GIFT_SCALE)!;
+  texture.context.scale(1 / GIFT_SCALE, 1 / GIFT_SCALE);
+  for (const { x, y } of gift.cells) drawFrame(texture.context, frame, x * CELL, y * CELL, CELL - 6, CELL - 6);
+  texture.refresh();
+  return scene.textures.getFrame(key);
+}
+
 export class BoardView {
   readonly layer: Phaser.GameObjects.Container;
   readonly gifts = new Map<number, Phaser.GameObjects.Image>();
   readonly belts = new Map<number, Belt>();
   private selection: Phaser.GameObjects.Graphics;
   private giftOutline: Phaser.GameObjects.Graphics;
+  private giftShadow: Phaser.GameObjects.Graphics;
   private glow?: Phaser.FX.Glow;
   private selected?: Phaser.GameObjects.Image;
   private readonly width: number;
@@ -148,7 +162,8 @@ export class BoardView {
     this.placeReceivers();
     this.selection = scene.add.graphics();
     this.giftOutline = scene.add.graphics();
-    this.layer.add([this.selection, this.giftOutline]);
+    this.giftShadow = scene.add.graphics();
+    this.layer.add([this.selection, this.giftShadow, this.giftOutline]);
     this.layout();
   }
 
@@ -187,10 +202,19 @@ export class BoardView {
   }
 
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
-    const frame = giftTexture(this.scene, gift, CELL);
+    const frame = shapedGiftFrame(this.scene, gift);
     const image = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name)
       .setScale(GIFT_SCALE)
-      .setOrigin(0).setInteractive({ useHandCursor: true });
+      .setOrigin(0);
+    const cells = gift.cells;
+    if (cells) {
+      image.setInteractive(new Phaser.Geom.Rectangle(0, 0, image.width, image.height), (_area, x, y) => {
+        const col = Math.floor(x * GIFT_SCALE / CELL);
+        const row = Math.floor(y * GIFT_SCALE / CELL);
+        return cells.some(cell => cell.x === col && cell.y === row);
+      }, false);
+      image.input!.cursor = "pointer";
+    } else image.setInteractive({ useHandCursor: true });
     image.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
     this.layer.add(image);
     this.layer.bringToTop(this.selection);
@@ -205,12 +229,26 @@ export class BoardView {
     this.selected = undefined;
     this.selection.clear();
     this.giftOutline.clear();
+    this.giftShadow.clear();
     if (!gift) return;
     const selected = this.gifts.get(gift.id);
     if (!selected) return;
     this.selected = selected;
-    this.giftOutline.setPosition(selected.x, selected.y).lineStyle(4, 0xffe7ad, 1)
-      .strokeRoundedRect(0, 0, selected.displayWidth, selected.displayHeight, 8);
+    this.layer.bringToTop(this.giftShadow);
+    this.layer.bringToTop(selected);
+    this.layer.bringToTop(this.giftOutline);
+    this.giftOutline.lineStyle(4, 0xffe7ad, 1);
+    this.giftShadow.fillStyle(0x3a2022, 0.48);
+    if (gift.cells) {
+      for (const { x, y } of gift.cells) {
+        this.giftOutline.strokeRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
+        this.giftShadow.fillRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
+      }
+    } else {
+      this.giftOutline.strokeRoundedRect(0, 0, selected.displayWidth, selected.displayHeight, 8);
+      this.giftShadow.fillRoundedRect(0, 0, selected.displayWidth, selected.displayHeight, 8);
+    }
+    this.moveSelection(selected.x, selected.y);
     this.selection.lineStyle(4, 0xffe7ad, 1);
     for (const { image, color, side } of this.belts.values()) {
       if (color !== gift.color) continue;
@@ -228,6 +266,7 @@ export class BoardView {
   moveSelection(x: number, y: number): void {
     this.selected?.setPosition(x, y);
     this.giftOutline.setPosition(x, y);
+    this.giftShadow.setPosition(x + 3, y + 6);
   }
 
   retireColor(completed: GiftColor, snow: Phaser.GameObjects.Particles.ParticleEmitter): void {

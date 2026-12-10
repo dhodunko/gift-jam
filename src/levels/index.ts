@@ -1,3 +1,4 @@
+import { copyGift } from "../core/board";
 import type { LevelData } from "../shared/types";
 import level01 from "../../levels/level-01.json";
 import level02 from "../../levels/level-02.json";
@@ -53,14 +54,14 @@ export function getLevel(id: number, enableTwist = false): LevelData {
     id: source.id,
     name: source.name,
     grid: source.grid.slice(),
-    gifts: source.gifts.map((gift) => ({ ...gift })),
+    gifts: source.gifts.map(copyGift),
     exits: source.exits.map((exit) => ({ ...exit })),
     timeLimit: variant.timeLimit,
   };
 
   if (variant.goals) level.goals = variant.goals.map((goal) => ({ ...goal }));
-  if (variant.spawns) level.spawns = variant.spawns.map(({ gift }) => ({ gift: { ...gift } }));
-  if (variant.solution) level.solution = variant.solution.map((move) => ({ ...move }));
+  if (variant.spawns) level.spawns = variant.spawns.map(({ gift }) => ({ gift: copyGift(gift) }));
+  if (variant.solution) level.solution = variant.solution.map((move) => move.to ? { ...move, to: { ...move.to } } : { ...move });
 
   return level;
 }

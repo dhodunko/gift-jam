@@ -1,85 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { Axis, GameStatus, GiftColor, Side, type GameState, type GiftState, type LevelData } from "../shared/types";
-import { dragRange } from "./dragRange";
+import { Board } from "../core";
+import { Axis, GiftColor, Side, type GiftDef, type LevelData } from "../shared/types";
+import { DragPath } from "./dragRange";
 
-const parcel: GiftState = {
-  id: 1, color: GiftColor.Red, x: 2, y: 1, w: 1, h: 1, delivered: false,
-};
+const parcel: GiftDef = { id: 1, color: GiftColor.Red, x: 0, y: 0, w: 1, h: 1 };
+const belt = { id: 1, color: parcel.color, side: Side.Right, offset: 0, width: 1 };
 
-function setup(grid: string[], gift: GiftState, exits: LevelData["exits"] = [], others: GiftState[] = []) {
-  const level: LevelData = { id: 1, name: "Drag range", grid, gifts: [gift], exits, timeLimit: 0 };
-  const state: GameState = {
-    levelId: 1, status: GameStatus.Playing, gifts: [gift, ...others], timeLeft: 0, remaining: [1], moves: 0,
-  };
-  return { level, state };
+function setup(grid: string[], gift: GiftDef = parcel, exits: LevelData["exits"] = [belt], others: GiftDef[] = []) {
+  const board = new Board({ id: 1, name: "Drag path", grid, gifts: [gift, ...others], exits, timeLimit: 0 });
+  return new DragPath(board.reachable(board.initial, gift.id));
 }
 
-describe("dragRange", () => {
-  it("uses live gift positions, stopping at active gifts and passing delivered gifts", () => {
-    const gift = { ...parcel, x: 3, w: 2 };
-    const gone = { ...parcel, id: 2, x: 1, delivered: true };
-    const blocker = { ...parcel, id: 3, x: 6 };
-    const { level, state } = setup(["........", "........"], gift, [], [gone, blocker]);
-    level.gifts = [parcel, { ...blocker, x: 7 }];
-    expect(dragRange(level, state, gift, true)).toEqual({
-      negative: { cells: 3, canExit: false }, positive: { cells: 1, canExit: false },
-    });
+describe("drag path", () => {
+  it("steps around an obstacle and turns without diagonal shortcuts", () => {
+    const drag = setup([".#.", "..."]);
+    drag.aim(2, 0, 0);
+    const cells = [];
+    for (let index = 0; index !== drag.target;) {
+      index = drag.next(index);
+      const { x, y } = drag.placements[index];
+      cells.push([x, y]);
+    }
+    expect(cells).toEqual([[0, 1], [1, 1], [2, 1], [2, 0]]);
   });
 
-  it("checks the full leading strip and stops at holes and gaps between islands", () => {
-    const gift = { ...parcel, h: 2 };
-    const { level, state } = setup([".....", ".... ..", ".#....."], gift);
-    expect(dragRange(level, state, gift, true)).toEqual({
-      negative: { cells: 0, canExit: false }, positive: { cells: 1, canExit: false },
-    });
+  it("reroutes from the end of the current segment when the pointer turns back", () => {
+    const drag = setup([".#.", "..."]);
+    drag.aim(2, 0, 0);
+    const segmentEnd = drag.next(0);
+    drag.aim(0, 0, segmentEnd);
+    expect(drag.target).toBe(0);
+    expect(drag.next(segmentEnd)).toBe(0);
   });
 
-  it("allows both matching horizontal exits on a recessed face and a flush edge", () => {
-    const gift = { ...parcel, h: 2 };
-    const { level, state } = setup(["......", " .....", " ....."], gift, [
-      { id: 1, color: gift.color, side: Side.Left, offset: 1, width: 2 },
-      { id: 2, color: gift.color, side: Side.Right, offset: 1, width: 2 },
-    ]);
-    expect(dragRange(level, state, gift, true)).toEqual({
-      negative: { cells: 1, canExit: true }, positive: { cells: 3, canExit: true },
-    });
+  it("uses live footprints and clamps unreachable pointer targets across gaps and axis locks", () => {
+    const blocker = { ...parcel, id: 2, x: 1, h: 2 };
+    for (const drag of [
+      setup([".....", "....."], parcel, [belt], [blocker]),
+      setup([".. ..", ".. .."]),
+      setup([".#...", "....."], { ...parcel, axis: Axis.Horizontal }),
+    ]) {
+      drag.aim(5, 0, 0);
+      expect(drag.placements[drag.target].x).toBeLessThanOrEqual(1);
+      expect(drag.exit).toBeUndefined();
+      expect(drag.blocked).toBe(true);
+    }
   });
 
-  it("rejects wrong colours, narrow and offset exits, and mismatched lane faces", () => {
-    const gift = { ...parcel, w: 2 };
-    const { level, state } = setup([".....", ".....", "....."], gift, [
-      { id: 1, color: GiftColor.Blue, side: Side.Top, offset: 2, width: 2 },
-      { id: 2, color: gift.color, side: Side.Bottom, offset: 2, width: 1 },
-      { id: 3, color: gift.color, side: Side.Bottom, offset: 3, width: 2 },
-      { id: 4, color: gift.color, side: Side.Top, offset: 0, width: 4 },
-    ]);
-    level.grid = [" ....", ".....", "....."];
-    expect(dragRange(level, state, gift, false)).toEqual({
-      negative: { cells: 1, canExit: false }, positive: { cells: 1, canExit: false },
-    });
-  });
-
-  it("honours axis locks and reports an exit when the gift already touches it", () => {
-    const gift = { ...parcel, axis: Axis.Vertical };
-    const { level, state } = setup([".....", "....."], gift, [
-      { id: 1, color: gift.color, side: Side.Bottom, offset: 2, width: 2 },
-    ]);
-    expect(dragRange(level, state, gift, true)).toEqual({
-      negative: { cells: 0, canExit: false }, positive: { cells: 0, canExit: false },
-    });
-    expect(dragRange(level, state, gift, false)).toEqual({
-      negative: { cells: 1, canExit: false }, positive: { cells: 0, canExit: true },
-    });
-  });
-
-  it("cannot reach a matching exit through a gap or another gift", () => {
-    const active = { ...parcel, id: 2, x: 4 };
-    const { level, state } = setup([".......", " ......"], parcel, [
-      { id: 1, color: parcel.color, side: Side.Right, offset: 1, width: 1 },
-    ], [active]);
-    expect(dragRange(level, state, parcel, true).positive).toEqual({ cells: 1, canExit: false });
-    level.grid[1] = " ... ..";
-    active.delivered = true;
-    expect(dragRange(level, state, parcel, true).positive).toEqual({ cells: 1, canExit: false });
+  it("delivers only beyond the threshold with a matching flush face and an aligned finger", () => {
+    const drag = setup(["...", "..."]);
+    drag.aim(2.39, 0, 0);
+    expect(drag.exit).toBeUndefined();
+    drag.aim(2.41, 0, 0);
+    expect(drag.exit).toEqual(belt);
+    expect(drag.overshoot).toBeCloseTo(0.41);
+    drag.aim(2.8, 0.55, 0);
+    expect(drag.exit).toBeUndefined();
+    const wide = setup(["...", "..."], { ...parcel, h: 2 });
+    wide.aim(3, 0, 0);
+    expect(wide.exit).toBeUndefined();
+    const wrong = setup(["...", "..."], parcel, [{ ...belt, color: GiftColor.Blue }]);
+    wrong.aim(3, 0, 0);
+    expect(wrong.exit).toBeUndefined();
   });
 });

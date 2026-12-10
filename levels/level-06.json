@@ -2,31 +2,31 @@
   "id": 6,
   "name": "Велика коробка",
   "grid": [
-    "....",
-    "....",
-    "...."
+    "...",
+    "...",
+    "..."
   ],
   "gifts": [
     {
       "id": 1,
-      "color": 0,
+      "color": 1,
       "x": 1,
-      "y": 0,
+      "y": 1,
       "w": 2,
       "h": 2
     },
     {
       "id": 2,
-      "color": 1,
-      "x": 3,
+      "color": 2,
+      "x": 0,
       "y": 2,
       "w": 1,
       "h": 1
     },
     {
       "id": 3,
-      "color": 2,
-      "x": 0,
+      "color": 3,
+      "x": 2,
       "y": 0,
       "w": 1,
       "h": 1
@@ -35,51 +35,46 @@
   "exits": [
     {
       "id": 1,
-      "color": 0,
-      "side": 2,
-      "offset": 1,
+      "color": 1,
+      "side": 1,
+      "offset": 0,
       "width": 2
     },
     {
       "id": 2,
-      "color": 1,
+      "color": 2,
       "side": 3,
       "offset": 0,
       "width": 1
     },
     {
       "id": 3,
-      "color": 2,
-      "side": 1,
-      "offset": 0,
+      "color": 3,
+      "side": 2,
+      "offset": 2,
       "width": 1
     }
   ],
   "timeLimit": 46,
   "solution": [
     {
+      "giftId": 2,
+      "deliver": true
+    },
+    {
       "giftId": 1,
-      "dx": 0,
-      "dy": 1,
-      "steps": 2
+      "to": {
+        "x": 0,
+        "y": 1
+      }
     },
     {
       "giftId": 3,
-      "dx": 1,
-      "dy": 0,
-      "steps": 4
+      "deliver": true
     },
     {
-      "giftId": 2,
-      "dx": 0,
-      "dy": -1,
-      "steps": 2
-    },
-    {
-      "giftId": 2,
-      "dx": -1,
-      "dy": 0,
-      "steps": 4
+      "giftId": 1,
+      "deliver": true
     }
   ]
 }

@@ -10,33 +10,41 @@
   "gifts": [
     {
       "id": 1,
-      "color": 0,
-      "x": 0,
-      "y": 0,
-      "w": 1,
+      "color": 1,
+      "x": 3,
+      "y": 2,
+      "w": 2,
       "h": 2
     },
     {
       "id": 2,
-      "color": 1,
+      "color": 2,
       "x": 0,
-      "y": 2,
+      "y": 1,
       "w": 1,
-      "h": 1
+      "h": 2
     },
     {
       "id": 3,
-      "color": 2,
-      "x": 2,
-      "y": 3,
+      "color": 3,
+      "x": 3,
+      "y": 1,
       "w": 1,
       "h": 1
     },
     {
       "id": 4,
-      "color": 3,
-      "x": 3,
+      "color": 4,
+      "x": 1,
       "y": 1,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 5,
+      "color": 0,
+      "x": 2,
+      "y": 2,
       "w": 1,
       "h": 1
     }
@@ -44,70 +52,68 @@
   "exits": [
     {
       "id": 1,
-      "color": 0,
+      "color": 1,
       "side": 3,
       "offset": 0,
       "width": 2
     },
     {
       "id": 2,
-      "color": 1,
-      "side": 3,
-      "offset": 2,
+      "color": 2,
+      "side": 2,
+      "offset": 0,
       "width": 1
     },
     {
       "id": 3,
-      "color": 2,
-      "side": 2,
+      "color": 3,
+      "side": 1,
       "offset": 1,
-      "width": 1
+      "width": 2
     },
     {
       "id": 4,
-      "color": 3,
-      "side": 2,
-      "offset": 4,
+      "color": 4,
+      "side": 1,
+      "offset": 3,
+      "width": 1
+    },
+    {
+      "id": 5,
+      "color": 0,
+      "side": 0,
+      "offset": 2,
       "width": 1
     }
   ],
   "timeLimit": 64,
   "solution": [
     {
-      "giftId": 1,
-      "dx": -1,
-      "dy": 0,
-      "steps": 1
-    },
-    {
       "giftId": 2,
-      "dx": -1,
-      "dy": 0,
-      "steps": 1
+      "deliver": true
     },
     {
       "giftId": 3,
-      "dx": -1,
-      "dy": 0,
-      "steps": 1
+      "deliver": true
     },
     {
-      "giftId": 3,
-      "dx": 0,
-      "dy": 1,
-      "steps": 1
+      "giftId": 5,
+      "deliver": true
     },
     {
-      "giftId": 4,
-      "dx": 1,
-      "dy": 0,
-      "steps": 1
+      "giftId": 1,
+      "to": {
+        "x": 2,
+        "y": 2
+      }
     },
     {
       "giftId": 4,
-      "dx": 0,
-      "dy": 1,
-      "steps": 3
+      "deliver": true
+    },
+    {
+      "giftId": 1,
+      "deliver": true
     }
   ]
 }

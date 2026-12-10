@@ -48,8 +48,9 @@ describe("campaign content", () => {
     expect(baseLevels.slice(12, 20).some(({ grid }) => grid.some((row) => /\.#\./.test(row)))).toBe(true);
     expect(baseLevels.slice(12, 20).some(({ grid, exits }) =>
       grid.some((row) => row.includes(" ")) && exits.some(({ width }) => width === 1))).toBe(true);
-    expect(getLevel(21).grid).toEqual(["... ...", "... ...", "... ...", "... ..."]);
-    expect(getLevel(22).grid).toEqual(["..   ", "..   ", "..   ", ".....", "....."]);
+    expect(getLevel(21).grid.every(row => /^\.+ \.+$/.test(row))).toBe(true);
+    expect(getLevel(22).grid).toEqual(["..  ", "..  ", "..  ", "....", "...."]);
+    expect(getLevel(22).gifts.some(({ cells }) => cells?.length === 3)).toBe(true);
     expect(getLevel(23).grid).toEqual(["  .  ", "  .  ", ".....", "  .  ", "  .  "]);
     expect(getLevel(24).gifts.map(({ axis }) => axis)).toContain(Axis.Horizontal);
     expect(getLevel(24).gifts.map(({ axis }) => axis)).toContain(Axis.Vertical);
@@ -63,22 +64,20 @@ describe("campaign content", () => {
   });
 
   it("rejects a staggered face, a face behind a wall and a blocked spawn footprint", () => {
-    const staggered = getLevel(14);
-    staggered.exits[0] = { id: 1, color: 0, side: Side.Top, offset: 0, width: 2 };
-    expect(validateLevel(staggered)).toContain("Exit 1 must have one contiguous exposed face");
-
-    const twist = getLevel(13, true);
-    twist.grid[0] = "...#.";
-    twist.spawns![1].gift.x = 2;
-    expect(validateLevel(twist)).toEqual(expect.arrayContaining([
-      "Exit 1 must have one contiguous exposed face",
-      `Gift ${twist.spawns![1].gift.id} overlaps terrain at (2, 1)`,
-    ]));
+    const level = getLevel(1);
+    level.grid = [" ..#", "...."];
+    level.exits = [
+      { id: 1, color: 0, side: Side.Top, offset: 0, width: 2 },
+      { id: 2, color: 0, side: Side.Top, offset: 3, width: 1 },
+    ];
+    level.spawns = [{ gift: { ...level.gifts[0], id: 99, x: 3, y: 0 } }];
+    const errors = validateLevel(level);
+    expect(errors.filter(error => error.includes("contiguous exposed face"))).toHaveLength(2);
+    expect(errors).toContain("Gift 99 overlaps terrain at (3, 0)");
   });
 
   it("allows surplus gifts when enough gifts can satisfy the explicit goal", () => {
-    const level = getLevel(2);
-    level.gifts[1].color = level.gifts[0].color;
+    const level = getLevel(1);
     level.gifts[1].axis = Axis.Vertical;
     level.goals = [{ color: level.gifts[0].color, count: 1 }];
     expect(validateLevel(level)).toEqual([]);
@@ -123,8 +122,13 @@ describe("campaign content", () => {
     twist.goals![0].count = 99;
     twist.spawns![0].gift.x = -1;
     twist.spawns!.reverse();
-    twist.solution![0].steps = 0;
+    twist.solution![0].deliver = false;
+    twist.solution!.find(move => move.to)!.to!.x = -1;
     expect(getLevel(13, true)).toEqual(original);
+
+    const shaped = getLevel(22);
+    shaped.gifts.find(gift => gift.cells)!.cells![0].x = -1;
+    expect(getLevel(22)).toEqual(baseLevels[21]);
   });
 
   it.each([-1, 0, 1.5, 30.5, 31, NaN, Infinity])("rejects out-of-range id %s", (id) => {
@@ -165,7 +169,8 @@ describe("campaign solver and replay", () => {
       function replay(moves: Move[], source: string): void {
         const game = createGame(level);
         for (const [index, move] of moves.entries()) {
-          expect(Number.isInteger(move.steps) && move.steps! > 0, `${label}: ${source} steps`).toBe(true);
+          expect(move, `${label}: ${source} move form`).not.toHaveProperty("steps");
+          expect(Boolean(move.to) || move.deliver === true, `${label}: ${source} move form`).toBe(true);
           expect(game.apply(move).blocked, `${label}: ${source} move ${index + 1}`).toBe(false);
         }
         expect(game.state().status, `${label}: ${source} after ${moves.length} moves`).toBe(GameStatus.Won);
@@ -175,6 +180,7 @@ describe("campaign solver and replay", () => {
       replay(path, "solver");
       replay(stored, "stored solution");
       expect(stored).toHaveLength(path.length);
+      if (id >= 3) expect(path.some(move => move.to && !move.deliver)).toBe(true);
       const expectedTimer = id === 1 ? 0 : Math.max(id <= 5 ? 40 : 0, 9 * path.length + 10);
       expect(level.timeLimit).toBe(expectedTimer);
     });

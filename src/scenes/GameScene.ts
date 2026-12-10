@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { Board } from "../core";
 import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
 import parcelsUrl from "./parcels.png";
 import parcelsData from "./parcels.json";
@@ -6,8 +7,8 @@ import { GIFT_SCALE, PARCEL_ATLAS } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { Cues } from "./cues";
-import { dragRange, type DragRange } from "./dragRange";
-import { TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
+import { DragPath, EXIT_THRESHOLD } from "./dragRange";
+import { TIME_COST, TIME_GRANT, WIDTH, outward } from "./geometry";
 import { scenePorts, type Popup, type ScenePorts } from "./ports";
 import type { MenuClearReward } from "../meta";
 import { color, frameFor, label, palette, sprite } from "./presentation";
@@ -26,6 +27,7 @@ interface Attempt {
   game: Game;
   level: LevelData;
   board: BoardView;
+  rules: Board;
   dialogs: DialogFlow;
   timer: Text;
   remaining: Text;
@@ -64,15 +66,19 @@ interface Drag {
   pointerY: number;
   startX: number;
   startY: number;
-  horizontal: DragRange;
-  vertical: DragRange;
-  axis?: DragRange;
-  offset: number;
-  blockedDirection: number;
+  path: DragPath;
+  anchor: number;
+  next: number;
+  progress: number;
+  edge: number;
+  edgeX: number;
+  edgeY: number;
+  moved: boolean;
+  released: boolean;
 }
 
 const DRAG_THRESHOLD = 8;
-const EXIT_THRESHOLD = 0.4;
+const CELL_TRAVEL_MS = 38;
 const SNAP_MS = 80;
 const DELIVERY_NOTES = [880, 1320];
 const CLEAR_NOTES = [660, 880, 1108, 1320];
@@ -134,7 +140,7 @@ export class GameScene extends Phaser.Scene {
     board.layer.add([delivery, snow]);
 
     const attempt: Attempt = {
-      id, metaId, ports, game, level, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
+      id, metaId, ports, game, level, board, rules: new Board(level), dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
       timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, cues: new Cues(), timed: level.timeLimit > 0,
       bumpRequested: false,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
@@ -202,7 +208,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
     const attempt = this.attempt;
     if (!attempt || attempt.hidden || attempt.leaving || attempt.dialogs.busy || attempt.status !== GameStatus.Playing) return;
     if (attempt.bumpRequested) {
@@ -210,6 +216,7 @@ export class GameScene extends Phaser.Scene {
       attempt.bump.restart();
     }
     if (attempt.timed) this.tickTimer(attempt, false);
+    if (this.drag) this.advanceDrag(attempt, this.drag, delta);
   }
 
   private tickTimer(attempt: Attempt, flush: boolean): void {
@@ -252,16 +259,16 @@ export class GameScene extends Phaser.Scene {
       const current = state.gifts.find(candidate => candidate.id === selected.id);
       const image = attempt.board.gifts.get(selected.id);
       if (!current || current.delivered || !image) return;
+      const placements = attempt.rules.reachable(state, current.id);
+      if (!placements.length) return;
       this.drag = {
         pointerId: pointer.id, giftId: current.id, image, pointerX: pointer.x, pointerY: pointer.y,
-        startX: image.x, startY: image.y, offset: 0, blockedDirection: 0,
-        horizontal: dragRange(attempt.level, state, current, true),
-        vertical: dragRange(attempt.level, state, current, false),
+        startX: image.x, startY: image.y, path: new DragPath(placements),
+        anchor: 0, next: 0, progress: 0, edge: 0, edgeX: 0, edgeY: 0, moved: false, released: false,
       };
-      attempt.board.highlight(selected);
+      attempt.board.highlight(current);
       this.tweens.killTweensOf(image);
-      image.setScale(GIFT_SCALE);
-      this.tweens.add({ targets: image, scale: 1.055 * GIFT_SCALE, duration: 70, yoyo: true, ease: "Sine.easeOut" });
+      image.setScale(1.025 * GIFT_SCALE);
       if (attempt.ports.meta.state().settings.sfx) attempt.cues.unlock();
     });
   }
@@ -281,67 +288,89 @@ export class GameScene extends Phaser.Scene {
   private dragMove(pointer: Phaser.Input.Pointer): void {
     const attempt = this.attempt;
     const drag = this.drag;
-    if (!attempt || !drag || drag.pointerId !== pointer.id) return;
+    if (!attempt || !drag || drag.pointerId !== pointer.id || drag.released) return;
     if (!pointer.primaryDown || !this.ready(attempt)) { this.clearDrag(); return; }
-    this.trackDrag(attempt, drag, pointer, true);
+    this.trackDrag(attempt, drag, pointer);
   }
 
-  private trackDrag(attempt: Attempt, drag: Drag, pointer: Phaser.Input.Pointer, preview: boolean): void {
+  private trackDrag(attempt: Attempt, drag: Drag, pointer: Phaser.Input.Pointer): void {
     const x = pointer.x - drag.pointerX;
     const y = pointer.y - drag.pointerY;
-    if (!drag.axis) {
-      if (Math.max(Math.abs(x), Math.abs(y)) < DRAG_THRESHOLD) return;
-      drag.axis = Math.abs(x) >= Math.abs(y) ? drag.horizontal : drag.vertical;
-    }
-    const horizontal = drag.axis === drag.horizontal;
-    const offset = (horizontal ? x : y) / (attempt.board.layer.scaleX * CELL);
-    const direction = Math.sign(offset);
-    const limit = offset < 0 ? drag.axis.negative : drag.axis.positive;
-    const max = limit.cells + Number(limit.canExit);
-    drag.offset = direction * Math.min(Math.abs(offset), max);
+    if (!drag.moved && Math.max(Math.abs(x), Math.abs(y)) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    const scale = attempt.board.layer.scaleX * CELL;
+    const origin = drag.path.placements[0];
+    const wasBlocked = drag.path.blocked;
+    drag.path.aim(origin.x + x / scale, origin.y + y / scale, drag.next);
+    if (drag.path.blocked && !wasBlocked) attempt.bumpRequested = true;
+  }
 
-    const overshoot = limit.canExit ? 0 : Math.max(0, Math.abs(offset) - max) * CELL;
-    const blockedDirection = overshoot > 4 ? direction : 0;
-    if (blockedDirection && blockedDirection !== drag.blockedDirection) attempt.bumpRequested = true;
-    if (blockedDirection || overshoot === 0) drag.blockedDirection = blockedDirection;
-    if (!preview) return;
-    const position = drag.offset * CELL + direction * Math.min(3, overshoot * 0.22);
-    attempt.board.moveSelection(drag.startX + (horizontal ? position : 0), drag.startY + (horizontal ? 0 : position));
+  private advanceDrag(attempt: Attempt, drag: Drag, delta: number): void {
+    const { path } = drag;
+    let travel = Math.min(delta, CELL_TRAVEL_MS) / CELL_TRAVEL_MS;
+    const direction = path.exit && outward[path.exit.side];
+    if (drag.edge > 0 && (!direction || drag.anchor !== path.target ||
+        direction.x !== drag.edgeX || direction.y !== drag.edgeY)) {
+      const retreat = Math.min(travel, drag.edge);
+      drag.edge -= retreat;
+      travel -= retreat;
+    }
+    if (drag.edge === 0 && drag.anchor === drag.next) drag.next = path.next(drag.anchor);
+
+    if (drag.anchor !== drag.next) {
+      const step = Math.min(travel, 1 - drag.progress);
+      drag.progress += step;
+      travel -= step;
+      if (drag.progress === 1) {
+        drag.anchor = drag.next;
+        drag.progress = 0;
+      }
+    }
+
+    if (direction && drag.anchor === path.target && drag.anchor === drag.next &&
+        (drag.edge === 0 || (direction.x === drag.edgeX && direction.y === drag.edgeY))) {
+      drag.edgeX = direction.x;
+      drag.edgeY = direction.y;
+      drag.edge += Phaser.Math.Clamp(path.overshoot - drag.edge, -travel, travel);
+    }
+
+    const a = path.placements[drag.anchor];
+    const b = path.placements[drag.next];
+    const x = a.x + (b.x - a.x) * drag.progress + drag.edge * drag.edgeX;
+    const y = a.y + (b.y - a.y) * drag.progress + drag.edge * drag.edgeY;
+    attempt.board.moveSelection(x * CELL + 3, y * CELL + 3);
+    const atTarget = drag.anchor === path.target && drag.anchor === drag.next;
+    if (atTarget && (direction ? drag.edge > EXIT_THRESHOLD : drag.released && drag.edge === 0)) {
+      this.finishDrag(attempt, drag);
+    }
   }
 
   private releaseDrag(pointer: Phaser.Input.Pointer): void {
     const attempt = this.attempt;
     const drag = this.drag;
-    if (!attempt || !drag || drag.pointerId !== pointer.id || pointer.primaryDown) return;
+    if (!attempt || !drag || drag.pointerId !== pointer.id || drag.released || pointer.primaryDown) return;
     if (pointer.wasCanceled || !this.ready(attempt)) { this.clearDrag(); return; }
-    this.trackDrag(attempt, drag, pointer, false);
+    this.trackDrag(attempt, drag, pointer);
+    drag.released = true;
+    this.advanceDrag(attempt, drag, 0);
+  }
+
+  private finishDrag(attempt: Attempt, drag: Drag): void {
     this.tickTimer(attempt, true);
     if (!this.ready(attempt)) return;
+    const { exit } = drag.path;
+    if (drag.anchor === 0 && !exit) { this.clearDrag(); return; }
     this.drag = undefined;
     attempt.board.highlight();
-
-    const distance = Math.abs(drag.offset);
-    const limit = drag.offset < 0 ? drag.axis?.negative : drag.axis?.positive;
-    const steps = limit
-      ? Math.min(Math.round(distance), limit.cells) + Number(limit.canExit && distance > limit.cells + EXIT_THRESHOLD)
-      : 0;
-    if (steps === 0) {
-      this.tweens.killTweensOf(drag.image);
-      drag.image.setScale(GIFT_SCALE);
-      if (drag.image.x !== drag.startX || drag.image.y !== drag.startY) {
-        attempt.animating = true;
-        this.tweens.add({
-          targets: drag.image, x: drag.startX, y: drag.startY, duration: SNAP_MS, ease: "Cubic.easeOut",
-          onComplete: () => this.movementDone(attempt),
-        });
-      }
-      return;
+    const { x, y } = drag.path.placements[drag.anchor];
+    const move: Move = { giftId: drag.giftId, to: { x, y } };
+    this.moveX = 0;
+    this.moveY = 0;
+    if (exit) {
+      move.deliver = true;
+      move.dx = this.moveX = outward[exit.side].x;
+      move.dy = this.moveY = outward[exit.side].y;
     }
-    const horizontal = drag.axis === drag.horizontal;
-    const direction = Math.sign(drag.offset);
-    const move: Move = { giftId: drag.giftId, dx: horizontal ? direction : 0, dy: horizontal ? 0 : direction, steps };
-    this.moveX = move.dx;
-    this.moveY = move.dy;
     attempt.game.apply(move);
   }
 

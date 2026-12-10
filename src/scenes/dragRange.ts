@@ -1,54 +1,95 @@
-import { Axis, Side, type GameState, type GiftState, type LevelData } from "../shared/types";
-import { exitFace } from "./geometry";
+import type { ReachablePlacement } from "../core/board";
+import type { ExitDef } from "../shared/types";
+import { outward } from "./geometry";
 
-interface DragLimit {
-  cells: number;
-  canExit: boolean;
-}
+export const EXIT_THRESHOLD = 0.4;
 
-export interface DragRange {
-  negative: DragLimit;
-  positive: DragLimit;
-}
+/** One drag's reachable anchors and reusable pathfinding buffers. */
+export class DragPath {
+  readonly placements: ReachablePlacement[];
+  private readonly neighbours: Int32Array;
+  private readonly parents: Int32Array;
+  private readonly queue: Int32Array;
+  target = 0;
+  exit?: ExitDef;
+  overshoot = 0;
+  blocked = false;
 
-/** Measure how far the full gift can travel in either direction along one axis. */
-export function dragRange(
-  level: LevelData, state: GameState, gift: GiftState, horizontal: boolean,
-): DragRange {
-  return {
-    negative: limit(level, state, gift, horizontal ? Side.Left : Side.Top),
-    positive: limit(level, state, gift, horizontal ? Side.Right : Side.Bottom),
-  };
-}
-
-function limit(level: LevelData, state: GameState, gift: GiftState, side: Side): DragLimit {
-  const horizontal = side === Side.Left || side === Side.Right;
-  if (gift.delivered || (horizontal ? gift.axis === Axis.Vertical : gift.axis === Axis.Horizontal)) {
-    return { cells: 0, canExit: false };
-  }
-
-  const forward = side === Side.Right || side === Side.Bottom;
-  const step = forward ? 1 : -1;
-  const lane = horizontal ? gift.y : gift.x;
-  const end = lane + (horizontal ? gift.h : gift.w);
-  let leading = horizontal ? gift.x : gift.y;
-  if (forward) leading += (horizontal ? gift.w : gift.h) - 1;
-  let cells = 0;
-
-  // A one-cell shift only enters a new strip along the leading edge.
-  for (;;) {
-    const next = leading + step;
-    for (let i = lane; i < end; i++) {
-      const x = horizontal ? next : i;
-      const y = horizontal ? i : next;
-      if (level.grid[y]?.[x] !== "." || state.gifts.some(other => other.id !== gift.id && !other.delivered
-        && x >= other.x && x < other.x + other.w && y >= other.y && y < other.y + other.h)) {
-        const canExit = level.exits.some(exit => exit.side === side && exit.color === gift.color
-          && exit.offset <= lane && end <= exit.offset + exit.width && exitFace(level.grid, exit) === leading);
-        return { cells, canExit };
+  constructor(placements: ReachablePlacement[]) {
+    this.placements = placements;
+    this.parents = new Int32Array(placements.length);
+    this.queue = new Int32Array(placements.length);
+    this.neighbours = new Int32Array(placements.length * outward.length);
+    for (let index = 0; index < placements.length; index++) {
+      const anchor = placements[index];
+      for (let side = 0; side < outward.length; side++) {
+        const { x, y } = outward[side];
+        this.neighbours[index * outward.length + side] = placements.findIndex(
+          cell => cell.x === anchor.x + x && cell.y === anchor.y + y,
+        );
       }
     }
-    leading = next;
-    cells++;
+    this.setRoute(0);
+  }
+
+  aim(x: number, y: number, segmentEnd: number): void {
+    let target = 0;
+    let nearest = Infinity;
+    let exit: ExitDef | undefined;
+    let overshoot = 0;
+    let exitDistance = Infinity;
+    let exitTarget = 0;
+    for (let i = 0; i < this.placements.length; i++) {
+      const anchor = this.placements[i];
+      const dx = x - anchor.x;
+      const dy = y - anchor.y;
+      const distance = dx * dx + dy * dy;
+      if (distance < nearest || (distance === nearest && i === this.target)) {
+        target = i;
+        nearest = distance;
+      }
+      for (let j = 0; j < anchor.exits.length; j++) {
+        const candidate = anchor.exits[j];
+        const direction = outward[candidate.side];
+        const depth = dx * direction.x + dy * direction.y;
+        const lateral = Math.abs(dx * direction.y - dy * direction.x);
+        if (depth <= EXIT_THRESHOLD || lateral >= 0.5 || distance >= exitDistance) continue;
+        exit = candidate;
+        overshoot = Math.min(depth, 0.8);
+        exitDistance = distance;
+        exitTarget = i;
+      }
+    }
+    // An outlet farther away than a legal board anchor is across the board from the pointer.
+    if (exitDistance <= nearest) target = exitTarget;
+    else { exit = undefined; overshoot = 0; }
+    this.exit = exit;
+    this.overshoot = overshoot;
+    this.blocked = !exit && nearest > 0.65 ** 2;
+    if (target !== this.target) {
+      this.target = target;
+      this.setRoute(segmentEnd);
+    }
+  }
+
+  next(anchor: number): number {
+    return this.parents[anchor];
+  }
+
+  private setRoute(segmentEnd: number): void {
+    this.parents.fill(-1);
+    this.parents[this.target] = this.target;
+    this.queue[0] = this.target;
+    let tail = 1;
+    for (let head = 0; head < tail; head++) {
+      const anchor = this.queue[head];
+      if (anchor === segmentEnd) break;
+      for (let side = 0; side < outward.length; side++) {
+        const neighbour = this.neighbours[anchor * outward.length + side];
+        if (neighbour < 0 || this.parents[neighbour] !== -1) continue;
+        this.parents[neighbour] = anchor;
+        this.queue[tail++] = neighbour;
+      }
+    }
   }
 }
