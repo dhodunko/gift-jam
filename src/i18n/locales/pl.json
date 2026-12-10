@@ -136,6 +136,8 @@
   "level.name.7": "Szeroka rampa",
   "level.name.8": "Wysoka wieża",
   "level.name.9": "Długa paczka",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "Stracisz jedno życie",
   "loss.body": "Ponowna próba lub wyjście kosztuje 1 życie.",
   "loss.elfQuip": "Taśma zrobiła sobie przerwę.",
   "loss.title": "Czas minął",

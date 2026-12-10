@@ -136,6 +136,8 @@
   "level.name.7": "La rampe large",
   "level.name.8": "La grande tour",
   "level.name.9": "Le long colis",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "Une vie sera perdue",
   "loss.body": "Réessayer ou quitter coûte 1 vie.",
   "loss.elfQuip": "Le ruban adhésif fait une pause.",
   "loss.title": "Temps écoulé",

@@ -136,6 +136,8 @@
   "level.name.7": "Rampa ancha",
   "level.name.8": "Torre alta",
   "level.name.9": "Paquete largo",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "Se perderá una vida",
   "loss.body": "Reintentar o salir cuesta 1 vida.",
   "loss.elfQuip": "La cinta se tomó un descanso.",
   "loss.title": "Se acabó el tiempo",

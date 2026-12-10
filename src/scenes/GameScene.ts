@@ -690,7 +690,7 @@ export class GameScene extends Phaser.Scene {
         const seconds = meta.useTimeStock(attempt.metaId);
         if (seconds > 0) this.grantTime(attempt, seconds);
         else this.showLose(attempt);
-      }) : undefined));
+      }) : undefined, meta.state().settings.reduceMotion));
   }
 
   private finishLoss(attempt: Attempt, retry: boolean): void {
