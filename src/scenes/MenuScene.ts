@@ -11,7 +11,7 @@ import { DialogFlow, watchScene } from "./sceneFlow";
 import { paintPill, WORKSHOP_INK } from "./workshopControls";
 
 interface MenuEntry {
-  clear?: { decorationPoints: number; stageUp: boolean };
+  clear?: { decorationPoints: number };
   leaderboardPage?: number;
   offerLives?: boolean;
 }
@@ -28,6 +28,12 @@ const DIFFICULTIES = {
 };
 const PAGE_SIZE = 8;
 const NEXT_DECORATION = ["santa_with_gifts", "mrs_claus", "garland_lights", "star"];
+const PLAY_X = 195;
+const PLAY_Y = 688;
+const PLAY_WIDTH = 224;
+const DECOR_X = 348;
+const DECOR_SIZE = 72;
+const { pointsPerStage, maxStage, finishedLabel } = economy.demoBalance.decoration;
 type MenuText = (x: number, y: number, value: string, size: number, ink?: string) => Phaser.GameObjects.Text;
 type MenuControl = (x: number, y: number, w: number, h: number, action: () => void) => void;
 
@@ -44,6 +50,7 @@ export class MenuScene extends Phaser.Scene {
     const art = (frame: string, x: number, y: number) => menuArt(this, frame, x, y);
     const controls: Phaser.GameObjects.Zone[] = [];
     let leaving = false;
+    let revealing = false;
     const dialogs = new DialogFlow(() => { if (!leaving) refreshHud?.(); });
     let refreshHud: (() => void) | undefined;
     const control = (x: number, y: number, width: number, height: number, action: () => void) => {
@@ -57,7 +64,7 @@ export class MenuScene extends Phaser.Scene {
       this.scale.on(Phaser.Scale.Events.RESIZE, sizeHitArea);
       hit.once(Phaser.GameObjects.Events.DESTROY, () => this.scale.off(Phaser.Scale.Events.RESIZE, sizeHitArea));
       const activate = () => {
-        if (leaving || dialogs.busy) return;
+        if (leaving || revealing || dialogs.busy) return;
         audio.play("ui_tap");
         action();
       };
@@ -77,7 +84,7 @@ export class MenuScene extends Phaser.Scene {
     };
     const restart = (data: MenuEntry) => { leaving = true; this.scene.restart(data); };
 
-    art("background", 0, 0);
+    art("background", 0, 0).setDepth(-2);
     const boardPage = entry.leaderboardPage;
     if (boardPage !== undefined) {
       this.drawLeaderboard(boardPage, text, control, page => restart({ leaderboardPage: page }));
@@ -85,12 +92,11 @@ export class MenuScene extends Phaser.Scene {
       watchScene(this, () => {});
     } else {
       const state = meta.state();
-      const progress = meta.decoration();
+      let progress = meta.decoration();
       const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("decor") : null;
       const previewStage = preview !== null && /^[0-4]$/.test(preview) ? Number(preview) : undefined;
-      const stage = previewStage ?? progress.stage;
-      const reduceMotion = state.settings.reduceMotion;
-      const tree = addMenuTree(this, stage, previewStage === undefined && entry.clear?.stageUp === true, reduceMotion);
+      let reduceMotion = state.settings.reduceMotion;
+      const tree = addMenuTree(this, previewStage ?? progress.stage, reduceMotion);
 
       art("cream_chip", 52, 6);
       art("cream_chip", 159, 6).setDisplaySize(104, 50);
@@ -105,12 +111,12 @@ export class MenuScene extends Phaser.Scene {
       art("gear", 338, 6);
       const coinCount = text(99, 31, "", 17);
       const lifeCount = text(202, 31, "", 17);
-      const points = text(312, 31, String(progress.points), 17);
+      const points = text(312, 31, "", 17);
       const play = meta.currentLevel();
       const difficulty = play === null ? null : meta.difficulty(play);
       const style = DIFFICULTIES[difficulty?.difficulty ?? "normal"];
-      const plate = art(style.frame, 23, 645);
-      const playText = text(195, 673, "", 26, "#fff6d9");
+      const plate = art(style.frame, PLAY_X, PLAY_Y).setOrigin(0.5).setDisplaySize(PLAY_WIDTH, 88);
+      const playText = text(PLAY_X, 673, "", 22, "#fff6d9");
       const badge = this.add.graphics().fillStyle(style.chip).fillRoundedRect(116, 692, 158, 22, 11);
       const difficultyText = text(195, 703, difficulty ? `${difficulty.symbol}  ${difficulty.label}` : "", 14, "#fff6d9");
       refreshHud = () => {
@@ -120,6 +126,7 @@ export class MenuScene extends Phaser.Scene {
         const playable = play !== null && lives > 0;
         plate.setAlpha(playable ? 1 : 0.72);
         playText.setText(play === null ? "Усі рівні пройдено!" : playable ? `Грати · Рівень ${play}` : "Немає життів");
+        playText.setScale(Math.min(1, (PLAY_WIDTH - 22) / playText.width), 1);
         badge.setVisible(play !== null);
         difficultyText.setVisible(play !== null).setText(playable && difficulty
           ? `${difficulty.symbol}  ${difficulty.label}` : "Поповнити життя");
@@ -130,7 +137,16 @@ export class MenuScene extends Phaser.Scene {
         dialogs.show((once, live) => ui.showSettings(this, flags.music, flags.sfx, live((music, sfx, reduced) => {
           meta.setSettings(music, sfx, reduced);
           audio.setSettings(music, sfx);
-          if (reduced !== undefined) tree.setReducedMotion(reduced);
+          if (reduced !== undefined && reduced !== reduceMotion) {
+            reduceMotion = reduced;
+            tree.setReducedMotion(reduced);
+            flight?.remove();
+            flight = undefined;
+            for (const star of flyers) star.setVisible(false);
+            points.alpha = counter.alpha = 1;
+            displayedPoints = progress.points;
+            drawDecoration();
+          }
         }), once(() => {}), flags.reduceMotion));
       };
       const shop = (filter?: "coins", message = "") => {
@@ -220,24 +236,117 @@ export class MenuScene extends Phaser.Scene {
       tile(5, 353, "wheel_icon", "Колесо\nфортуни", wheel);
       tile(321, 274, "shop", "Магазин", () => shop());
 
-      const progressLabels = [points];
-      if (stage < 4) {
-        paintPill(this.add.graphics(), 195, 613, 270, 46);
-        art("progress_badge", 178, 568);
-        const next = art(NEXT_DECORATION[stage], 195, 585).setOrigin(0.5);
-        next.setScale(24 / Math.max(next.width, next.height));
-        const { have, need } = progress.progressToNext;
-        progressLabels.push(text(195, 612,
-          `До наступної прикраси: ${have}/${need || economy.demoBalance.decoration.pointsPerStage}`, 17));
-      }
-      if (entry.clear?.decorationPoints && !reduceMotion) {
-        this.tweens.add({ targets: progressLabels, scale: 1.08, duration: 240, yoyo: true, ease: "Sine.InOut" });
-      }
-      if (play !== null) control(195, 688, 344, 88, () => {
+      if (play !== null) control(PLAY_X, PLAY_Y, PLAY_WIDTH, 88, () => {
         if (!meta.canPlay()) { offer("lives"); return; }
         leaving = true;
         this.scene.start("Game", { levelId: play });
       });
+
+      const half = DECOR_SIZE / 2;
+      const left = DECOR_X - half;
+      const top = PLAY_Y - half;
+      const face = this.add.graphics();
+      const glow = this.add.graphics({ x: DECOR_X, y: PLAY_Y })
+        .lineStyle(5, 0xffbd46, 0.36).strokeRoundedRect(-half, -half, DECOR_SIZE, DECOR_SIZE, 13)
+        .lineStyle(2, 0xfff1ac, 0.95).strokeRoundedRect(-half, -half, DECOR_SIZE, DECOR_SIZE, 13)
+        .setVisible(false);
+      const ornament = art(NEXT_DECORATION[0], DECOR_X - 16, PLAY_Y + 4).setOrigin(0.5);
+      const caption = text(DECOR_X, top + 14, "", 10).setLineSpacing(-2);
+      const counter = text(DECOR_X + 15, PLAY_Y + 4, "", 14);
+      const flyers = [0, 1, 2].map(() => art("star", PLAY_X, PLAY_Y).setOrigin(0.5).setDepth(9).setVisible(false));
+      let pulse: Phaser.Tweens.Tween | undefined;
+      let flight: Phaser.Tweens.Tween | undefined;
+      let displayedPoints = Math.max(0, progress.points - (entry.clear?.decorationPoints ?? 0));
+
+      const drawDecoration = () => {
+        const stage = previewStage ?? progress.stage;
+        const complete = stage === maxStage;
+        const have = Math.max(0, Math.min(pointsPerStage, displayedPoints - stage * pointsPerStage));
+        const ready = !revealing && previewStage === undefined && displayedPoints === progress.points
+          && progress.pendingStage !== null;
+        points.setText(String(displayedPoints)).setScale(Math.min(1, 33 / points.width), 1);
+        caption.setText(complete ? finishedLabel.replace(" ", "\n") : ready ? "Прикрасити!" : "До наступної\nприкраси");
+        caption.setScale(Math.min(1, (DECOR_SIZE - 6) / caption.width), 1);
+        ornament.setFrame(complete ? "star" : NEXT_DECORATION[stage])
+          .setScale(25 / Math.max(ornament.width, ornament.height))
+          .setPosition(complete ? DECOR_X : DECOR_X - 16, complete ? PLAY_Y + 12 : PLAY_Y + 4);
+        counter.setVisible(!complete).setText(`${have}/${pointsPerStage}`).setScale(1);
+        face.clear().fillStyle(0x753c2b, 0.45).fillRoundedRect(left, top + 3, DECOR_SIZE, DECOR_SIZE, 12)
+          .fillStyle(ready ? 0xffdc83 : 0xffe5af).fillRoundedRect(left, top, DECOR_SIZE, DECOR_SIZE, 12)
+          .lineStyle(2, 0x985837).strokeRoundedRect(left, top, DECOR_SIZE, DECOR_SIZE, 12);
+        if (!complete) {
+          for (let segment = 0; segment < pointsPerStage; segment++) {
+            face.fillStyle(segment < have ? 0x2f6b47 : 0xc6a57c)
+              .fillRoundedRect(left + 7 + segment * 12, top + 59, 10, 5, 2);
+          }
+        }
+        glow.setVisible(ready);
+        if (ready && !reduceMotion) {
+          pulse ??= this.tweens.add({
+            targets: glow, alpha: 0.4, scale: 1.05, duration: 720, yoyo: true, repeat: -1, ease: "Sine.InOut",
+          });
+        } else {
+          pulse?.remove();
+          pulse = undefined;
+          glow.setAlpha(1).setScale(1);
+        }
+      };
+      const flyPoint = () => {
+        if (displayedPoints >= progress.points) return;
+        const arrive = () => {
+          displayedPoints++;
+          drawDecoration();
+          audio.play("decoration_accent");
+        };
+        if (reduceMotion) {
+          flight = this.tweens.add({
+            targets: [points, counter], alpha: 0.3, duration: 100, yoyo: true,
+            onYoyo: (_tween, target) => { if (target === points) arrive(); },
+            onComplete: () => { flight = undefined; flyPoint(); },
+          });
+          return;
+        }
+        flight = this.tweens.addCounter({
+          from: 0, to: 1, duration: 480, ease: "Linear",
+          onUpdate: tween => {
+            const time = tween.getValue() ?? 0;
+            for (let index = 0; index < flyers.length; index++) {
+              const t = Phaser.Math.Clamp((time - 0.08 * index) / 0.84, 0, 1);
+              flyers[index].setVisible(t > 0 && t < 1)
+                .setPosition(PLAY_X + (DECOR_X - PLAY_X) * t, PLAY_Y - (62 - 9 * index) * Math.sin(Math.PI * t))
+                .setScale(0.34 - 0.065 * index).setAlpha(1 - 0.22 * index);
+            }
+          },
+          onComplete: () => {
+            for (const star of flyers) star.setVisible(false);
+            tree.sparkleAt(DECOR_X, PLAY_Y);
+            arrive();
+            const count = counter.visible ? counter : points;
+            flight = this.tweens.add({
+              targets: count, scaleX: count.scaleX * 1.16, scaleY: 1.16,
+              duration: 85, yoyo: true, ease: "Sine.Out",
+              onComplete: () => { flight = undefined; flyPoint(); },
+            });
+          },
+        });
+      };
+      control(DECOR_X, PLAY_Y, DECOR_SIZE, DECOR_SIZE, () => {
+        if (previewStage !== undefined || displayedPoints !== progress.points || !meta.canPlaceDecoration()) return;
+        const stage = meta.placeDecoration();
+        if (stage === null) return;
+        flight?.remove();
+        flight = undefined;
+        points.alpha = counter.alpha = 1;
+        revealing = true;
+        drawDecoration();
+        tree.reveal(stage, () => {
+          revealing = false;
+          progress = meta.decoration();
+          drawDecoration();
+        });
+      });
+      drawDecoration();
+      flyPoint();
 
       refreshHud();
       this.drawNav(false, text, control, () => restart({ leaderboardPage: 0 }));
@@ -245,7 +354,7 @@ export class MenuScene extends Phaser.Scene {
       if (entry.offerLives) offer("lives");
     }
 
-    const stopKeyboard = keyboardButtons(this, controls, () => !leaving && !dialogs.busy);
+    const stopKeyboard = keyboardButtons(this, controls, () => !leaving && !revealing && !dialogs.busy);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       leaving = true;
       dialogs.close();

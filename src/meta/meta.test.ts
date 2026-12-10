@@ -3,8 +3,8 @@ import { CoinPurchaseResult, createMeta, type MenuMeta, type SaveStore } from ".
 
 const SAVE_KEY = "gift-jam/save/v1";
 const INTERSTITIAL_KEY = "gift-jam/interstitial/v1";
-const NO_REWARD = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0, stageUp: false };
-const FIRST_REWARD = { coins: 50, stars: 1, canDouble: true, decorationPoints: 1, stageUp: false };
+const NO_REWARD = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0 };
+const FIRST_REWARD = { coins: 50, stars: 1, canDouble: true, decorationPoints: 1 };
 
 function memoryStore(entries: Record<string, string> = {}) {
   const values = new Map(Object.entries(entries));
@@ -45,6 +45,7 @@ describe("save", () => {
       firstClearRewarded: [],
       lives: 5,
       decorationPoints: 0,
+      placedDecorationStage: 0,
       gameCompleted: false,
       timeStock: 0,
       profile: { name: "Гравець", avatarIndex: 0 },
@@ -299,7 +300,7 @@ describe("interstitial ads", () => {
     for (let levelId = 6; levelId <= 14; levelId++) {
       const meta = createMeta(store);
       const now = (levelId - 5) * 30000;
-      expect(complete(meta, levelId)).toEqual({ ...FIRST_REWARD, stageUp: levelId === 10 });
+      expect(complete(meta, levelId)).toEqual(FIRST_REWARD);
       if (!meta.offerInterstitial(levelId, now)) continue;
       prompts.push(levelId);
       if (consent) expect(meta.beginInterstitial(levelId, now)).toBe(true);
@@ -498,26 +499,35 @@ describe("menu progression", () => {
       profile: { name: "Гравець", avatarIndex: 0 }, wheel: { day: null, spinsUsed: 0 },
     });
     expect(meta.currentLevel()).toBeNull();
-    expect(meta.decoration()).toMatchObject({ stage: 1, progressToNext: { have: 1, need: 5 } });
+    expect(meta.decoration()).toMatchObject({ stage: 1, pendingStage: null, progressToNext: { have: 1, need: 5 } });
     expect(meta.catalog().find(item => item.id === "noAds")?.purchased).toBe(true);
     meta.setReduceMotion(true);
     expect(createMeta(store).state()).toEqual(meta.state());
   });
 
-  it("earns one point per first clear, reports each stage once, and ends at level 30", () => {
+  it("earns one point per first clear and places each funded stage only on request", () => {
     const store = memoryStore();
     let meta = createMeta(store);
     expect(meta.decoration()).toEqual({
-      points: 0, stage: 0, progressToNext: { have: 0, need: 5 }, completedLabel: null,
+      points: 0, stage: 0, pendingStage: null, progressToNext: { have: 0, need: 5 }, completedLabel: null,
     });
     for (let id = 1; id <= 30; id++) {
       expect(meta.currentLevel()).toBe(id);
-      expect(complete(meta, id)).toEqual({ ...FIRST_REWARD, stageUp: id <= 20 && id % 5 === 0 });
+      expect(complete(meta, id)).toEqual(FIRST_REWARD);
       expect(meta.clear(id)).toEqual(NO_REWARD);
       meta = createMeta(store);
       const stage = Math.min(4, Math.floor(id / 5));
+      const pending = id <= 20 && id % 5 === 0;
+      expect(meta.decoration().stage).toBe(pending ? stage - 1 : stage);
+      expect(meta.decoration().pendingStage).toBe(pending ? stage : null);
+      expect(meta.canPlaceDecoration()).toBe(pending);
+      if (pending) expect(meta.decoration().progressToNext).toEqual({ have: 5, need: 5 });
+      expect(meta.placeDecoration()).toBe(pending ? stage : null);
+      expect(meta.placeDecoration()).toBeNull();
+      meta = createMeta(store);
       expect(meta.decoration()).toEqual({
-        points: id, stage, progressToNext: stage < 4 ? { have: id % 5, need: 5 } : { have: 0, need: 0 },
+        points: id, stage, pendingStage: null,
+        progressToNext: stage < 4 ? { have: id % 5, need: 5 } : { have: 0, need: 0 },
         completedLabel: stage < 4 ? null : "Ялинку прикрашено!",
       });
     }
@@ -526,6 +536,32 @@ describe("menu progression", () => {
     expect(meta.canPlay()).toBe(false);
     expect(meta.beginAttempt(31)).toBeNull();
     expect(meta.beginAttempt(30)).toBeNull();
+  });
+
+  it("migrates banked points above the placed stage and spends one stage at a time", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+      version: 1, decorationPoints: 18, placedDecorationStage: 1,
+    }) });
+    const meta = createMeta(store);
+    expect(meta.decoration()).toMatchObject({ stage: 1, pendingStage: 2, progressToNext: { have: 5, need: 5 } });
+    expect(meta.placeDecoration()).toBe(2);
+    const reloaded = createMeta(store);
+    expect(reloaded.decoration()).toMatchObject({ stage: 2, pendingStage: 3, progressToNext: { have: 5, need: 5 } });
+    expect(reloaded.placeDecoration()).toBe(3);
+    expect(reloaded.decoration()).toMatchObject({ stage: 3, pendingStage: null, progressToNext: { have: 3, need: 5 } });
+  });
+
+  it("keeps the tree cheats working even when the requested stage costs the current total", () => {
+    const store = memoryStore();
+    const meta = createMeta(store);
+    for (let id = 1; id <= 5; id++) complete(meta, id);
+    expect(meta.decoration().pendingStage).toBe(1);
+    for (const stage of [1, 4, 0]) {
+      const saved = JSON.parse(store.getItem(SAVE_KEY)!);
+      store.setItem(SAVE_KEY, JSON.stringify({ ...saved, decorationPoints: stage * 5 }));
+      expect(createMeta(store).decoration()).toMatchObject({ stage, points: stage * 5, pendingStage: null });
+      expect(JSON.parse(store.getItem(SAVE_KEY)!)).not.toHaveProperty("decorationPoints");
+    }
   });
 
   it("reports configured difficulty with Ukrainian labels and distinct symbols", () => {
