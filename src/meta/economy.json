@@ -4,7 +4,13 @@
   "firstClear": { "coins": 50, "stars": 1, "decorationPoints": 1 },
   "demoBalance": {
     "lives": { "initial": 5, "max": 5, "refillCost": 100 },
-    "decoration": { "pointsPerStage": 5, "maxStage": 4, "finishedLabel": "Ялинку прикрашено!" },
+    "decoration": {
+      "pointsPerStage": 5,
+      "treeStage": 4,
+      "maxStage": 8,
+      "treeFinishedLabel": "Ялинка готова! Далі — меблі",
+      "finishedLabel": "Ялинку прикрашено!"
+    },
     "wheel": {
       "dailyLimit": 1,
       "prizes": [

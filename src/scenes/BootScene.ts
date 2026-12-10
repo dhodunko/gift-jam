@@ -5,6 +5,7 @@ import { HEIGHT, WIDTH } from "./geometry";
 import { scenePorts } from "./ports";
 import { frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
+import { FURNITURE_ATLAS } from "./menuTree";
 import { paintPill, WORKSHOP_INK, workshopLogo } from "./workshopControls";
 import { MENU_ATLAS } from "../ui/menuPopups";
 import { preloadDialogAtlas } from "../ui/dialogButtons";
@@ -72,6 +73,7 @@ export class BootScene extends Phaser.Scene {
     const assets = `${import.meta.env.BASE_URL}assets/`;
     this.load.atlas(MENU_ATLAS, `${assets}menu.png`, `${assets}menu.json`);
     preloadDialogAtlas(this);
+    this.load.atlas(FURNITURE_ATLAS, `${assets}furniture.png`, `${assets}furniture.json`);
     if (scenePorts().atlasAvailable) {
       this.load.atlas("workshop", `${assets}workshop.png`, `${assets}workshop.json`);
       this.load.json("workshop-theme", `${assets}theme.json`);

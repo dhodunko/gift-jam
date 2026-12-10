@@ -129,12 +129,11 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   const decorationPoints = legacyPoints >= 0 ? legacyPoints
     : savedPoints >= 0 ? savedPoints : firstClearRewarded.length * economy.firstClear.decorationPoints;
   const earnedStage = Math.min(decoration.maxStage, Math.floor(decorationPoints / decoration.pointsPerStage));
-  // The existing cheat panel writes decorationPoints and reloads. In a migrated
-  // record that field is an override, even if it equals the current points total.
-  // Before placement was saved, the menu displayed every earned stage.
-  const previousStage = savedPoints < 0 ? earnedStage : 0;
+  // The old cheat panel wrote decorationPoints as a direct tree stage override.
+  // Before placement was saved, the menu only displayed tree stages.
+  const previousStage = savedPoints < 0 ? Math.min(earnedStage, decoration.treeStage) : 0;
   const placedDecorationStage = legacyPoints >= 0 && savedPoints >= 0
-    ? earnedStage : Math.min(earnedStage, count(data.placedDecorationStage, previousStage));
+    ? Math.min(earnedStage, decoration.treeStage) : Math.min(earnedStage, count(data.placedDecorationStage, previousStage));
   return {
     version: VERSION,
     unlockedLevel,

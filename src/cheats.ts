@@ -32,6 +32,12 @@ function edit(change: (save: Save) => void): void {
   location.reload();
 }
 
+function setDecorationStage(save: Save, stage: number, points = stage * POINTS_PER_STAGE): void {
+  delete save.decorationPoints;
+  save.earnedDecorationPoints = points;
+  save.placedDecorationStage = stage;
+}
+
 /** Marks levels FIRST..level-1 as cleared and makes `level` the current one. */
 function jumpTo(level: number): void {
   const target = Math.max(FIRST, Math.min(LAST + 1, Math.round(level)));
@@ -42,7 +48,8 @@ function jumpTo(level: number): void {
     save.firstClearRewarded = cleared;
     save.stars = stars;
     save.unlockedLevel = Math.min(LAST, target);
-    save.decorationPoints = cleared.length * POINTS_PER_CLEAR;
+    const points = cleared.length * POINTS_PER_CLEAR;
+    setDecorationStage(save, Math.min(MAX_STAGE, Math.floor(points / POINTS_PER_STAGE)), points);
     save.gameCompleted = target > LAST;
   });
 }
@@ -98,7 +105,8 @@ function buildPanel(): HTMLDivElement {
     }),
   );
   for (let stage = 0; stage <= MAX_STAGE; stage++) {
-    grid.append(button(`Ялинка: етап ${stage}`, () => edit(s => { s.decorationPoints = stage * POINTS_PER_STAGE; })));
+    grid.append(button(stage === 0 ? "Скинути прикраси" : `Етап ${stage}`,
+      () => edit(save => setDecorationStage(save, stage))));
   }
   const reset = button("⚠ Скинути весь прогрес", () => { if (confirm("Скинути весь прогрес?")) resetAll(); });
   reset.style.background = "#9b3b32";

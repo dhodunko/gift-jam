@@ -516,8 +516,8 @@ describe("menu progression", () => {
       expect(complete(meta, id)).toEqual(FIRST_REWARD);
       expect(meta.clear(id)).toEqual(NO_REWARD);
       meta = createMeta(store);
-      const stage = Math.min(4, Math.floor(id / 5));
-      const pending = id <= 20 && id % 5 === 0;
+      const stage = Math.floor(id / 5);
+      const pending = id % 5 === 0;
       expect(meta.decoration().stage).toBe(pending ? stage - 1 : stage);
       expect(meta.decoration().pendingStage).toBe(pending ? stage : null);
       expect(meta.canPlaceDecoration()).toBe(pending);
@@ -527,8 +527,8 @@ describe("menu progression", () => {
       meta = createMeta(store);
       expect(meta.decoration()).toEqual({
         points: id, stage, pendingStage: null,
-        progressToNext: stage < 4 ? { have: id % 5, need: 5 } : { have: 0, need: 0 },
-        completedLabel: stage < 4 ? null : "Ялинку прикрашено!",
+        progressToNext: { have: id % 5, need: 5 },
+        completedLabel: null,
       });
     }
     expect(meta.currentLevel()).toBeNull();
@@ -549,6 +549,36 @@ describe("menu progression", () => {
     expect(reloaded.decoration()).toMatchObject({ stage: 2, pendingStage: 3, progressToNext: { have: 5, need: 5 } });
     expect(reloaded.placeDecoration()).toBe(3);
     expect(reloaded.decoration()).toMatchObject({ stage: 3, pendingStage: null, progressToNext: { have: 3, need: 5 } });
+  });
+
+  it.each([
+    { version: 1, decorationPoints: 41 },
+    { version: 1, earnedDecorationPoints: 41, placedDecorationStage: 4 },
+    { version: 1, earnedDecorationPoints: 20, placedDecorationStage: 2, decorationPoints: 41 },
+  ])("preserves the placed tree and unlocks banked furniture one stage at a time (%j)", save => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify(save) });
+    let meta = createMeta(store);
+    for (let stage = 4; stage < 8; stage++) {
+      expect(meta.decoration()).toEqual({
+        points: 41, stage, pendingStage: stage + 1, progressToNext: { have: 5, need: 5 }, completedLabel: null,
+      });
+      expect(meta.placeDecoration()).toBe(stage + 1);
+      meta = createMeta(store);
+    }
+    expect(meta.decoration()).toEqual({
+      points: 41, stage: 8, pendingStage: null, progressToNext: { have: 0, need: 0 },
+      completedLabel: "Ялинку прикрашено!",
+    });
+    expect(meta.canPlaceDecoration()).toBe(false);
+    expect(meta.placeDecoration()).toBeNull();
+  });
+
+  it("loads direct furniture cheat stages and a decoration reset", () => {
+    const store = memoryStore();
+    for (const stage of [5, 6, 7, 8, 0]) {
+      store.setItem(SAVE_KEY, JSON.stringify({ version: 1, earnedDecorationPoints: stage * 5, placedDecorationStage: stage }));
+      expect(createMeta(store).decoration()).toMatchObject({ stage, points: stage * 5, pendingStage: null });
+    }
   });
 
   it("keeps the tree cheats working even when the requested stage costs the current total", () => {
