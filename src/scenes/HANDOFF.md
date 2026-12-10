@@ -12,7 +12,7 @@ The entry point supplies the Core, campaign, `MenuMeta` port and UI. Boot loads 
 
 Menu starts the level returned by `currentLevel()`. Game accepts `{ levelId }` and opens a fresh attempt. It settles a loss on retry or exit and uses stored time before charging coins or offering rewarded time. Wins return to Menu with the first-clear decoration reward. Meta can start an automatic interstitial countdown on the win transition or on retry or exit after a loss. Closing the countdown early continues the transition.
 
-In Vite development, use `?decor=0` through `?decor=8` to preview the tree and furniture without changing saved progress. Use `?map=1` to open the debug level map. The regular campaign returns to Menu and displays the final state there. The leaderboard is a separate menu screen with a continuous ranking list and a pinned player row.
+In Vite development, use `?decor=0` through `?decor=8` to preview the tree and furniture without changing saved progress. Use `?map=1` to open the debug level map. The entry point imports the debug map scene only in development. The regular campaign returns to Menu and displays the final state there. The leaderboard is a separate menu screen with a continuous ranking list and a pinned player row.
 
 The gift and its shadow follow pointer displacement in pixels, sweeping both axes together against the full footprint and discarding blocked displacement while preserving motion along obstacles. On release the gift snaps to the nearest reachable anchor. An outward pointer movement or release delivers when the leading face is at least 0.6 cell beyond a matching exit. The gift follows fractional lateral offsets within the opening and returns to board movement if the finger leaves the lane. A release at the starting anchor sends no command unless it crosses an exit. Shaped gifts use the occupied cells for rendering and hit tests. Core movement events drive snaps and deliveries. A terminal popup waits for the current movement or delivery animation to finish. DialogFlow rejects duplicate and stale actions. The scene clock runs during ad dialogs and pauses on blur, hide, or landscape. The gameplay clock settles visible elapsed time at HUD changes, before commands and before suspension. Orientation changes refresh Phaser's FIT scale. The rotate prompt covers the viewport in landscape and suspends scene input until portrait returns.
 
@@ -49,7 +49,7 @@ Boot loads the shared menu and workshop atlases and warms the current board, par
 
 Each attempt gets fresh Core state and reuses the level data and preview rules. Reachability still runs at pickup. Game and Menu show a loading panel when they request uncached assets and Boot is no longer covering the transition. The board, mascot and tree appear in the first gameplay frame. Ambient snow is added after the first render. Game's four particle pools have a combined live cap of 200. Any active WebGL glow still uses Phaser's shader.
 
-Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for average FPS and the worst frame over the last 120 rendered frames. With cheats enabled, the console reports scene init through first render for each accepted attempt.
+Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for average FPS and the worst frame over the last 120 rendered frames. The flag persists across page loads until `?cheats=0` clears it. With cheats enabled, the console reports scene init through first render for each accepted attempt.
 
 ## Level backgrounds
 

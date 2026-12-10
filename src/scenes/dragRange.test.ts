@@ -8,10 +8,40 @@ const belt = { id: 1, color: parcel.color, side: Side.Right, offset: 0, width: 1
 
 function setup(grid: string[], gift: GiftDef = parcel, exits: LevelData["exits"] = [], others: GiftDef[] = []) {
   const board = new Board({ id: 1, name: "Smooth drag", grid, gifts: [gift, ...others], exits, timeLimit: 0 });
-  return new SmoothDrag(board.reachable(board.initial, gift.id), gift.axis);
+  return new SmoothDrag(board.reachable(board.initial, gift.id), gift.axis, { grid, gift, gifts: board.initial.gifts });
 }
 
 describe("smooth drag", () => {
+  it("keeps contact on tangent-only samples and distinguishes separate gifts after pulling away", () => {
+    const drag = setup(["....", "....", "....", "....", "...."], parcel, [], [
+      { ...parcel, id: 2, x: 2, h: 2 },
+      { ...parcel, id: 3, x: 2, y: 3 },
+    ]);
+    drag.aim(3, 0.2);
+    expect(drag.blockerKey).toBe("gift:2");
+    drag.aim(3, 0.9);
+    expect(drag.blocked).toBe(false);
+    expect(drag.blockerKey).toBe("gift:2");
+    drag.aim(4, 1.2);
+    expect(drag.blockerKey).toBe("gift:2");
+    drag.aim(3.9, 1.2);
+    expect(drag.blockerKey).toBeUndefined();
+    drag.aim(3.9, 3);
+    drag.aim(5, 3);
+    expect(drag.blockerKey).toBe("gift:3");
+  });
+
+  it("uses one board-edge key when contact is broken and re-made farther along the edge", () => {
+    const drag = setup(["..", "..", ".."]);
+    drag.aim(-2, 0.25);
+    const key = drag.blockerKey;
+    expect(key).toBeDefined();
+    drag.aim(-1.8, 0.25);
+    expect(drag.blockerKey).toBeUndefined();
+    drag.aim(-1.8, 1.8);
+    drag.aim(-2.3, 1.8);
+    expect(drag.blockerKey).toBe(key);
+  });
   it("follows fractional targets in open space and slides along a wall", () => {
     const drag = setup(["..#..", "..#..", "....."]);
     drag.aim(0.35, 0.25);

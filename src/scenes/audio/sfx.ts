@@ -1,7 +1,7 @@
 import { SFX_DURATION, type SfxId } from "./ids";
 import { bells, musicBox, pizzicato, render, type Note, type Voice } from "./synth";
 
-type Variant = "urgent" | "wallet" | "perfect_win" | "second_star" | "third_star" | "belt_whoosh";
+type Variant = "urgent" | "wallet" | "perfect_win" | "second_star" | "third_star" | "belt_whoosh" | "drag_bump";
 type Recipe = (variant?: Variant) => readonly Voice[];
 
 const fixed = (...voices: Voice[]): Recipe => () => voices;
@@ -30,6 +30,8 @@ const walletClink = fixed(["triangle", 1568, 1319, 120, 0.068]);
 const deliveryBell = fixed(["sine", 880, 880, 190, 0.076], ["sine", 1319, 1319, 190, 0.053, 70]);
 const beltWhooshMs = 55;
 const beltWhoosh = fixed(["sine", 440, 170, beltWhooshMs, 0.042]);
+const blocked = fixed(["triangle", 165, 78, 110, 0.097]);
+const dragBump = fixed(["triangle", 165, 78, 110, 0.097 * 0.75]);
 
 export const sfx: Record<SfxId, Recipe> = {
   ui_tap: fixed(["triangle", 880, 660, 32, 0.055]),
@@ -40,7 +42,7 @@ export const sfx: Record<SfxId, Recipe> = {
   gift_pick_up: fixed(["triangle", 330, 620, 95, 0.065]),
   cell_tick: fixed(["triangle", 820, 510, 26, 0.030]),
   gift_drop: fixed(["triangle", 215, 95, 90, 0.082]),
-  gift_blocked: fixed(["triangle", 165, 78, 110, 0.097]),
+  gift_blocked: variant => variant === "drag_bump" ? dragBump() : blocked(),
   gift_delivery: variant => variant === "belt_whoosh" ? beltWhoosh() : deliveryBell(),
   color_complete: fixed(["sine", 1047, 1047, 190, 0.052, 100], ["triangle", 1568, 392, 360, 0.036, 220]),
   booster: fixed(["triangle", 370, 990, 190, 0.062], ["sine", 740, 1480, 150, 0.036, 65]),

@@ -153,11 +153,13 @@ export class AudioBus {
     const clip = this.clips[key] ??= renderSfx(audio, id, variant);
     const source = audio.createBufferSource();
     source.buffer = clip;
+    const rate = variant === "drag_bump" ? 0.97 + Math.random() * 0.06 : 1;
+    if (variant === "drag_bump") source.playbackRate.value = rate;
     source.connect(this.sfxGain!);
     source.onended = disconnectSource;
     source.start(now);
     slot.source = source;
-    slot.end = now + clip.duration;
+    slot.end = now + clip.duration / rate;
     slot.priority = rank;
 
     if (id === "win_jingle" || id === "lose_jingle") {

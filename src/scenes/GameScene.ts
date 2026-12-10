@@ -3,6 +3,7 @@ import { coinAmount, t } from "../i18n";
 import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
+import { BumpGate } from "./audio/bumpGate";
 import { SFX_DURATION } from "./audio/ids";
 import type { Board, ReachablePlacement } from "../core/board";
 import { forcedLevelBackground, startLevelTiming } from "../cheats";
@@ -59,6 +60,7 @@ interface Attempt {
   celebrate?: Emitter;
   snowfall?: Emitter;
   bump: Phaser.Tweens.Tween;
+  bumpGate: BumpGate;
   bumpRequested: boolean;
   bumpSounded: boolean;
   timed: boolean;
@@ -177,7 +179,7 @@ export class GameScene extends Phaser.Scene {
         board.setEntrancePaused(attempt.dialogs.busy || attempt.status !== GameStatus.Playing);
       }),
       timer, timerSlot, timerTrack, timerFill, urgent: false, timerWarning, timerRelief, reduceMotion,
-      balance, rewardCoin, feedback, flash, bump, timed: level.timeLimit > 0,
+      balance, rewardCoin, feedback, flash, bump, bumpGate: new BumpGate(), timed: level.timeLimit > 0,
       bumpRequested: false, bumpSounded: false, boostersEnabled: BOOSTER_KINDS.some(kind => save.boostersUnlocked[kind]),
       status: GameStatus.Playing, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
@@ -292,8 +294,6 @@ export class GameScene extends Phaser.Scene {
     if (!attempt || attempt.hidden || attempt.leaving || attempt.dialogs.busy || attempt.status !== GameStatus.Playing) return;
     if (attempt.bumpRequested) {
       attempt.bumpRequested = false;
-      attempt.bumpSounded = true;
-      audio.play("gift_blocked");
       attempt.bump.restart();
     }
     if (attempt.timed) this.tickTimer(attempt, false);
@@ -343,10 +343,10 @@ export class GameScene extends Phaser.Scene {
       && attempt.status === GameStatus.Playing;
   }
 
-  private reachabilityFor(attempt: Attempt, giftId: number) {
+  private reachabilityFor(attempt: Attempt, giftId: number, state?: GameState) {
     const cached = attempt.reachability.get(giftId);
     if (cached) return cached;
-    const placements = attempt.rules.reachable(attempt.game.state(), giftId);
+    const placements = attempt.rules.reachable(state ?? attempt.game.state(), giftId);
     const reachability = { placements, exitIds: reachableExitIds(placements) };
     attempt.reachability.set(giftId, reachability);
     return reachability;
@@ -355,17 +355,22 @@ export class GameScene extends Phaser.Scene {
   private addGift(attempt: Attempt, gift: GiftDef): Parcel {
     const giftImage = attempt.board.addGift(gift, (pointer, selected) => {
       if (!this.ready(attempt) || this.drag || !pointer.primaryDown || attempt.boosters?.pickGift(selected.id)) return;
+      const state = attempt.game.state();
+      const current = state.gifts.find(candidate => candidate.id === selected.id);
       const image = attempt.board.gifts.get(selected.id);
-      if (!image) return;
-      const { placements, exitIds } = this.reachabilityFor(attempt, selected.id);
+      if (!current || current.delivered || !image) return;
+      const { placements, exitIds } = this.reachabilityFor(attempt, current.id, state);
       if (!placements.length) return;
       this.drag = {
-        pointerId: pointer.id, giftId: selected.id, image, pointerX: pointer.x, pointerY: pointer.y,
-        startX: image.x, startY: image.y, motion: new SmoothDrag(placements, selected.axis),
+        pointerId: pointer.id, giftId: current.id, image, pointerX: pointer.x, pointerY: pointer.y,
+        startX: image.x, startY: image.y,
+        motion: new SmoothDrag(placements, current.axis, {
+          grid: attempt.level.grid, gift: current, gifts: state.gifts,
+        }),
       };
       attempt.bumpSounded = false;
       audio.play("gift_pick_up");
-      attempt.board.highlight(selected, exitIds);
+      attempt.board.highlight(current, exitIds);
       this.tweens.killTweensOf(image);
       if (!(image instanceof AxisParcel)) image.setScale(1.025 * GIFT_SCALE);
     });
@@ -391,6 +396,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.drag = undefined;
     if (this.attempt) {
+      this.attempt.bumpGate.endContact();
       this.attempt.bumpRequested = false;
       this.attempt.board.highlight();
     }
@@ -423,8 +429,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (motion.blocked && !wasBlocked) {
       attempt.bumpRequested = true;
-      attempt.bumpSounded = false;
+      // A rejected command from this contact must respect the preview's gate.
+      attempt.bumpSounded = true;
     }
+    if (attempt.bumpGate.shouldPlay(performance.now(), motion.blockerKey)) audio.play("gift_blocked", "drag_bump");
     return crossedOutward;
   }
 
@@ -444,6 +452,7 @@ export class GameScene extends Phaser.Scene {
     const { exit } = motion;
     const target = motion.snap();
     this.drag = undefined;
+    attempt.bumpGate.endContact();
     attempt.board.highlight();
     if (target === motion.start && !exit) {
       image.setScale(GIFT_SCALE);

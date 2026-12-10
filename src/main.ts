@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { createGame } from "./core";
 import { getLevel } from "./levels";
 import { createMeta, type SaveStore } from "./meta";
-import { BootScene, ComicScene, MenuScene, LevelMapScene, GameScene, configureScenes } from "./scenes";
+import { BootScene, ComicScene, MenuScene, GameScene, configureScenes } from "./scenes";
 import { HEIGHT, WIDTH } from "./scenes/geometry";
 import { RenderCamera } from "./scenes/renderCamera";
 import { selectRenderScale } from "./scenes/renderScale";
@@ -43,9 +43,15 @@ async function start(): Promise<void> {
   const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
   const renderScale = selectRenderScale(window.devicePixelRatio, hardwareConcurrency, deviceMemory);
   const touchDevice = window.matchMedia?.("(pointer: coarse)").matches === true && navigator.maxTouchPoints > 0;
+  const scenes: Phaser.Types.Scenes.SceneType[] = [BootScene, ComicScene, MenuScene];
+  if (import.meta.env.DEV) {
+    const { LevelMapScene } = await import("./scenes/LevelMapScene");
+    scenes.push(LevelMapScene);
+  }
 
-  const game = new Phaser.Game({
+  new Phaser.Game({
     audio: { noAudio: true },
+    banner: import.meta.env.DEV ? undefined : false,
     type: Phaser.AUTO,
     disablePreFX: touchDevice,
     parent: "game",
@@ -56,12 +62,10 @@ async function start(): Promise<void> {
       width: Math.round(WIDTH * renderScale),
       height: Math.round(HEIGHT * renderScale),
     },
-    callbacks: { postBoot: installViewportRefresh },
+    callbacks: { preBoot: installCheats, postBoot: installViewportRefresh },
     plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
-    scene: [BootScene, ComicScene, MenuScene, LevelMapScene, GameScene],
+    scene: [...scenes, GameScene],
   });
-
-  installCheats(game);
 }
 
 void start();

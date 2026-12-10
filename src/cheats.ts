@@ -1,7 +1,7 @@
 import { getLocale, LANGUAGES, setLocale, t } from "./i18n";
 // Debug cheat panel for testers. Plain DOM overlay: edits the save record and reloads,
 // and can sample rendered frames when the FPS HUD is enabled.
-// Open: add ?cheats=1 to the URL once (remembered), or tap the top-left corner 5 times quickly.
+// Open with ?cheats=1 (remembered) and disable with ?cheats=0.
 import type Phaser from "phaser";
 import economy from "./meta/economy.json";
 import { BOOSTER_KINDS, SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
@@ -26,6 +26,7 @@ function store(): Storage | null {
 }
 
 export function forcedLevelBackground(): LevelBackground | undefined {
+  if (!cheatsEnabled) return;
   try {
     const value = store()?.getItem(BACKGROUND_KEY);
     if (value === "warm" || value === "night" || value === "snow") return value;
@@ -257,11 +258,11 @@ export function installCheats(game: Phaser.Game): void {
   }
 
   cheatsEnabled = params.get("cheats") === "1" || s?.getItem(FLAG_KEY) === "1";
+  if (!cheatsEnabled) return;
 
   let overlay: HTMLDivElement | null = null;
   const open = (): void => {
     if (overlay) return;
-    cheatsEnabled = true;
     const backdrop = document.createElement("div");
     backdrop.style.cssText = "position:fixed;inset:0;z-index:9999";
     for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend", "touchcancel", "mousedown", "mousemove", "mouseup", "click", "wheel"]) {
@@ -285,29 +286,12 @@ export function installCheats(game: Phaser.Game): void {
     document.body.append(backdrop);
   };
 
-  if (cheatsEnabled) {
-    const toggle = document.createElement("button");
-    toggle.textContent = "🛠";
-    toggle.setAttribute("aria-label", cheatText("cheats.title"));
-    toggle.style.cssText = "position:fixed;left:6px;top:58%;z-index:9998;width:40px;height:40px;border-radius:20px;border:0;background:rgba(40,24,16,.55);font-size:20px";
-    // Keep taps on the button away from the game canvas underneath.
-    for (const type of ["pointerdown", "pointerup", "touchstart", "touchend"]) toggle.addEventListener(type, e => e.stopPropagation());
-    toggle.addEventListener("click", open);
-    document.body.append(toggle);
-  }
-
-  // Hidden gesture: 5 taps within 2 s in the top-left 60x60 corner.
-  let taps: number[] = [];
-  window.addEventListener("pointerdown", e => {
-    if (overlay || e.clientX > 60 || e.clientY > 60) return;
-    const now = performance.now();
-    taps = taps.filter(t => now - t < 2000);
-    taps.push(now);
-    if (taps.length >= 5) {
-      e.preventDefault();
-      e.stopPropagation();
-      taps = [];
-      open();
-    }
-  }, { capture: true });
+  const toggle = document.createElement("button");
+  toggle.textContent = "🛠";
+  toggle.setAttribute("aria-label", cheatText("cheats.title"));
+  toggle.style.cssText = "position:fixed;left:6px;top:58%;z-index:9998;width:40px;height:40px;border-radius:20px;border:0;background:rgba(40,24,16,.55);font-size:20px";
+  // Keep taps on the button away from the game canvas underneath.
+  for (const type of ["pointerdown", "pointerup", "touchstart", "touchend"]) toggle.addEventListener(type, e => e.stopPropagation());
+  toggle.addEventListener("click", open);
+  document.body.append(toggle);
 }

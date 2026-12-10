@@ -10,6 +10,7 @@ export default defineConfig({
     __BUILD__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? "dev"),
   },
   build: {
+    sourcemap: false,
     target: "es2020",
     chunkSizeWarningLimit: 1600,
     rollupOptions: {

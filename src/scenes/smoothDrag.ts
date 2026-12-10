@@ -1,6 +1,6 @@
 import type { ReachablePlacement } from "../core/board";
 import { Axis, Side, type ExitDef } from "../shared/types";
-import { DragRange } from "./dragRange";
+import { DragRange, type DragObstacles } from "./dragRange";
 
 const EXIT_MARGIN = 0.6;
 const LATERAL_TOLERANCE = 0.5;
@@ -23,6 +23,10 @@ export class SmoothDrag {
   x: number;
   y: number;
   blocked = false;
+  blockerKey?: string;
+  private contactX = 0;
+  private contactY = 0;
+  private hitKey?: string;
   private readonly range: DragRange;
   private readonly exits: ExitLane[] = [];
   private outside?: ExitLane;
@@ -35,8 +39,8 @@ export class SmoothDrag {
   private exitAimX: number;
   private exitAimY: number;
 
-  constructor(placements: readonly ReachablePlacement[], private readonly axis = Axis.Any) {
-    this.range = new DragRange(placements);
+  constructor(placements: readonly ReachablePlacement[], private readonly axis = Axis.Any, obstacles?: DragObstacles) {
+    this.range = new DragRange(placements, obstacles);
     this.start = placements[0];
     this.x = this.pointerX = this.aimedX = this.exitAimX = this.start.x;
     this.y = this.pointerY = this.aimedY = this.exitAimY = this.start.y;
@@ -65,6 +69,7 @@ export class SmoothDrag {
     const dx = x - this.pointerX;
     const dy = y - this.pointerY;
     if (dx === 0 && dy === 0) return false;
+    this.hitKey = undefined;
     this.pointerX = x;
     this.pointerY = y;
     x += this.offsetX;
@@ -95,6 +100,15 @@ export class SmoothDrag {
     if (this.x !== x) this.offsetX = this.x - this.pointerX;
     if (this.y !== y) this.offsetY = this.y - this.pointerY;
     this.blocked = this.x !== this.aimedX || this.y !== this.aimedY;
+    if (this.blocked) {
+      this.contactX = Math.sign(this.aimedX - this.x);
+      this.contactY = Math.sign(this.aimedY - this.y);
+      this.blockerKey ??= this.hitKey ?? this.range.blockerKey(this.x, this.y, this.contactX, this.contactY);
+    } else if (this.blockerKey !== undefined && (this.outside ||
+        ((!this.contactX || this.range.fits(this.x, this.y, this.contactX, 0)) &&
+         (!this.contactY || this.range.fits(this.x, this.y, 0, this.contactY))))) {
+      this.blockerKey = undefined;
+    }
     const crossing = this.outside;
     return crossing !== undefined && (crossing.horizontal ? dx : dy) * crossing.sign > 0
       && this.exit !== undefined;
@@ -143,13 +157,19 @@ export class SmoothDrag {
     while (remaining > 0) {
       let moveX = stepX !== 0 && this.range.fits(this.x, this.y, stepX, 0);
       let moveY = stepY !== 0 && this.range.fits(this.x, this.y, 0, stepY);
-      if (moveX && moveY && !this.range.fits(this.x, this.y, stepX, stepY)) {
+      const corner = moveX && moveY && !this.range.fits(this.x, this.y, stepX, stepY);
+      if (corner) {
         // Both tangents fit at this corner, but their combination would overlap.
         moveX = Math.abs(vx) >= Math.abs(vy);
         moveY = !moveX;
       }
       clippedX ||= stepX !== 0 && !moveX;
       clippedY ||= stepY !== 0 && !moveY;
+      if (this.blockerKey === undefined && this.hitKey === undefined && (clippedX || clippedY)) {
+        const hitX = corner || clippedX ? stepX : 0;
+        const hitY = corner || !hitX ? stepY : 0;
+        this.hitKey = this.range.blockerKey(this.x, this.y, hitX, hitY);
+      }
       if (!moveX && !moveY) return;
 
       const nextX = stepX > 0 ? Math.floor(this.x) + 1 : Math.ceil(this.x) - 1;

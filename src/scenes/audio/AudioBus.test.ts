@@ -20,6 +20,7 @@ class FakeGain {
 class FakeSource {
   buffer?: AudioBuffer;
   loop = false;
+  playbackRate = { value: 1 };
   start = vi.fn();
   stop = vi.fn();
   connect = vi.fn((node: unknown) => node);
@@ -68,6 +69,21 @@ afterEach(() => {
 });
 
 describe("AudioBus", () => {
+  it("softens and varies only the drag bump variant", async () => {
+    const { bus, context } = setup();
+    bus.unlock();
+    await Promise.resolve();
+    const random = vi.spyOn(Math, "random").mockReturnValueOnce(0);
+    bus.play("gift_blocked", "drag_bump");
+    bus.play("gift_blocked");
+    random.mockRestore();
+    const [drag, fallback] = context.sources;
+    expect(drag.playbackRate.value).toBe(0.97);
+    expect(fallback.playbackRate.value).toBe(1);
+    const peak = Math.round(0.003 * SAMPLE_RATE);
+    expect(drag.buffer?.getChannelData(0)[peak]).toBeCloseTo(fallback.buffer!.getChannelData(0)[peak] * 0.75, 6);
+  });
+
   it("creates one context on unlock and carries the first cue through a pending resume", async () => {
     const { bus, create, context } = setup();
     bus.setMusic("menu_loop");
