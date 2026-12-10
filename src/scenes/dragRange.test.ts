@@ -68,17 +68,23 @@ describe("smooth drag", () => {
     expect(drag).toMatchObject(axis === Axis.Horizontal ? { x: 0.7, y: 0 } : { x: 0, y: 0.8 });
   });
 
-  it("starts crossing only at a matching aligned exit and requires more than 0.4 cell", () => {
+  it("requires the leading face to cross by 0.6 cell before delivery", () => {
     const drag = setup(["...", "..."], parcel, [belt]);
-    drag.aim(2.4, 0);
-    expect(drag.x).toBe(2.4);
+    expect(drag.aim(2.599, 0.2)).toBe(false);
+    expect(drag).toMatchObject({ x: 2.599, y: 0.2, blocked: false });
     expect(drag.exit).toBeUndefined();
     expect(drag.snap()).toMatchObject({ x: 2, y: 0 });
-    drag.aim(2.41, 0);
+    expect(drag.aim(2.6, 0.2)).toBe(true);
     expect(drag.exit).toEqual(belt);
-    drag.aim(1.8, 0.55);
-    drag.aim(3, 0.55);
-    expect(drag).toMatchObject({ x: 2, y: 0.55, exit: undefined });
+    expect(drag.snap()).toMatchObject({ x: 2, y: 0 });
+    expect(drag.aim(2.6, 0.2)).toBe(false);
+    expect(drag.aim(2.6, 0.3)).toBe(false);
+    expect(drag.exit).toEqual(belt);
+    expect(drag.aim(2.59, 0.3)).toBe(false);
+    expect(drag.exit).toBeUndefined();
+  });
+
+  it("keeps a mismatched or too-narrow exit solid", () => {
     const wrong = setup(["..."], parcel, [{ ...belt, color: GiftColor.Blue }]);
     const narrow = setup(["...", "..."], { ...parcel, h: 2 }, [belt]);
     for (const blocked of [wrong, narrow]) {
@@ -87,22 +93,46 @@ describe("smooth drag", () => {
     }
   });
 
-  it("checks both pointer coordinates before entering a single-width exit", () => {
+  it("does not pull a gift toward an exact-width exit at any point in a drag", () => {
     const drag = setup(["...", "..."], parcel, [belt]);
+    drag.aim(1.9, 0.23);
+    expect(drag).toMatchObject({ x: 1.9, y: 0.23, blocked: false });
     drag.aim(3, 0.75);
     expect(drag).toMatchObject({ x: 2, y: 0.75, exit: undefined });
-    drag.aim(3, 0.12);
-    expect(drag).toMatchObject({ x: 2.8, y: 0, exit: belt });
+    expect(drag.snap()).toMatchObject({ x: 2, y: 1 });
+    // A lateral-only adjustment can align a crossing for release, without auto-delivering.
+    expect(drag.aim(3, 0.12)).toBe(false);
+    expect(drag).toMatchObject({ x: 3, y: 0.12, exit: belt });
+    expect(drag.aim(2.9, 0.21)).toBe(false);
+    expect(drag).toMatchObject({ x: 2.9, y: 0.21, exit: belt });
+    drag.aim(1.8, 0.75);
+    expect(drag).toMatchObject({ x: 1.8, y: 0.75, exit: undefined });
   });
 
-  it("allows fractional lanes through a wide recessed exit and clamps lateral motion outside", () => {
+  it("returns to the board when the finger leaves a partially crossed exit sideways", () => {
+    const drag = setup(["...", "..."], parcel, [belt]);
+    expect(drag.aim(2.1, 0)).toBe(false);
+    expect(drag.aim(50, 1)).toBe(false);
+    expect(drag).toMatchObject({ x: 2, y: 1, exit: undefined, blocked: true });
+    expect(drag.snap()).toMatchObject({ x: 2, y: 1 });
+  });
+
+  it("accepts a slightly off-axis aim even when a wall blocks the lateral offset", () => {
+    const drag = setup(["..."], parcel, [belt]);
+    expect(drag.aim(2.6, -0.2)).toBe(true);
+    expect(drag).toMatchObject({ x: 2.6, y: 0, exit: belt });
+  });
+
+  it("allows fractional lanes through a wide recessed exit and resumes board movement beside it", () => {
     const top = { ...belt, side: Side.Top, width: 2 };
     const drag = setup(["  .", "...", "..."], { ...parcel, y: 2 }, [top]);
-    drag.aim(0.55, 0.59);
+    expect(drag.aim(0.55, 0.41)).toBe(false);
+    expect(drag.exit).toBeUndefined();
+    expect(drag.aim(0.55, 0.4)).toBe(true);
     expect(drag.exit).toEqual(top);
     expect(drag.snap()).toMatchObject({ x: 1, y: 1 });
-    drag.aim(2, 0.59);
-    expect(drag).toMatchObject({ x: 1, y: 0.59 });
+    drag.aim(2, 0.4);
+    expect(drag).toMatchObject({ x: 2, y: 0.4, blocked: false, exit: undefined });
     drag.aim(2, 1.5);
     drag.aim(2, 1.6);
     expect(drag).toMatchObject({ x: 2, y: 1.6, exit: undefined });

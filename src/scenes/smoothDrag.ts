@@ -2,8 +2,8 @@ import type { ReachablePlacement } from "../core/board";
 import { Axis, Side, type ExitDef } from "../shared/types";
 import { DragRange } from "./dragRange";
 
-const EXIT_THRESHOLD = 0.4;
-const EXIT_PREVIEW = 0.8;
+const EXIT_MARGIN = 0.6;
+const LATERAL_TOLERANCE = 0.5;
 
 interface ExitLane {
   exit: ExitDef;
@@ -12,6 +12,8 @@ interface ExitLane {
   face: number;
   min: number;
   max: number;
+  lateralMin: number;
+  lateralMax: number;
 }
 
 /** Coordinates in cells, including fractional offsets. Allocate only at pickup. */
@@ -40,28 +42,52 @@ export class SmoothDrag {
         if (this.hasExit(horizontal, face, min - 1, exit.id)) continue;
         let max = min;
         while (this.hasExit(horizontal, face, max + 1, exit.id)) max++;
-        this.exits.push({ exit, horizontal, sign, face, min, max });
+        // The exit can forgive a slight overhang where the footprint clears
+        // the board beside the opening. A wall there still blocks movement.
+        const lateralMin = min - (this.range.along(horizontal, face, min - 1) ? LATERAL_TOLERANCE : 0);
+        const lateralMax = max + (this.range.along(horizontal, face, max + 1) ? LATERAL_TOLERANCE : 0);
+        this.exits.push({ exit, horizontal, sign, face, min, max, lateralMin, lateralMax });
       }
     }
   }
 
-  aim(x: number, y: number): void {
+  /** Returns true when this pointer sample moves outward past the delivery margin. */
+  aim(x: number, y: number): boolean {
     if (this.axis === Axis.Vertical) x = this.start.x;
     if (this.axis === Axis.Horizontal) y = this.start.y;
-    if (x === this.aimedX && y === this.aimedY) return;
+    const dx = x - this.aimedX;
+    const dy = y - this.aimedY;
+    if (dx === 0 && dy === 0) return false;
     this.aimedX = x;
     this.aimedY = y;
-    this.x = this.sweep(this.x, x, this.y, true);
-    this.y = this.sweep(this.y, y, this.x, false);
-    if (!this.outside) this.enterExit(x, y);
-    this.blocked = !this.outside && (this.x !== x || this.y !== y);
+    const lane = this.outside;
+    if (lane && ((lane.horizontal ? x : y) - lane.face) * lane.sign > 0
+      && this.isAligned(lane, lane.horizontal ? y : x)) {
+      this.x = lane.horizontal ? x : Math.max(lane.lateralMin, Math.min(lane.lateralMax, x));
+      this.y = lane.horizontal ? Math.max(lane.lateralMin, Math.min(lane.lateralMax, y)) : y;
+    } else {
+      // Move back to the edge before sweeping on the board, whichever way the exit faces.
+      if (lane?.horizontal) this.x = lane.face;
+      if (lane && !lane.horizontal) this.y = lane.face;
+      this.outside = undefined;
+      this.x = this.sweep(this.x, x, this.y, true);
+      this.y = this.sweep(this.y, y, this.x, false);
+      this.enterExit(x, y);
+    }
+    this.blocked = this.x !== x || this.y !== y;
+    const crossing = this.outside;
+    return crossing !== undefined && (crossing.horizontal ? dx : dy) * crossing.sign > 0
+      && this.exit !== undefined;
   }
 
   get exit(): ExitDef | undefined {
     const lane = this.outside;
     if (!lane) return;
     const position = lane.horizontal ? this.x : this.y;
-    if (lane.sign * position > lane.sign * lane.face + EXIT_THRESHOLD) return lane.exit;
+    const lateral = lane.horizontal ? this.aimedY : this.aimedX;
+    if (lane.sign * position >= lane.sign * lane.face + EXIT_MARGIN && this.isAligned(lane, lateral)) {
+      return lane.exit;
+    }
   }
 
   snap(): ReachablePlacement {
@@ -82,20 +108,12 @@ export class SmoothDrag {
   }
 
   private hasExit(horizontal: boolean, face: number, lateral: number, id: number): boolean {
-    const anchor = horizontal ? this.range.at(face, lateral) : this.range.at(lateral, face);
+    const anchor = this.range.along(horizontal, face, lateral);
     return anchor?.exits.some(exit => exit.id === id) ?? false;
   }
 
   private sweep(from: number, to: number, fixed: number, horizontal: boolean): number {
     if (from === to) return from;
-    const lane = this.outside;
-    if (lane) {
-      if (horizontal !== lane.horizontal) return Math.max(lane.min, Math.min(lane.max, to));
-      if ((to - lane.face) * lane.sign > 0) return this.preview(lane, to);
-      this.outside = undefined;
-      from = lane.face;
-      if (from === to) return from;
-    }
     const sign = to > from ? 1 : -1;
     const low = Math.floor(fixed);
     const high = Math.ceil(fixed);
@@ -104,8 +122,8 @@ export class SmoothDrag {
     // the union of that cell at the surrounding integer anchors. Both ends of
     // each crossed interval must fit, including on both sides of a fractional lane.
     for (;;) {
-      const a = horizontal ? this.range.at(next, low) : this.range.at(low, next);
-      const b = horizontal ? this.range.at(next, high) : this.range.at(high, next);
+      const a = this.range.along(horizontal, next, low);
+      const b = this.range.along(horizontal, next, high);
       if (!a || !b) break;
       if ((to - next) * sign <= 0) return to;
       from = next;
@@ -119,23 +137,17 @@ export class SmoothDrag {
       const along = lane.horizontal ? this.x : this.y;
       const target = lane.horizontal ? x : y;
       if (along !== lane.face || (target - along) * lane.sign <= 0) continue;
-      const lateral = lane.horizontal ? y : x;
-      const aligned = Math.max(lane.min, Math.min(lane.max, lateral));
-      if (Math.abs(lateral - aligned) >= 0.5) continue;
-      // Guide a near-centred finger into the opening only if the footprint can slide there.
-      const current = lane.horizontal ? this.y : this.x;
-      if (Math.abs(current - aligned) >= 0.5 ||
-          this.sweep(current, aligned, along, !lane.horizontal) !== aligned) continue;
+      const aimedLateral = lane.horizontal ? y : x;
+      const currentLateral = lane.horizontal ? this.y : this.x;
+      if (!this.isAligned(lane, aimedLateral) || !this.isAligned(lane, currentLateral)) continue;
       this.outside = lane;
-      const preview = this.preview(lane, target);
-      this.x = lane.horizontal ? preview : aligned;
-      this.y = lane.horizontal ? aligned : preview;
+      if (lane.horizontal) this.x = target;
+      else this.y = target;
       return;
     }
   }
 
-  private preview(lane: ExitLane, to: number): number {
-    const limit = lane.face + lane.sign * EXIT_PREVIEW;
-    return lane.sign > 0 ? Math.min(to, limit) : Math.max(to, limit);
+  private isAligned(lane: ExitLane, lateral: number): boolean {
+    return lateral > lane.min - LATERAL_TOLERANCE && lateral < lane.max + LATERAL_TOLERANCE;
   }
 }
