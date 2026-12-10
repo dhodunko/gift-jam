@@ -42,7 +42,7 @@ describe("save", () => {
       coins: 200,
       noAds: false,
       starterPackBought: false,
-      settings: { music: true, sfx: true, reduceMotion: false },
+      settings: { music: true, sfx: true, reduceMotion: false, locale: null },
       firstClearRewarded: [],
       lives: 5,
       decorationPoints: 0,
@@ -60,7 +60,7 @@ describe("save", () => {
     meta.setSettings(false, true);
     const reloaded = createMeta(store);
     expect(reloaded.state()).toEqual(meta.state());
-    expect(reloaded.state().settings).toEqual({ music: false, sfx: true, reduceMotion: false });
+    expect(reloaded.state().settings).toEqual({ music: false, sfx: true, reduceMotion: false, locale: null });
     expect(reloaded.state().coins).toBe(250);
     expect(reloaded.state().unlockedLevel).toBe(2);
     expect(reloaded.state().stars[1]).toBe(1);
@@ -554,7 +554,7 @@ describe("menu progression", () => {
     const meta = createMeta(store);
     expect(meta.state()).toMatchObject({
       version: 1, coins: 75, noAds: true, lives: 5, decorationPoints: 6, timeStock: 0,
-      gameCompleted: true, settings: { music: false, sfx: false, reduceMotion: false },
+      gameCompleted: true, settings: { music: false, sfx: false, reduceMotion: false, locale: null },
       profile: { name: "Гравець", avatarIndex: 0 }, wheel: { day: null, spinsUsed: 0 },
     });
     expect(meta.currentLevel()).toBeNull();
@@ -916,7 +916,7 @@ describe("profile and leaderboard", () => {
     expect(meta.leaderboard().rows.at(-1)?.isPlayer).toBe(true);
     for (let id = 1; id <= 6; id++) complete(meta, id);
     const reloaded = createMeta(store);
-    expect(reloaded.state().settings).toEqual({ music: true, sfx: false, reduceMotion: true });
+    expect(reloaded.state().settings).toEqual({ music: true, sfx: false, reduceMotion: true, locale: null });
     expect(reloaded.profile()).toMatchObject({ name: "Марія", avatarIndex: 2, stars: 6, levelsCleared: 6, currentLevelId: 7 });
     const board = reloaded.leaderboard();
     expect(board).toMatchObject({ isDemo: true, label: "Демонстраційний лідерборд" });

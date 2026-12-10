@@ -19,7 +19,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 
 ## Scene integration
 
-Keep one active modal per scene. Each action closes its modal before it invokes the callback. Settings toggles stay open, redraw immediately, and pass both flags to the callback. `Popup.close()` and scene shutdown both tear down silently. The tutorial hint accepts no input. The modal backdrop intercepts Phaser pointer events, and keyboard users can move focus with Tab and activate with Enter or Space.
+Keep one active modal per scene. Each action closes its modal before it invokes the callback. Settings toggles stay open, redraw immediately, and pass both flags to the callback. Language selection loads and saves the choice, invokes back, and restarts the settings scene. `Popup.close()` and scene shutdown both tear down silently. The tutorial hint accepts no input. The modal backdrop intercepts Phaser pointer events, and keyboard users can move focus with Tab and activate with Enter or Space.
 
 Keep the owning scene and its clock running while gameplay is paused. Gate board commands and gameplay ticks in Scenes and clear active drags when opening a modal. The ad uses a scene timer that pauses on tab hide and window blur. Apply grants in Scenes through Meta and Core, validate callbacks against the current attempt, and reopen the previous popup with fresh state after an ad or purchase. Pass `meta.catalog()` directly to the shop. Build the owned ID list from `meta.state().starterPackBought` (`starter`) and `meta.state().noAds` (`noAds`). The art is optional for UI. If the `workshop` atlas is loaded, the balance and celebration badges can use its `coin` and `star` frames.
 

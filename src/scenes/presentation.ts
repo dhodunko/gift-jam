@@ -1,3 +1,5 @@
+import { SYSTEM_FONT } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { COLOR_SYMBOL } from "../shared/types";
 import { HEIGHT, WIDTH } from "./geometry";
@@ -10,7 +12,7 @@ const DEFAULT_THEME = {
 type Palette = typeof DEFAULT_THEME;
 type FrameRef = { key: string; frame?: string };
 const ATLAS = "workshop";
-export const UI_FONT = "Arial, sans-serif";
+export const UI_FONT = SYSTEM_FONT;
 
 export function palette(scene: Phaser.Scene): Palette {
   return scene.cache.json.get("workshop-theme") ?? DEFAULT_THEME;
@@ -44,6 +46,7 @@ export function button(
   };
   paint(false);
   const text = label(scene, x, y, caption, 17, enabled ? "#fff3db" : "#d1d7dc");
+  fitText(text, width - 20, 12);
   text.once(Phaser.GameObjects.Events.DESTROY, () => { if (face.scene) face.destroy(); });
   if (run) {
     text.setInteractive(new Phaser.Geom.Rectangle((text.width - width) / 2, (text.height - height) / 2, width, height),

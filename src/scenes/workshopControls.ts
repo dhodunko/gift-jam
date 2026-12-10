@@ -1,3 +1,4 @@
+import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { label, sprite } from "./presentation";
@@ -70,6 +71,7 @@ export function workshopButton(
   const textX = caption && icon ? x + 12 : x;
   const red = style === "red";
   const view = label(scene, textX, y, caption, fontSize, red ? "#fff4db" : WORKSHOP_INK);
+  fitText(view, width - (icon && caption ? 42 : 20), 12);
   const paint = (focused: boolean) => {
     face.clear();
     paintPill(face, x, y, width, height, style, focused);

@@ -7,6 +7,7 @@ import { HEIGHT, WIDTH } from "./scenes/geometry";
 import { RenderCamera } from "./scenes/renderCamera";
 import { selectRenderScale } from "./scenes/renderScale";
 import * as popups from "./ui";
+import { getLocale, initLocale, onLocaleChange, t } from "./i18n";
 import { installCheats } from "./cheats";
 
 function saveStorage(): SaveStore {
@@ -21,30 +22,39 @@ function saveStorage(): SaveStore {
   }
 }
 
-configureScenes({
-  createGame,
-  getLevel: id => getLevel(id, true),
-  meta: createMeta(saveStorage()),
-  ui: popups,
-  atlasAvailable: true,
-});
+async function start(): Promise<void> {
+  const meta = createMeta(saveStorage());
+  await initLocale(meta.state().settings.locale, navigator.languages, locale => meta.setLocale(locale));
+  document.documentElement.lang = getLocale();
+  onLocaleChange(locale => { document.documentElement.lang = locale; });
 
-const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
-const renderScale = selectRenderScale(window.devicePixelRatio, hardwareConcurrency, deviceMemory);
+  configureScenes({
+    createGame,
+    getLevel: id => ({ ...getLevel(id, true), name: t(`level.name.${id}`) }),
+    meta,
+    ui: popups,
+    atlasAvailable: true,
+  });
 
-const game = new Phaser.Game({
-  audio: { noAudio: true },
-  type: Phaser.AUTO,
-  parent: "game",
-  backgroundColor: "#f3d9b1",
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: Math.round(WIDTH * renderScale),
-    height: Math.round(HEIGHT * renderScale),
-  },
-  plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
-  scene: [BootScene, MenuScene, LevelMapScene, GameScene],
-});
+  const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+  const renderScale = selectRenderScale(window.devicePixelRatio, hardwareConcurrency, deviceMemory);
 
-installCheats(game);
+  const game = new Phaser.Game({
+    audio: { noAudio: true },
+    type: Phaser.AUTO,
+    parent: "game",
+    backgroundColor: "#f3d9b1",
+    scale: {
+      mode: Phaser.Scale.FIT,
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+      width: Math.round(WIDTH * renderScale),
+      height: Math.round(HEIGHT * renderScale),
+    },
+    plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
+    scene: [BootScene, MenuScene, LevelMapScene, GameScene],
+  });
+
+  installCheats(game);
+}
+
+void start();

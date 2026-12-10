@@ -1,4 +1,6 @@
 import { preloadDialogAtlas } from "../ui/dialogButtons";
+import { coinAmount, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { addWorkshopBackground } from "./background";
@@ -66,9 +68,9 @@ export class LevelMapScene extends Phaser.Scene {
     paper.lineStyle(1, 0xffedc4).strokeRoundedRect(28, 177, 334, 455, 20);
     paintPill(paper, WIDTH / 2, 103, 276, 48);
 
-    label(this, WIDTH / 2, 103, "Мапа майстерні", 27, WORKSHOP_INK);
+    fitText(label(this, WIDTH / 2, 103, t("map.title"), 27, WORKSHOP_INK), WIDTH - 48, 18);
     const stars = save.stars.reduce((sum, value) => sum + value, 0);
-    const summary = label(this, WIDTH / 2 + 9, 149, `${stars} / ${LAST_LEVEL}     ·     ${save.coins} монет`, 17, WORKSHOP_INK);
+    const summary = label(this, WIDTH / 2 + 9, 149, `${stars} / ${LAST_LEVEL}     ·     ${coinAmount(save.coins)}`, 17, WORKSHOP_INK);
     drawStar(this.add.graphics(), summary.x - summary.width / 2 - 10, summary.y);
 
     const whenReady = (action: () => void) => () => { if (!leaving && !dialogs.busy) action(); };
@@ -76,10 +78,10 @@ export class LevelMapScene extends Phaser.Scene {
       leaving = true;
       this.scene.start(key, { levelId });
     };
-    const back = workshopButton(this, WIDTH / 2, 779, 192, 44, "До меню", {
+    const back = workshopButton(this, WIDTH / 2, 779, 192, 44, t("action.menu"), {
       run: whenReady(() => leave("Menu")),
     });
-    const seasons = workshopButton(this, WIDTH / 2, 725, 192, 44, "Сезони Санти", {
+    const seasons = workshopButton(this, WIDTH / 2, 725, 192, 44, t("seasons.title"), {
       run: whenReady(() => dialogs.show(once => ui.showComingSoon(this, once(() => {})))),
     });
 
@@ -142,7 +144,7 @@ export class LevelMapScene extends Phaser.Scene {
       const next = workshopButton(this, 295, 666, 48, 48, "", {
         icon: "right", run: page + 1 < PAGE_COUNT ? whenReady(() => { page++; drawPage(); }) : undefined,
       });
-      pageObjects.push(prev, next, label(this, WIDTH / 2, 666, `Сторінка ${page + 1} / ${PAGE_COUNT}`, 16, WORKSHOP_INK));
+      pageObjects.push(prev, next, label(this, WIDTH / 2, 666, t("map.page", { page: page + 1, total: PAGE_COUNT }), 16, WORKSHOP_INK));
       focusable.push(...[prev, next].filter(control => control.input?.enabled), seasons, back);
       stopKeyboard = keyboardButtons(this, focusable, () => !leaving && !dialogs.busy);
     };

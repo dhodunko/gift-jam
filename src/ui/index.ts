@@ -1,3 +1,4 @@
+import { coinAmount, formatNumber, getLocale, LANGUAGES, plural, setLocale, t, type Locale } from "../i18n";
 import Phaser from "phaser";
 import { showHint, showModal, type Popup } from "./modal";
 import { drawWinStars } from "./winStars";
@@ -13,57 +14,47 @@ export interface ShopItem {
   coins: number;
 }
 
-// Display balances and awards using Ukrainian digit grouping.
-const numbers = new Intl.NumberFormat("uk-UA");
-const plurals = new Intl.PluralRules("uk-UA");
-
-function coinAmount(coins: number, one = "монета"): string {
-  const plural = plurals.select(coins);
-  const unit = plural === "one" ? one : plural === "few" ? "монети" : "монет";
-  return `${numbers.format(coins)} ${unit}`;
-}
-
 export function showWin(
   s: S, coins: number, canDouble: boolean, next: Act, double: Act, decorationPoints = 0, stars = 1, reduceMotion = false,
 ): Popup {
   return showModal(s, {
-    title: "Рівень пройдено!",
+    title: t("win.title"),
     elf: "dialog_elf_happy",
     resultCue: true,
     body: decorationPoints > 0
-      ? `Усі подарунки доставлено.\n+${numbers.format(decorationPoints)} ${decorationPoints === 1 ? "очко" : "очки"} прикрашання`
-      : "Усі подарунки доставлено.",
+      ? t("win.decorated", { points: plural("amount.decoration", decorationPoints) })
+      : t("win.body"),
     badge: { text: coins ? `+${coinAmount(coins)}` : coinAmount(coins), icon: "coin" },
     content: { height: 58, draw: (root, top) => drawWinStars(root, top, stars, reduceMotion) },
     actions: [
-      { label: "Далі", run: next, primary: true },
-      ...(canDouble ? [{ label: "Подвоїти нагороду", run: double, video: true }] : []),
+      { label: t("action.next"), run: next, primary: true },
+      ...(canDouble ? [{ label: t("win.double"), run: double, video: true }] : []),
     ],
   });
 }
 
 export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act): Popup {
   return showModal(s, {
-    title: "Час вичерпано",
+    title: t("loss.title"),
     elf: "dialog_elf_sad",
     resultCue: true,
-    body: "Нова спроба або вихід коштуватимуть 1 життя.",
+    body: t("loss.body"),
     actions: [
-      ...(stock ? [{ label: "+30 с із запасу", run: stock, primary: true }] : []),
-      ...(canReward ? [{ label: "+30 с за рекламу", run: reward, primary: true, tone: "neutral" as const }] : []),
-      { label: "Спробувати ще", run: retry, tone: "positive" },
-      { label: "До меню", run: exit, tone: "negative" },
+      ...(stock ? [{ label: t("time.stock"), run: stock, primary: true }] : []),
+      ...(canReward ? [{ label: t("time.ad"), run: reward, primary: true, tone: "neutral" as const }] : []),
+      { label: t("action.retry"), run: retry, tone: "positive" },
+      { label: t("action.menu"), run: exit, tone: "negative" },
     ],
   });
 }
 
 export function showPause(s: S, resume: Act, restart: Act, menu: Act): Popup {
   return showModal(s, {
-    title: "Пауза",
+    title: t("pause.title"),
     actions: [
-      { label: "Продовжити", run: resume, primary: true },
-      { label: "Почати спочатку", run: restart, tone: "negative" },
-      { label: "До меню", run: menu, tone: "negative" },
+      { label: t("action.resume"), run: resume, primary: true },
+      { label: t("action.restart"), run: restart, tone: "negative" },
+      { label: t("action.menu"), run: menu, tone: "negative" },
     ],
   });
 }
@@ -76,73 +67,98 @@ export function showSettings(
   back: Act,
   reduceMotion?: boolean,
 ): Popup {
+  const current = getLocale();
+  let open = true;
+  let selecting = false;
+  const select = async (locale: Locale) => {
+    if (selecting) return;
+    selecting = true;
+    const changed = await setLocale(locale);
+    selecting = false;
+    if (!open) return;
+    if (!changed) {
+      popup.setBody(t("settings.loadFailed"));
+      return;
+    }
+    popup.finish(back);
+    s.scene.restart({});
+  };
   const popup = showModal(s, {
-    title: "Налаштування",
-    footer: `Збірка ${__BUILD__}`,
+    title: t("settings.title"),
+    body: t("settings.language"),
+    footer: t("common.build", { build: __BUILD__ }),
     actions: [
-      { label: "Музика", checked: music, staysOpen: true, run: () => {
+      { label: t("settings.music"), checked: music, staysOpen: true, run: () => {
         music = !music;
         popup.setActionChecked(0, music);
         change(music, sfx, reduceMotion);
       } },
-      { label: "Звуки", checked: sfx, staysOpen: true, run: () => {
+      { label: t("settings.sfx"), checked: sfx, staysOpen: true, run: () => {
         sfx = !sfx;
         popup.setActionChecked(1, sfx);
         change(music, sfx, reduceMotion);
       } },
-      ...(reduceMotion === undefined ? [] : [{ label: "Менше анімацій", checked: reduceMotion, staysOpen: true, run: () => {
+      ...(reduceMotion === undefined ? [] : [{ label: t("settings.motion"), checked: reduceMotion, staysOpen: true, run: () => {
         reduceMotion = !reduceMotion;
         popup.setActionChecked(2, reduceMotion);
         change(music, sfx, reduceMotion);
       } }]),
-      { label: "Назад", run: back, primary: true },
+      ...Object.entries(LANGUAGES).map(([code, label]) => ({
+        label, choice: true, staysOpen: true, disabled: code === current,
+        tone: code === current ? "positive" as const : "neutral" as const,
+        run: () => { void select(code as Locale); },
+      })),
+      { label: t("action.back"), primary: true, staysOpen: true, run: () => {
+        if (!selecting) popup.finish(back);
+      } },
     ],
   });
+  popup.cleanup.push(() => { open = false; });
   return popup;
 }
 
 export function showShop(s: S, coins: number, items: ShopItem[], owned: string[], select: (id: string) => void, back: Act): Popup {
   const available = items.find(item => !owned.includes(item.id));
   return showModal(s, {
-    title: "Крамниця",
+    title: t("shop.legacyTitle"),
     badge: { text: coinAmount(coins), icon: "coin" },
     actions: [
       ...items.map(({ id, label, coins }) => {
         const bought = owned.includes(id);
         return {
-          label: bought ? `${label} · Придбано` : coins > 0 ? `${label}\n${coinAmount(coins)}` : label,
+          label: bought ? t("shop.ownedOffer", { label }) : coins > 0 ? `${label}\n${coinAmount(coins)}` : label,
           run: bought ? undefined : () => select(id),
           primary: id === available?.id,
           tone: bought ? "neutral" as const : "positive" as const,
         };
       }),
-      { label: "Назад", run: back, primary: !available, tone: "negative" },
+      { label: t("action.back"), run: back, primary: !available, tone: "negative" },
     ],
   });
 }
 
 const adCopy = new Map([
-  ["time", "Перегляньте рекламу до кінця, щоб отримати ще 30 секунд на цей рівень."],
-  ["double", "Перегляньте рекламу до кінця, щоб подвоїти нагороду за рівень."],
-  ["interstitial", "Коротка рекламна пауза перед наступним рівнем. Можна пропустити й одразу грати далі."],
+  ["time", "ad.time"],
+  ["double", "ad.double"],
+  ["interstitial", "ad.interstitial"],
 ]);
 
 export function showAdConfirm(s: S, placement: string, accept: Act, cancel: Act): Popup {
   return showModal(s, {
-    title: "Переглянути рекламу?",
-    body: adCopy.get(placement) ?? "Показати коротку імітацію реклами?",
+    title: t("ad.title"),
+    body: t(adCopy.get(placement) ?? "ad.generic"),
     actions: [
-      { label: "Переглянути", run: accept, primary: true, tone: "neutral" },
-      { label: "Пропустити", run: cancel, tone: "negative" },
+      { label: t("action.watch"), run: accept, primary: true, tone: "neutral" },
+      { label: t("action.skip"), run: cancel, tone: "negative" },
     ],
   });
 }
 
 export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
   const popup = showModal(s, {
-    title: "Імітація реклами",
-    badge: { text: "3 с" },
-    actions: [{ label: "Закрити раніше", run: () => done(false), primary: true, tone: "negative" }],
+    title: t("ad.mock"),
+    badge: { text: t("amount.seconds", { count: 3 }) },
+    actions: [{ label: t("ad.earlyClose"), run: () => done(false), primary: true, tone: "negative" }],
   });
 
   let seconds = 3;
@@ -154,7 +170,7 @@ export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
     callback: () => {
       seconds--;
       if (seconds === 0) popup.finish(() => done(true));
-      else popup.setBadge(`${seconds} с`);
+      else popup.setBadge(t("amount.seconds", { count: seconds }));
     },
   });
   const syncVisibility = () => { timer.paused = document.hidden || blurred; };
@@ -180,30 +196,31 @@ export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
 }
 
 export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Act): Popup {
+  // The deferred MenuScene still supplies coin prices as part of the offer label.
   const coinOffer = label.match(/^(.+?) (?:за|·) (\d+(?:[ \u00a0\u202f]\d{3})*) монет(?:а|и|у)?$/u);
-  let body = `${label}\n\nСимуляція — кошти не списуються`;
+  let body = t("purchase.mock", { label });
   if (coinOffer) {
     const [, item, amount] = coinOffer;
-    const price = coinAmount(Number(amount.replace(/\s/gu, "")), "монету");
-    body = `${item}\n\nСписати ${price}?`;
+    const price = plural("amount.coinsAcc", Number(amount.replace(/\s/gu, "")));
+    body = t("purchase.debit", { label: item, price });
   }
   return showModal(s, {
-    title: "Підтвердити покупку?",
+    title: t("purchase.title"),
     body,
     actions: [
-      { label: "Підтвердити", run: accept, primary: true },
-      { label: "Скасувати", run: cancel, tone: "negative" },
+      { label: t("action.confirm"), run: accept, primary: true },
+      { label: t("action.cancel"), run: cancel, tone: "negative" },
     ],
   });
 }
 
 export function showTimePurchase(s: S, coins: number, price: number, accept: Act, cancel: Act): Popup {
   return showModal(s, {
-    title: "Додати 30 секунд?",
-    body: `Баланс · ${coinAmount(coins)}`,
+    title: t("time.purchase"),
+    body: t("shop.balance", { coins: coinAmount(coins) }),
     actions: [
-      { label: `Додати за ${coinAmount(price, "монету")}`, run: accept, primary: true },
-      { label: "Скасувати", run: cancel, tone: "negative" },
+      { label: t("time.buy", { price: plural("amount.coinsAcc", price) }), run: accept, primary: true },
+      { label: t("action.cancel"), run: cancel, tone: "negative" },
     ],
   });
 }
@@ -214,17 +231,17 @@ export function showTutorial(s: S, hint: string, anchor?: () => { x: number; y: 
 
 export function showComingSoon(s: S, back: Act): Popup {
   return showModal(s, {
-    title: "Сезони Санти",
-    body: "Вже зовсім скоро",
-    actions: [{ label: "Назад", run: back, primary: true }],
+    title: t("seasons.title"),
+    body: t("seasons.body"),
+    actions: [{ label: t("action.back"), run: back, primary: true }],
   });
 }
 
 export function showFinal(s: S, stars: number, menu: Act): Popup {
   return showModal(s, {
-    title: "Майстерня святкує!",
-    body: "Усі 30 рівнів пройдено. Подарунки вже в санях Санти!",
-    badge: { text: `${numbers.format(stars)} / 30 зірок`, icon: "star" },
-    actions: [{ label: "До меню", run: menu, primary: true }],
+    title: t("final.title"),
+    body: t("final.body"),
+    badge: { text: t("final.stars", { stars: formatNumber(stars) }), icon: "star" },
+    actions: [{ label: t("action.menu"), run: menu, primary: true }],
   });
 }
