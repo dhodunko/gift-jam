@@ -122,6 +122,28 @@ export interface WheelState {
   prizeIndex: number | null;
 }
 
+export interface Reward {
+  coins: number;
+  lives: number;
+  timeStock: number;
+}
+
+export interface DailyReward {
+  day: number;
+  canClaim: boolean;
+  nextClaimAt: number | null;
+  reward: Reward;
+}
+
+export interface MilestoneProgress {
+  cleared: number;
+  nextMilestone: number | null;
+  into: number;
+  span: number;
+  claimable: boolean;
+  claimedCount: number;
+}
+
 export interface MenuMeta extends Meta {
   state(): MetaSaveData;
   catalog(): MenuShopItem[];
@@ -149,6 +171,10 @@ export interface MenuMeta extends Meta {
   wheelState(): WheelState;
   spin(rng: () => number): number | null;
   finishSpin(spinId: number): boolean;
+  getDailyReward(): DailyReward;
+  claimDailyReward(): Reward | null;
+  getMilestoneProgress(): MilestoneProgress;
+  claimMilestone(): Reward | null;
 }
 
 interface Attempt {
@@ -167,10 +193,23 @@ interface WheelSpin {
   prizeIndex: number;
 }
 
-const { lives, decoration, wheel } = economy.demoBalance;
+const { lives, decoration, wheel, dailyReward, milestones } = economy.demoBalance;
 const difficultyByLevel: Readonly<Partial<Record<number, Difficulty>>> =
   menu.difficultyByLevel as Partial<Record<number, Difficulty>>;
 const msPerDay = 24 * 60 * 60 * 1000;
+
+function localDay(now: number): number {
+  if (!isTimestamp(now)) return NaN;
+  const date = new Date(now);
+  // Encode the local date on a uniform calendar so DST cannot change the day gap.
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / msPerDay;
+}
+
+function localMidnight(day: number): number | null {
+  const date = new Date(day * msPerDay);
+  const midnight = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()).getTime();
+  return Number.isFinite(midnight) ? midnight : null;
+}
 
 function hasInterstitialInterval(last: InterstitialRecord | null, nowMs: number): boolean {
   return last === null || nowMs - last.shownAtMs >= economy.interstitial.intervalMs;
@@ -221,6 +260,7 @@ class OfflineMeta implements MenuMeta {
       firstClearRewarded: [...this.save.firstClearRewarded],
       profile: { ...this.save.profile },
       wheel: { ...this.save.wheel },
+      dailyReward: { ...this.save.dailyReward },
     };
   }
 
@@ -481,6 +521,46 @@ class OfflineMeta implements MenuMeta {
     return true;
   }
 
+  getDailyReward(): DailyReward {
+    return this.dailyRewardOn(localDay(this.nowMs()));
+  }
+
+  claimDailyReward(): Reward | null {
+    const today = localDay(this.nowMs());
+    const { day, canClaim, reward } = this.dailyRewardOn(today);
+    if (!canClaim) return null;
+    this.save.dailyReward = { lastClaimDay: today, day };
+    this.creditReward(reward);
+    this.persistSave();
+    return reward;
+  }
+
+  getMilestoneProgress(): MilestoneProgress {
+    const { span } = milestones;
+    const cleared = this.save.firstClearRewarded.length;
+    const claimedCount = this.save.milestonesClaimed;
+    const next = (claimedCount + 1) * span;
+    const levelCount = economy.campaign.lastLevel - economy.campaign.firstLevel + 1;
+    const nextMilestone = next <= levelCount ? next : null;
+    return {
+      cleared,
+      nextMilestone,
+      into: Math.min(span, Math.max(0, cleared - claimedCount * span)),
+      span,
+      claimable: nextMilestone !== null && cleared >= nextMilestone,
+      claimedCount,
+    };
+  }
+
+  claimMilestone(): Reward | null {
+    if (!this.getMilestoneProgress().claimable) return null;
+    const reward = { ...milestones.reward };
+    this.save.milestonesClaimed++;
+    this.creditReward(reward);
+    this.persistSave();
+    return reward;
+  }
+
   canAd(placement: string, levelId: number, nowMs: number): boolean {
     const attempt = this.attempt;
     if (!attempt || attempt.levelId !== levelId) return false;
@@ -567,6 +647,28 @@ class OfflineMeta implements MenuMeta {
 
   private creditCoins(amount: number): void {
     this.save.coins = Math.min(Number.MAX_SAFE_INTEGER, this.save.coins + amount);
+  }
+
+  private creditReward(reward: Reward): void {
+    this.creditCoins(reward.coins);
+    this.save.lives = Math.min(lives.max, this.save.lives + reward.lives);
+    this.save.timeStock = Math.min(Number.MAX_SAFE_INTEGER, this.save.timeStock + reward.timeStock);
+  }
+
+  private dailyRewardOn(today: number): DailyReward {
+    const { lastClaimDay, day: lastDay } = this.save.dailyReward;
+    const canClaim = Number.isFinite(today) && (lastClaimDay === null || today > lastClaimDay);
+    let day = 1;
+    if (lastClaimDay !== null) {
+      if (!canClaim) day = lastDay;
+      else if (today === lastClaimDay + 1) day = lastDay % dailyReward.length + 1;
+    }
+    return {
+      day,
+      canClaim,
+      nextClaimAt: canClaim || lastClaimDay === null ? null : localMidnight(lastClaimDay + 1),
+      reward: { ...dailyReward[day - 1] },
+    };
   }
 
   private utcDay(): number | null {

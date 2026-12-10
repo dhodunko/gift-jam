@@ -11,6 +11,16 @@
       "treeFinishedLabel": "Ялинка готова! Далі — меблі",
       "finishedLabel": "Ялинку прикрашено!"
     },
+    "dailyReward": [
+      { "coins": 100, "lives": 0, "timeStock": 0 },
+      { "coins": 0, "lives": 1, "timeStock": 0 },
+      { "coins": 150, "lives": 0, "timeStock": 0 },
+      { "coins": 0, "lives": 0, "timeStock": 1 },
+      { "coins": 250, "lives": 0, "timeStock": 0 },
+      { "coins": 0, "lives": 2, "timeStock": 0 },
+      { "coins": 500, "lives": 0, "timeStock": 2 }
+    ],
+    "milestones": { "span": 15, "reward": { "coins": 0, "lives": 1, "timeStock": 2 } },
     "wheel": {
       "dailyLimit": 1,
       "prizes": [
