@@ -18,25 +18,31 @@ export function showWin(
   s: S, coins: number, canDouble: boolean, next: Act, double: Act, decorationPoints = 0, stars = 1, reduceMotion = false, previousCoins?: number,
 ): Popup {
   const rewardText = (amount: number) => amount ? `+${coinAmount(amount)}` : coinAmount(amount);
+  const startingCoins = !reduceMotion && previousCoins !== undefined ? Math.min(previousCoins, coins) : coins;
   const popup = showModal(s, {
     title: t("win.title"),
     elf: "dialog_elf_happy",
     resultCue: true,
     body: decorationPoints > 0 ? `+${plural("amount.decoration", decorationPoints)}` : undefined,
     footer: t("win.elfQuip"),
-    badge: { text: rewardText(coins), icon: "coin" },
+    badge: { text: rewardText(startingCoins), icon: "coin" },
     content: { height: 58, draw: (root, top) => drawWinStars(root, top, stars, reduceMotion || previousCoins !== undefined) },
     actions: [
       { label: t("action.next"), run: next, primary: true },
       ...(canDouble ? [{ label: t("win.double"), run: double, video: true }] : []),
     ],
   });
-  if (!reduceMotion && previousCoins !== undefined && previousCoins < coins) {
-    popup.setBadge(rewardText(previousCoins));
+  if (startingCoins < coins) {
+    let displayed = startingCoins;
+    const updateBadge = (amount: number) => {
+      if (amount === displayed) return;
+      displayed = amount;
+      popup.setBadge(rewardText(amount));
+    };
     const countUp = s.tweens.addCounter({
-      from: previousCoins, to: coins, duration: 500, ease: "Cubic.Out",
-      onUpdate: tween => popup.setBadge(rewardText(Math.round(tween.getValue() ?? coins))),
-      onComplete: () => popup.setBadge(rewardText(coins)),
+      from: startingCoins, to: coins, duration: 500, ease: "Cubic.Out",
+      onUpdate: tween => updateBadge(Math.round(tween.getValue() ?? coins)),
+      onComplete: () => updateBadge(coins),
     });
     popup.cleanup.push(() => countUp.remove());
   }
