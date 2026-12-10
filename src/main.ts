@@ -8,6 +8,7 @@ import { RenderCamera } from "./scenes/renderCamera";
 import { selectRenderScale } from "./scenes/renderScale";
 import * as popups from "./ui";
 import { installCheats } from "./cheats";
+import { installViewportRefresh } from "./web/viewport";
 
 function saveStorage(): SaveStore {
   try {
@@ -43,6 +44,7 @@ const game = new Phaser.Game({
     width: Math.round(WIDTH * renderScale),
     height: Math.round(HEIGHT * renderScale),
   },
+  callbacks: { postBoot: installViewportRefresh },
   plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
   scene: [BootScene, MenuScene, LevelMapScene, GameScene],
 });

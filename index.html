@@ -3,12 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#7a3b2e" />
+  <meta name="theme-color" content="#f3d9b1" />
   <title>Gift Jam</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
-    html, body { margin: 0; height: 100%; background: #f3d9b1; overflow: hidden; }
-    #game { width: 100vw; height: 100dvh; }
+    /* Safe-area viewport (A1) */
+    html, body {
+      margin: 0;
+      height: 100%;
+      background-color: #f3d9b1;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #safe-viewport {
+      box-sizing: border-box;
+      height: 100vh;
+      height: 100dvh;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      background-color: inherit;
+    }
+    /* Phaser measures the border box, so only the outer wrapper has padding. */
+    #game { display: flow-root; width: 100%; height: 100%; }
+    #game canvas { display: block; touch-action: none; }
+    /* End safe-area viewport */
+
     @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
       body { background: linear-gradient(#263c38, #172623); }
       #game canvas { box-shadow: 0 0 0 1px #8c694c, 0 0 24px #111b19; }
@@ -16,7 +37,7 @@
   </style>
 </head>
 <body>
-  <div id="game"></div>
+  <div id="safe-viewport"><div id="game"></div></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
