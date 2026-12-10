@@ -98,6 +98,15 @@ describe("production cheat opt-in", () => {
     expect(body.children).toHaveLength(0);
   });
 
+  it("keeps the URL opt-in usable when storage rejects writes", () => {
+    vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("storage unavailable");
+    });
+    address.search = "?cheats=1";
+    installCheats(game);
+    expect(body.children[0]?.tag).toBe("button");
+  });
+
   it("ignores a leftover override and leaves timing and frame sampling off without opt-in", () => {
     storage.set(backgroundKey, "night");
     installCheats(game);

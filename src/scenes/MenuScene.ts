@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { areCheatsEnabled } from "../cheats";
 import { coinAmount, formatNumber, getLocale, onLocaleChange, plural, t } from "../i18n";
 import { audio } from "./audio/AudioBus";
 import { CoinPurchaseResult, type MenuShopItem, type MilestoneReward, type Reward } from "../meta";
@@ -639,7 +640,7 @@ export class MenuScene extends Phaser.Scene {
 
       refreshHud();
       this.drawNav(false, text, control, openLeaderboard);
-      if (new URLSearchParams(window.location.search).get("cheats") === "1") {
+      if (areCheatsEnabled()) {
         this.add.graphics().fillStyle(0x4d2d23).fillRoundedRect(137, HEIGHT - 105, 116, 21, 9);
         fitText(text(195, HEIGHT - 94, t("common.build", { build: __BUILD__ }), 14, "#fff6d9"), 14, 108);
       }

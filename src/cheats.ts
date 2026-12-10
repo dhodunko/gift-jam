@@ -250,14 +250,17 @@ function buildPanel(game: Phaser.Game, closePanel: () => void): HTMLDivElement {
 
 export function installCheats(game: Phaser.Game): void {
   const s = store();
-  const params = new URLSearchParams(location.search);
-  if (params.get("cheats") === "1") s?.setItem(FLAG_KEY, "1");
-  if (params.get("cheats") === "0") {
-    s?.removeItem(FLAG_KEY);
-    s?.removeItem(BACKGROUND_KEY);
+  const flag = new URLSearchParams(location.search).get("cheats");
+  cheatsEnabled = flag === "1";
+  try {
+    if (flag === "1") s?.setItem(FLAG_KEY, "1");
+    else if (flag === "0") {
+      s?.removeItem(FLAG_KEY);
+      s?.removeItem(BACKGROUND_KEY);
+    } else cheatsEnabled = s?.getItem(FLAG_KEY) === "1";
+  } catch {
+    // The URL still controls this session when storage is unavailable.
   }
-
-  cheatsEnabled = params.get("cheats") === "1" || s?.getItem(FLAG_KEY) === "1";
   if (!cheatsEnabled) return;
 
   let overlay: HTMLDivElement | null = null;
