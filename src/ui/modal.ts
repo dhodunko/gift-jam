@@ -52,7 +52,7 @@ function popupText(scene: Phaser.Scene, value: string, width: number, size: numb
     fontStyle: bold ? "bold" : "normal",
     color: INK,
     align: "center",
-    resolution: scene.cameras.main.zoom,
+    resolution: Math.max(2, scene.cameras.main.zoom),
     lineSpacing: 3,
     wordWrap: { width, useAdvancedWrap: true },
   }).setOrigin(0.5, 0);
@@ -291,7 +291,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   panelHeight += viewportHeight;
 
   const left = -panelWidth / 2;
-  const top = -panelHeight / 2;
+  const top = Math.round(-panelHeight / 2);
   panel.fillStyle(0x21120c, 0.28).fillRoundedRect(left, top + 8, panelWidth, panelHeight, 22);
   panel.fillStyle(PAPER).fillRoundedRect(left, top, panelWidth, panelHeight, 22);
   panel.lineStyle(3, 0xc18045).strokeRoundedRect(left, top, panelWidth, panelHeight, 22);
@@ -358,7 +358,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     }
     const choiceColumn = columns[index];
     const rowHeight = rowHeights[choiceColumn === 2 ? index - 1 : index] ?? button.height;
-    const center = button.corner ? top + 12 + button.height / 2 : y + (button.action.choice ? rowHeight : button.height) / 2;
+    const center = Math.round(button.corner ? top + 12 + button.height / 2 : y + (button.action.choice ? rowHeight : button.height) / 2);
     const x = button.corner ? panelWidth / 2 - 12 - button.hit.width / 2 : choiceColumn ? (choiceColumn === 1 ? -1 : 1) * (choiceWidth + BUTTON_GAP) / 2 : 0;
     button.hit.setPosition(x, center);
     button.label.setPosition(button.row ? -innerWidth / 2 + 10 : button.toggle ? -innerWidth / 2 + 16 : x, center);

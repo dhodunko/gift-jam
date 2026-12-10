@@ -9,6 +9,7 @@ import { selectRenderScale } from "./scenes/renderScale";
 import * as popups from "./ui";
 import { getLocale, initLocale, onLocaleChange, t } from "./i18n";
 import { installCheats } from "./cheats";
+import { installViewportRefresh } from "./web/viewport";
 
 function saveStorage(): SaveStore {
   try {
@@ -50,6 +51,7 @@ async function start(): Promise<void> {
       width: Math.round(WIDTH * renderScale),
       height: Math.round(HEIGHT * renderScale),
     },
+    callbacks: { postBoot: installViewportRefresh },
     plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
     scene: [BootScene, MenuScene, LevelMapScene, GameScene],
   });
