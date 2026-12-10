@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64" stroke-linejoin="round" stroke-linecap="round">
+<defs><linearGradient id="enamel" x2=".25" y2="1"><stop stop-color="#ffdda4"/><stop offset="1" stop-color="#eda65c"/></linearGradient></defs>
+<rect x="2" y="5" width="60" height="57" rx="15" fill="#a26651" stroke="#573441" stroke-width="2"/>
+<rect x="2" y="2" width="60" height="55" rx="15" fill="url(#enamel)" stroke="#573441" stroke-width="2"/>
+<path d="M8 18Q9 8 18 7h11" fill="none" stroke="#fff2d2" stroke-width="2.4"/>
+<g transform="translate(12 32) scale(0.7)">
+<path d="M0 -7Q1 -1 6 0 1 1 0 7-1 1-6 0-1-1 0-7Z" fill="#fff5bb" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(50 40) scale(0.5)">
+<path d="M0 -7Q1 -1 6 0 1 1 0 7-1 1-6 0-1-1 0-7Z" fill="#fff5bb" stroke="none" stroke-width="1"/>
+</g>
+<g transform="translate(32 30) rotate(33) scale(.82) translate(-14 -32)">
+<path d="M9 44Q2 51 6 61l4-5q0 5 3 7 7-7 7-19Z" fill="#ffad40" stroke="#573441" stroke-width="1.5"/>
+<path d="M12 46q-4 7-1 11 6-6 5-11Z" fill="#fff3a2" stroke="none" stroke-width="1"/>
+<path d="M8 29Q1 34 1 48l8-5m10-13q8 5 8 18l-8-5" fill="#d44648" stroke="#573441" stroke-width="1.8"/>
+<path d="M9 46Q0 21 14 2q15 16 6 44Z" fill="#fff2d2" stroke="#573441" stroke-width="2"/>
+<path d="M7.8 15Q10 6 14 2q5 5 7.3 13-7 3-13.5 0Z" fill="#d44648" stroke="#573441" stroke-width="1.4"/>
+<circle cx="14.5" cy="26" r="6" fill="#573441"/>
+<circle cx="14.5" cy="26" r="4.5" fill="#60aeb9"/>
+<circle cx="13" cy="24.5" r="1.4" fill="#e2ffff"/>
+<path d="M9 42q5 2 11 0l-1 5H10Z" fill="#a65746" stroke="#573441" stroke-width="1.3"/>
+</g>
+
+</svg>
