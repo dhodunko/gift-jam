@@ -1,27 +1,36 @@
 import Phaser from "phaser";
+import { WIDTH, HEIGHT } from "./geometry";
+import { scenePorts } from "./ports";
+import { backdrop, label } from "./presentation";
 
-/** Placeholder scene: title, cover art and build number. Replaced by the Scenes area. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super("Boot");
   }
 
   preload(): void {
-    this.load.image("cover", "cover.png");
+    backdrop(this);
+    label(this, WIDTH / 2, 346, "Gift Jam", 58);
+    label(this, WIDTH / 2, 408, "Готуємо майстерню…", 19);
+    label(this, WIDTH / 2, HEIGHT - 75, `Збірка ${__BUILD__}`, 14);
+    const meter = this.add.graphics();
+    const draw = (progress: number) => {
+      meter.clear().fillStyle(0x18252e).fillRoundedRect(72, 454, 246, 12, 6);
+      if (progress > 0) meter.fillStyle(0xeac080).fillRoundedRect(72, 454, 246 * progress, 12, 6);
+    };
+    draw(0);
+    this.load.on(Phaser.Loader.Events.PROGRESS, draw);
+    const stopProgress = () => this.load.off(Phaser.Loader.Events.PROGRESS, draw);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => { draw(1); stopProgress(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, stopProgress);
+    if (scenePorts().atlasAvailable) {
+      const assets = `${import.meta.env.BASE_URL}assets/`;
+      this.load.atlas("workshop", `${assets}workshop.png`, `${assets}workshop.json`);
+      this.load.json("workshop-theme", `${assets}theme.json`);
+    }
   }
 
   create(): void {
-    const { width, height } = this.scale;
-    const cover = this.add.image(width / 2, height / 2, "cover");
-    cover.setScale(Math.min(width / cover.width, height / cover.height));
-    this.add
-      .text(width / 2, height - 28, `Gift Jam · build ${__BUILD__} · скоро буде гра`, {
-        fontFamily: "Nunito, Arial, sans-serif",
-        fontSize: "14px",
-        color: "#ffffff",
-        backgroundColor: "#7a3b2ecc",
-        padding: { x: 10, y: 6 },
-      })
-      .setOrigin(0.5);
+    this.time.delayedCall(200, () => this.scene.start("Menu"));
   }
 }

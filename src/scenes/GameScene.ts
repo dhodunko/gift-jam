@@ -1,0 +1,418 @@
+import Phaser from "phaser";
+import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type Move, type MoveResult } from "../shared/types";
+import { BoardView, CELL } from "./boardView";
+import { Cues } from "./cues";
+import { LAST_LEVEL, outward, TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
+import { scenePorts, type ClearReward, type Popup, type ScenePorts } from "./ports";
+import { backdrop, button, color, frameFor, label, palette, sprite } from "./presentation";
+import { DialogFlow, watchScene } from "./sceneFlow";
+
+type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
+type Text = Phaser.GameObjects.Text;
+
+interface Attempt {
+  id: number;
+  ports: ScenePorts;
+  game: Game;
+  board: BoardView;
+  dialogs: DialogFlow;
+  timer: Text;
+  remaining: Text;
+  feedback: Text;
+  flash: Phaser.GameObjects.Rectangle;
+  delivery: Emitter;
+  celebrate: Emitter;
+  cues: Cues;
+  timed: boolean;
+  status: GameStatus;
+  count: number;
+  seconds: number;
+  timeLeft: number;
+  hidden: boolean;
+  leaving: boolean;
+  animating: boolean;
+  terminal?: GameStatus;
+  lastTick: number;
+  tutorial?: Popup;
+  reward?: ClearReward;
+  feedbackTimer?: Phaser.Time.TimerEvent;
+}
+
+interface Drag { pointerId: number; gift: GiftDef; x: number; y: number; sent: boolean }
+
+const DELIVERY_NOTES = [880, 1320];
+const CLEAR_NOTES = [660, 880, 1108, 1320];
+
+export class GameScene extends Phaser.Scene {
+  private attempt?: Attempt;
+  private drag?: Drag;
+  private levelId = 1;
+  private moveX = 0;
+  private moveY = 0;
+
+  constructor() { super("Game"); }
+
+  init(data: { levelId?: number } = {}): void {
+    this.levelId = data.levelId ?? 1;
+  }
+
+  create(): void {
+    const id = this.levelId;
+    const ports = scenePorts();
+    const level = ports.getLevel(id);
+    const game = ports.createGame(level);
+    ports.meta.beginAttempt(id);
+
+    this.cameras.main.setScroll(0, 0);
+    backdrop(this);
+    label(this, 33, 57, `Рівень ${id}`, 25, "#fff3db", "left");
+    const timer = label(this, 33, 106, "", 17, "#f0ce99", "left");
+    const remaining = label(this, 229, 106, "", 17);
+    const board = new BoardView(this, level);
+    const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
+    sprite(this, mascot, 63, 767).setDisplaySize(69, 69);
+    const feedback = label(this, WIDTH / 2, 802, "", 16, "#ffd899");
+    const flash = this.add.rectangle(195, 422, 390, 844, 0xffe8a8).setAlpha(0).setScrollFactor(0);
+    const delivery = this.emitter("spark", 56, false);
+    const celebrate = this.emitter("star", 140, true);
+    board.layer.add(delivery);
+
+    const attempt: Attempt = {
+      id, ports, game, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
+      timer, remaining, feedback, flash, delivery, celebrate, cues: new Cues(), timed: level.timeLimit > 0,
+      status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
+    };
+    this.attempt = attempt;
+    button(this, 322, 57, 74, "Пауза", () => this.pause(attempt));
+    if (attempt.timed) button(this, WIDTH / 2, 767, 130, "+30 с", () => this.buyTime(attempt));
+
+    const initial = game.state();
+    for (const gift of initial.gifts) if (!gift.delivered) this.addGift(attempt, gift);
+    this.renderState(attempt, initial);
+    if (id === 1 && initial.moves === 0 && initial.status === GameStatus.Playing) {
+      attempt.tutorial = ports.ui.showTutorial(this, "Потягни подарунок праворуч → до конвеєра із зіркою.");
+    }
+
+    game.on(GameEvent.MoveApplied, payload => {
+      if (this.attempt === attempt) this.animateMove(attempt, payload as MoveResult);
+    });
+    game.on(GameEvent.StateChanged, payload => {
+      if (this.attempt === attempt) this.renderState(attempt, payload as GameState);
+    });
+    game.on(GameEvent.LevelWon, () => this.queueTerminal(attempt, GameStatus.Won));
+    game.on(GameEvent.LevelLost, () => this.queueTerminal(attempt, GameStatus.Lost));
+
+    const { GAME_OUT, POINTER_MOVE, POINTER_UP, POINTER_UP_OUTSIDE } = Phaser.Input.Events;
+    const release = (pointer: Phaser.Input.Pointer) => {
+      if (this.drag?.pointerId === pointer.id) this.clearDrag();
+    };
+    const canvas = this.game.canvas;
+    this.input.on(POINTER_MOVE, this.dragMove, this);
+    this.input.on(POINTER_UP, release);
+    this.input.on(POINTER_UP_OUTSIDE, release);
+    this.input.on(GAME_OUT, this.clearDrag, this);
+    const cancel = () => this.clearDrag();
+    canvas.addEventListener("pointercancel", cancel);
+    canvas.addEventListener("touchcancel", cancel);
+    watchScene(this, hidden => {
+      if (hidden && attempt.lastTick > 0 && !attempt.hidden && !attempt.dialogs.busy) this.tickTimer(attempt, true);
+      attempt.hidden = hidden;
+      attempt.lastTick = performance.now();
+      this.clearDrag();
+      attempt.cues.suspend(hidden);
+      if (hidden) { delivery.pause(); celebrate.pause(); }
+      else { delivery.resume(); celebrate.resume(); }
+    }, () => {
+      this.clearDrag();
+      board.layout();
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.attempt = undefined;
+      this.drag = undefined;
+      this.input.off(POINTER_MOVE, this.dragMove, this);
+      this.input.off(POINTER_UP, release);
+      this.input.off(POINTER_UP_OUTSIDE, release);
+      this.input.off(GAME_OUT, this.clearDrag, this);
+      canvas.removeEventListener("pointercancel", cancel);
+      canvas.removeEventListener("touchcancel", cancel);
+      attempt.dialogs.close();
+      attempt.tutorial?.close();
+      attempt.cues.close();
+    });
+    if (initial.status === GameStatus.Won || initial.status === GameStatus.Lost) {
+      this.queueTerminal(attempt, initial.status);
+    }
+  }
+
+  update(): void {
+    const attempt = this.attempt;
+    if (!attempt || attempt.hidden || attempt.leaving || attempt.dialogs.busy || !attempt.timed || attempt.status !== GameStatus.Playing) return;
+    this.tickTimer(attempt, false);
+  }
+
+  private tickTimer(attempt: Attempt, flush: boolean): void {
+    if (!attempt.timed || attempt.status !== GameStatus.Playing) return;
+    const now = performance.now();
+    const elapsed = (now - attempt.lastTick) / 1000;
+    // Core publishes a detached board snapshot on tick. Update at HUD boundaries
+    // and settle the exact elapsed time before a command or suspension.
+    if (!flush && Math.ceil(attempt.timeLeft - elapsed) === attempt.seconds) return;
+    attempt.lastTick = now;
+    attempt.game.tick(elapsed);
+  }
+
+  private renderState(attempt: Attempt, state: GameState): void {
+    attempt.status = state.status;
+    attempt.timeLeft = state.timeLeft;
+    const seconds = Math.ceil(state.timeLeft);
+    if (seconds !== attempt.seconds) {
+      attempt.seconds = seconds;
+      attempt.timer.setText(attempt.timed ? `Час  ${seconds} с` : "Без таймера");
+      attempt.timer.setColor(attempt.timed && seconds <= 5 ? "#ffb49e" : "#f0ce99");
+    }
+    let count = 0;
+    for (let index = 0; index < state.remaining.length; index++) count += state.remaining[index];
+    if (count !== attempt.count) {
+      attempt.count = count;
+      attempt.remaining.setText(`Залишилось  ${count}`);
+    }
+  }
+
+  private ready(attempt: Attempt): boolean {
+    return this.attempt === attempt && !attempt.hidden && !attempt.leaving && !attempt.animating && !attempt.dialogs.busy
+      && attempt.status === GameStatus.Playing;
+  }
+
+  private addGift(attempt: Attempt, gift: GiftDef): Phaser.GameObjects.Image {
+    return attempt.board.addGift(gift, (pointer, selected) => {
+      if (!this.ready(attempt) || this.drag || !pointer.primaryDown) return;
+      this.drag = { pointerId: pointer.id, gift: selected, x: pointer.x, y: pointer.y, sent: false };
+      attempt.board.highlight(selected);
+      if (attempt.ports.meta.state().settings.sfx) attempt.cues.unlock();
+    });
+  }
+
+  private clearDrag(): void {
+    if (!this.drag) return;
+    this.drag = undefined;
+    this.attempt?.board.highlight();
+  }
+
+  private dragMove(pointer: Phaser.Input.Pointer): void {
+    const attempt = this.attempt;
+    const drag = this.drag;
+    if (!attempt || !drag || drag.pointerId !== pointer.id) return;
+    if (!pointer.isDown) { this.clearDrag(); return; }
+    if (drag.sent || !this.ready(attempt)) return;
+    const x = pointer.x - drag.x;
+    const y = pointer.y - drag.y;
+    if (Math.max(Math.abs(x), Math.abs(y)) < 12) return;
+    this.tickTimer(attempt, true);
+    if (!this.ready(attempt)) return;
+    const horizontal = Math.abs(x) >= Math.abs(y);
+    const move: Move = { giftId: drag.gift.id, dx: horizontal ? Math.sign(x) : 0, dy: horizontal ? 0 : Math.sign(y) };
+    drag.sent = true;
+    attempt.board.highlight();
+    this.moveX = move.dx;
+    this.moveY = move.dy;
+    attempt.game.apply(move);
+  }
+
+  private animateMove(attempt: Attempt, result: MoveResult): void {
+    const image = attempt.board.gifts.get(result.giftId);
+    if (!image) return;
+    attempt.animating = true;
+    if (result.blocked) {
+      this.tweens.add({
+        targets: image, x: image.x + this.moveX * 5, y: image.y + this.moveY * 5,
+        duration: 55, yoyo: true, ease: "Sine.easeOut", onComplete: () => this.finishMove(attempt, result),
+      });
+      this.tweens.add({
+        targets: this.cameras.main, scrollX: 1.8, duration: 26, yoyo: true, repeat: 1, ease: "Sine.easeInOut",
+      });
+      return;
+    }
+    attempt.tutorial?.close();
+    attempt.tutorial = undefined;
+    const x = result.to.x * CELL + 3;
+    const y = result.to.y * CELL + 3;
+    const distance = Math.abs(result.from.x - result.to.x) + Math.abs(result.from.y - result.to.y);
+    const belt = attempt.board.belts.get(result.exitId);
+    const arrive = () => {
+      if (this.attempt !== attempt) return;
+      if (result.exitId === -1) { this.finishMove(attempt, result); return; }
+      if (!belt) {
+        attempt.board.gifts.delete(result.giftId);
+        image.destroy();
+        this.finishMove(attempt, result);
+        return;
+      }
+      const direction = outward[belt.side];
+      if (this.game.renderer.type === Phaser.WEBGL && belt.image.preFX) {
+        belt.image.preFX.setPadding(8);
+        belt.image.preFX.addGlow(0xffdf99, 2, 0, false);
+      }
+      attempt.board.pose(belt, "pack");
+      this.tweens.add({
+        targets: image,
+        x: x + direction.x * (image.width + 0.3 * CELL),
+        y: y + direction.y * (image.height + 0.3 * CELL),
+        alpha: 0, duration: 165, ease: "Quad.easeIn",
+        onComplete: () => {
+          if (this.attempt !== attempt) return;
+          belt.image.preFX?.clear();
+          if (attempt.game.state().remaining[belt.color] === 0) attempt.board.retireColor(belt.color);
+          else attempt.board.pose(belt, "idle");
+          attempt.board.gifts.delete(result.giftId);
+          image.destroy();
+          attempt.delivery.particleTint = color(palette(this).giftColors[belt.color]);
+          attempt.delivery.explode(24, belt.image.x, belt.image.y);
+          this.flash(attempt, 0.12);
+          if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(DELIVERY_NOTES);
+          this.finishMove(attempt, result);
+        },
+      });
+    };
+    if (distance === 0) arrive();
+    else this.tweens.add({
+      targets: image, x, y, duration: Math.min(300, 115 + distance * 24), ease: "Cubic.easeOut", onComplete: arrive,
+    });
+  }
+
+  private finishMove(attempt: Attempt, result: MoveResult): void {
+    if (this.attempt !== attempt) return;
+    if (!result.spawned.length) { this.movementDone(attempt); return; }
+    const images = result.spawned.map(gift => this.addGift(attempt, gift).setAlpha(0));
+    this.tweens.add({
+      targets: images, alpha: 1, duration: 150, ease: "Sine.easeOut",
+      onComplete: () => this.movementDone(attempt),
+    });
+  }
+
+  private movementDone(attempt: Attempt): void {
+    if (this.attempt !== attempt) return;
+    attempt.animating = false;
+    this.showTerminal(attempt);
+  }
+
+  private flash(attempt: Attempt, strength: number): void {
+    this.tweens.killTweensOf(attempt.flash);
+    attempt.flash.setAlpha(strength);
+    this.tweens.add({ targets: attempt.flash, alpha: 0, duration: 240, ease: "Sine.easeOut" });
+  }
+
+  private emitter(name: string, maxParticles: number, clear: boolean): Emitter {
+    const { key, frame } = frameFor(this, name);
+    const size = this.textures.getFrame(key, frame).width;
+    return this.add.particles(0, 0, key, {
+      frame, emitting: false, reserve: maxParticles, maxAliveParticles: maxParticles,
+      lifespan: clear ? { min: 420, max: 880 } : { min: 270, max: 560 },
+      speed: clear ? { min: 90, max: 285 } : { min: 45, max: 190 },
+      gravityY: clear ? 155 : 120, rotate: { min: 0, max: 360 },
+      scale: { start: (clear ? 18 : 21) / size, end: 0 }, alpha: { start: 1, end: 0 },
+    });
+  }
+
+  private queueTerminal(attempt: Attempt, status: GameStatus): void {
+    if (this.attempt !== attempt) return;
+    this.clearDrag();
+    attempt.terminal = status;
+    this.showTerminal(attempt);
+  }
+
+  private showTerminal(attempt: Attempt): void {
+    if (attempt.animating || attempt.terminal === undefined) return;
+    const terminal = attempt.terminal;
+    attempt.terminal = undefined;
+    if (terminal === GameStatus.Lost) { this.showLose(attempt); return; }
+    if (attempt.reward) return;
+    attempt.reward = attempt.ports.meta.clear(attempt.id);
+    for (const belt of attempt.board.belts.values()) attempt.board.pose(belt, "cheer");
+    attempt.celebrate.explode(48, WIDTH / 2 - 54, 385);
+    attempt.celebrate.explode(48, WIDTH / 2 + 54, 385);
+    this.flash(attempt, 0.24);
+    if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(CLEAR_NOTES);
+    // Leave a short beat for the board celebration before the result covers it.
+    this.time.delayedCall(420, () => { if (this.attempt === attempt) this.showWin(attempt); });
+  }
+
+  private showWin(attempt: Attempt): void {
+    const { ports: { meta, ui }, id, dialogs } = attempt;
+    const reward = attempt.reward!;
+    dialogs.show(once => ui.showWin(this, reward.coins,
+      reward.canDouble && meta.canAd("double", id, Date.now()),
+      once(() => this.advance(attempt)),
+      once(() => this.ad(attempt, "double", granted => {
+        if (granted) attempt.reward = { ...reward, coins: reward.coins * 2, canDouble: false };
+        this.showWin(attempt);
+      }))));
+  }
+
+  private showLose(attempt: Attempt): void {
+    const { ports: { meta, ui }, id, dialogs } = attempt;
+    dialogs.show(once => ui.showLose(this, meta.canAd("time", id, Date.now()),
+      once(() => this.leave(attempt, "Game", id)),
+      once(() => this.ad(attempt, "time", granted => {
+        if (granted) attempt.game.addTime(TIME_GRANT);
+        else this.showLose(attempt);
+      })),
+      once(() => this.leave(attempt, "LevelMap", id))));
+  }
+
+  private advance(attempt: Attempt): void {
+    if (attempt.id === LAST_LEVEL) {
+      const { meta, ui } = attempt.ports;
+      const stars = meta.state().stars.reduce((sum, count) => sum + count, 0);
+      attempt.dialogs.show(once => ui.showFinal(this, stars, once(() => this.leave(attempt, "Menu"))));
+      return;
+    }
+    this.ad(attempt, "interstitial", () => this.leave(attempt, "Game", attempt.id + 1));
+  }
+
+  private ad(attempt: Attempt, placement: "time" | "double" | "interstitial", done: (granted: boolean) => void): void {
+    const { ports: { meta, ui }, id, dialogs } = attempt;
+    const interstitial = placement === "interstitial";
+    if (!meta.canAd(placement, id, Date.now())) { done(false); return; }
+    dialogs.show(once => ui.showAdConfirm(this, placement, once(() => {
+      if (interstitial && !meta.beginInterstitial(id, Date.now())) { done(false); return; }
+      dialogs.show(finish => ui.showFakeAd(this, finish(completed => {
+        if (interstitial) { done(completed); return; }
+        dialogs.wait<boolean>(resolve => meta.finishAd(placement, id, Date.now(), completed, resolve), done);
+      })));
+    }), once(() => done(false))));
+  }
+
+  private leave(attempt: Attempt, scene: "Game" | "LevelMap" | "Menu", levelId?: number): void {
+    attempt.leaving = true;
+    this.clearDrag();
+    attempt.dialogs.close();
+    if (scene === "Game" && levelId === attempt.id) this.scene.restart({ levelId });
+    else this.scene.start(scene, { levelId });
+  }
+
+  private pause(attempt: Attempt): void {
+    if (!this.ready(attempt)) return;
+    this.tickTimer(attempt, true);
+    if (!this.ready(attempt)) return;
+    this.clearDrag();
+    attempt.dialogs.show(once => attempt.ports.ui.showPause(this,
+      once(() => {}), once(() => this.leave(attempt, "Game", attempt.id)),
+      once(() => this.leave(attempt, "Menu"))));
+  }
+
+  private buyTime(attempt: Attempt): void {
+    if (!this.ready(attempt)) return;
+    this.tickTimer(attempt, true);
+    if (!this.ready(attempt)) return;
+    this.clearDrag();
+    const { meta, ui } = attempt.ports;
+    attempt.dialogs.show(once => ui.showPurchaseConfirm(this, `+30 с за ${TIME_COST} монет`, once(() => {
+      if (meta.buyTime()) attempt.game.addTime(TIME_GRANT);
+      else {
+        attempt.feedback.setText("Недостатньо монет");
+        attempt.feedbackTimer?.remove(false);
+        attempt.feedbackTimer = this.time.delayedCall(2200, () => { attempt.feedback.setText(""); });
+      }
+    }), once(() => {})));
+  }
+}
