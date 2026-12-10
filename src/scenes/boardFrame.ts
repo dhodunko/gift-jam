@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 import { Side, type ExitDef } from "../shared/types";
 import { exitFace, outward } from "./geometry";
-import { LEVEL_THEMES, type LevelBackground } from "./levelBackground";
+import type { LevelBackground } from "./levelBackground";
+import { BOARD_THEMES } from "./boardTheme";
 
 export const FRAME_TEXTURE_PADDING = 24;
 const MOUTH_GLOW_DEPTH = 16;
@@ -42,7 +43,7 @@ export function frameSegments(gaps: ReturnType<typeof frameGaps>, cell: number) 
 
 export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[],
                                 cell: number, density: number, variant: LevelBackground): void {
-  const [shadow, frame, highlight, lip] = LEVEL_THEMES[variant].boardRim;
+  const [shadow, frame, highlight, lip] = BOARD_THEMES[variant].rim;
   // Build each layer as one path so adjoining cells have no internal seams.
   for (const [padding, fill] of [[12, lip], [8, frame], [3, highlight]] as const) {
     ctx.save();
@@ -66,8 +67,8 @@ export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[],
 }
 
 // Art is authored facing up, like the belts. Bake colour into it for Canvas as well as WebGL.
-export function entranceTextures(scene: Phaser.Scene, width: number, color: string, density: number) {
-  const mouth = `board-mouth-${width}-${color}-${density}`;
+export function entranceTextures(scene: Phaser.Scene, width: number, color: string, density: number, variant: LevelBackground) {
+  const mouth = `board-mouth-${variant}-${width}-${color}-${density}`;
   if (!scene.textures.exists(mouth)) {
     const texture = scene.textures.createCanvas(mouth, width * density, 32 * density)!;
     const ctx = texture.context;
@@ -87,7 +88,7 @@ export function entranceTextures(scene: Phaser.Scene, width: number, color: stri
       ctx.fillRect(x, 7, 6, 18);
       ctx.fillStyle = color;
       ctx.fillRect(x + 1, 7, 4, 18);
-      ctx.fillStyle = "rgba(255, 249, 228, 0.65)";
+      ctx.fillStyle = BOARD_THEMES[variant].entranceHighlight;
       ctx.fillRect(x + 1, 7, 4, 2);
     }
     texture.refresh();
