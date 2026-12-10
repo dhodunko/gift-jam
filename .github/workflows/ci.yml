@@ -53,5 +53,5 @@ jobs:
         run: |
           [ -n "$SLACK_WEBHOOK_URL" ] || exit 0
           first_line=$(printf '%s' "$TITLE" | head -n1)
-          text=$(printf 'Агент (CI): 🟢 Build #%s — https://dhodunko.github.io/gift-jam/?b=%s\n%s\nПроблеми з цим білдом — пишіть у тред цього повідомлення.' "$RUN" "$RUN" "$first_line")
+          text=$(printf 'Агент (CI): 🟢 Build #%s — https://dhodunko.github.io/gift-jam/?b=%s\n%s' "$RUN" "$RUN" "$first_line")
           jq -n --arg t "$text" '{text: $t}' | curl -sS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"

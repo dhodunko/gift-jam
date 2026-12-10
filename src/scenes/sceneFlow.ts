@@ -58,7 +58,8 @@ export function watchScene(
   onSuspended: (suspended: boolean) => void,
   layout?: () => void,
 ): void {
-  let blurred = !document.hasFocus();
+  // Start active: a page opened in a background/unfocused window must still finish loading.
+  let blurred = false;
   let suspended: boolean | undefined;
   let pausedAt: number | undefined;
   let rotatePrompt: HTMLElement | undefined;
