@@ -18,7 +18,7 @@ Use the table order for depth. At each stage show all layers unlocked so far. Ke
 | `santa_with_gifts` | 65, 437 | 94 × 101 | Stage 1 |
 | `mrs_claus` | 267, 437 | 53 × 73 | Stage 2 |
 | `logo_plaque` | 140, 47 | 110 × 70 | Always · hanging sign behind the HUD |
-| `ribbon` | 100, 540 | 191 × 29 | Stage 4 · includes Ukrainian lettering |
+| `ribbon` | 100, 540 | 191 × 29 | Stage 4 onward · backplate for localized live text |
 | `cream_chip` | 52, 6 | 106 × 50 | Coins chip, reusable for lives, points and progress |
 | `avatar_frame` | 3, 6 | 48 × 50 | Profile base |
 | `avatar_santa` | 3, 6 | 48 × 50 | Profile face |
@@ -56,7 +56,7 @@ The margins below are source pixels in Phaser argument order (left, right, top, 
 | `nav_bar` | 46, 46, 46, 46 | Draw the full rectangle from (−6, 753). The viewport clips the bottom and sides as in the sketch. |
 | `cream_chip` | 50, 50, 46, 48 | Coins use the listed size. Lives at (159, 6) use 104 × 50. Points at (264, 6) use 72 × 50. Progress at (60, 588) uses 270 × 50. |
 
-Center resource text at x = 96, 202 and 312 with baseline y = 35. Side labels center at x = 37 and 353. Keep the wheel and no-ads captions on two lines below the icons. The completion ribbon already contains “Ялинку прикрашено!”. Keep HUD balances, difficulty and level labels as live text. Use at least 44 × 44 logical pixels per interactive control.
+Center resource text at x = 96, 202 and 312 with baseline y = 35. Side labels center at x = 37 and 353. Keep the wheel and no-ads captions on two lines below the icons. Center the completion text on the ribbon at (195, 553.5). Keep HUD balances, difficulty and level labels as live text. Use at least 44 × 44 logical pixels per interactive control.
 
 ## Wheel modal
 

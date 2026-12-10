@@ -1,7 +1,10 @@
 import type Phaser from "phaser";
+import { onLocaleChange, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import { audio } from "./audio/AudioBus";
 import { MENU_ATLAS } from "../ui/menuPopups";
 import economy from "../meta/economy.json";
+import { label } from "./presentation";
 
 export const FURNITURE_ATLAS = "furniture";
 const { treeStage, maxStage } = economy.demoBalance.decoration;
@@ -122,7 +125,15 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
   layer(1, "santa_with_gifts", 65, 437);
   layer(2, "mrs_claus", 267, 437);
   layer(0, "logo_plaque", 140, 47);
-  layer(maxStage, "ribbon", 100, 540);
+  const ribbon = layer(0, "ribbon", 100, 540).setVisible(stage >= treeStage);
+  const ribbonText = label(scene, 195, 553.5, "", 12, "#fff0ce")
+    .setDepth(ribbon.depth + 0.01).setVisible(ribbon.visible);
+  const drawRibbonText = () => {
+    ribbonText.setFontSize(12).setText(t("menu.decorFinished").replace("\n", " "));
+    fitText(ribbonText, 150, 10);
+  };
+  drawRibbonText();
+  scene.events.once("shutdown", onLocaleChange(drawRibbonText));
 
   const sparkles = scene.add.particles(0, 0, MENU_ATLAS, {
     frame: "star", emitting: false, reserve: 48, maxAliveParticles: 48,
@@ -224,6 +235,10 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
           image.setDepth(layerOrder.get(image)!);
         }
         dim.setVisible(false);
+        if (stage >= treeStage) {
+          ribbon.setVisible(true);
+          ribbonText.setVisible(true);
+        }
         if (stage === treeStage || stage === maxStage) audio.play("tree_completed");
         twinkle();
         done();

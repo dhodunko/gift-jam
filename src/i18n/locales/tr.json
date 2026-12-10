@@ -163,7 +163,7 @@
   "menu.noAds": "Reklamsız",
   "menu.noAdsInfo": "Seviye arası reklamları kaldırır. Ödüllü reklamlar kullanılabilir.",
   "menu.noLives": "Can kalmadı · {lives}/{max}",
-  "menu.place": "Yerleştir!",
+  "menu.place": "Yerleştir!\n{item}",
   "menu.refillFor": "{price} karşılığında doldur",
   "menu.soon": "Yakında",
   "menu.teams": "Takımlar",

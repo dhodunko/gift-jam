@@ -1,8 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
-
-const strings = JSON.parse(readFileSync(new URL("../i18n/locales/uk.json", import.meta.url), "utf8"));
 
 const [red, blue, green, gold, purple] = [0, 1, 2, 3, 4];
 const [top, right, bottom, left] = [0, 1, 2, 3];
@@ -153,7 +151,7 @@ function solveLevel(level) {
 
 const campaign = levels.map(([grid, placements, belts], index) => {
   const id = index + 1;
-  const name = strings[`level.name.${id}`];
+  const name = `level.name.${id}`;
   const gifts = placements.map((placement, i) => makeGift(placement, i + 1));
   const exits = belts.map(([color, side, offset, width = 1], i) => ({ id: i + 1, color, side, offset, width }));
   const level = { id, name, grid, gifts, exits, timeLimit: 0 };

@@ -1,7 +1,11 @@
+import { onLocaleChange } from "../i18n";
 import { Board } from "../core/board";
 import { scenePorts, type ScenePorts } from "./ports";
 
-const levelsByPorts = new WeakMap<ScenePorts, Map<number, ReturnType<typeof loadLevel>>>();
+let levelsByPorts = new WeakMap<ScenePorts, Map<number, ReturnType<typeof loadLevel>>>();
+
+// Level titles are resolved by the scene port in the active locale.
+onLocaleChange(() => { levelsByPorts = new WeakMap(); });
 
 function loadLevel(ports: ScenePorts, id: number) {
   const level = ports.getLevel(id);

@@ -163,7 +163,7 @@
   "menu.noAds": "Geen reclame",
   "menu.noAdsInfo": "Verwijdert reclame tussen levels. Advertenties met beloning blijven beschikbaar.",
   "menu.noLives": "Geen levens · {lives}/{max}",
-  "menu.place": "Plaatsen!",
+  "menu.place": "Plaatsen!\n{item}",
   "menu.refillFor": "Aanvullen voor {price}",
   "menu.soon": "Binnenkort",
   "menu.teams": "Teams",

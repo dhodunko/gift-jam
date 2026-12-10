@@ -1,7 +1,7 @@
 # Levels handoff
 
 Import `getLevel(id)` from `src/levels/index.ts`. It returns a
-detached level for integer IDs 1–30. Starting gifts cover 70–85% of playable
+detached level for integer IDs 1–30. Its `name` is a locale key. Starting gifts cover 70–85% of playable
 tiles. Levels 1–3 teach straight deliveries in 2–3 drags, with two rightward
 deliveries to one conveyor on the untimed level 1. Levels 4–5 take 4–6 drags.
 Decision #33 sets each countdown to 65% of the previous budget (9 seconds per
@@ -23,7 +23,7 @@ its starting board and is won when all gifts are delivered.
 Edit the authored layouts in `src/levels/generate.mjs` and run
 `node src/levels/generate.mjs` with the project dependencies installed. The
 generator solves and replays each level before writing `levels/level-01.json` through `levels/level-30.json`,
-which the runtime loads directly. The generator reads Ukrainian level names from the i18n catalog. It also writes the per-level stats in
+which the runtime loads directly. The generator writes title keys that the scene entry point resolves with `t()`. It also writes the per-level stats in
 `src/levels/DENSITY.md`. The ID 0 contract fixture is `levels/example.json`.
 
 The campaign gate checks board geometry, difficulty, timers and all 30
