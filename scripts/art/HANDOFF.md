@@ -6,6 +6,8 @@ The [dialog atlas handoff](../../art/dialog/HANDOFF.md) lists button slice margi
 
 The [furniture atlas handoff](../../art/furniture/HANDOFF.md) gives the placement, glow overlays and progress icons for decoration stages 5–8.
 
+The [booster atlas handoff](../../art/boosters/HANDOFF.md) lists all 13 frames, their logical sizes and animation anchors.
+
 ## Scenes and UI
 
 Load the atlas with texture key `workshop` from `import.meta.env.BASE_URL + 'assets/workshop.png'` and the matching `workshop.json`. Load `theme.json` from the same directory. It contains the theme name, four CSS hex UI colors and the five gift colors.
