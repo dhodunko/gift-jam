@@ -18,3 +18,9 @@ Delivery sparkles, sack snow and victory each reuse a preallocated emitter, with
 - Browser and device verification remains open for touch, rotation, hide/return, Canvas/WebGL appearance, peak draw count and frame rate. Live Pages was outside the offline run.
 
 Boot, Menu and LevelMap share a standalone workshop backdrop and one pooled snow emitter per active scene, capped at 60 flakes. The paged trail shows one earned star per clear. A Node-based Phaser Canvas smoke check exercised loading, menu settings and shop, blur/focus, page navigation, locks, the earned star and level launch. WebGL and phone frame rate still need device verification.
+
+## Cozy Workshop game screen
+
+The board fits the outlines of the table, full-cell docks and receiver rows between the HUD and wallet. Recessed exits that share a corner use a wooden mounting plate. Game preloads parcels.png with parcels.json, a triple-resolution atlas of campaign gifts indexed by colour, dimensions and axis for web and Unity. Unlisted gift shapes use the cached vector fallback. Ribbon, bow and medallion dimensions stay fixed. The game shares the backdrop and controls from the menu/map worktree and loads the backdrop on demand. Workshop snowfall and the three game emitters have a combined live cap of 288.
+
+Integration verification passed 131 tests, the production build and a Node-based Phaser Canvas smoke check covering a tutorial drag through delivery, conveyor retirement and win, then all 30 campaign boards. The four emitters cap live particles at 288. Phone frame rate and WebGL appearance still need device verification.
