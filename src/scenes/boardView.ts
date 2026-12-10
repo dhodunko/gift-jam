@@ -171,7 +171,6 @@ export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): voi
   boardGeometry(level);
   for (const exit of level.exits) beltTexture(scene, exit.color, exit.width, exit.side);
   for (const gift of level.gifts) prepareGift(scene, gift);
-  for (const { gift } of level.spawns ?? []) prepareGift(scene, gift);
 }
 
 const geometryByLevel = new WeakMap<LevelData, ReturnType<typeof deriveBoardGeometry>>();

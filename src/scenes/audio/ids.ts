@@ -11,7 +11,6 @@ export const SFX_DURATION = {
   gift_blocked: 110,
   gift_delivery: 260,
   color_complete: 580,
-  gift_spawn: 135,
   timer_warning: 90,
   timer_timeout: 275,
   time_extended: 330,

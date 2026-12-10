@@ -1,12 +1,11 @@
 import { Board, copyGift } from "./board";
-import type { PuzzleState } from "./board";
 import { GameEvent, GameStatus } from "../shared/types";
 import type { Game, GameState, LevelData, Move, MoveResult } from "../shared/types";
 
 export { Board } from "./board";
 export { solve } from "./solver";
 
-function snapshot(state: PuzzleState): GameState {
+function snapshot(state: GameState): GameState {
   return {
     levelId: state.levelId,
     status: state.status,
@@ -21,7 +20,7 @@ class CoreGame implements Game {
   private readonly board: Board;
   private readonly timed: boolean;
   private readonly listeners: ((payload: unknown) => void)[][] = [[], [], [], [], []];
-  private current: PuzzleState;
+  private current: GameState;
 
   constructor(level: LevelData) {
     this.board = new Board(level);
@@ -81,12 +80,12 @@ class CoreGame implements Game {
         ...result,
         from: { ...result.from },
         to: { ...result.to },
-        spawned: result.spawned.map(copyGift),
+        spawned: [],
       });
     }
   }
 
-  private emitState(event: GameEvent, state: PuzzleState): void {
+  private emitState(event: GameEvent, state: GameState): void {
     for (const listener of this.listeners[event].slice()) listener(snapshot(state));
   }
 }

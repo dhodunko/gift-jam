@@ -3,7 +3,7 @@ import { Axis, GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
 import type { ExitDef, GameState, GiftDef, LevelData, MoveResult } from "../shared/types";
 import { Board, createGame, solve } from "./index";
 
-const { Red, Blue, Green, Gold } = GiftColor;
+const { Red, Blue } = GiftColor;
 
 function gift(id = 1, overrides: Partial<GiftDef> = {}): GiftDef {
   return { id, color: Red, x: 0, y: 0, w: 1, h: 1, ...overrides };
@@ -207,31 +207,23 @@ describe("sliding and exits", () => {
   });
 });
 
-describe("goals and spawn queue", () => {
-  it("counts initial and queued gifts, waiting for the head before spawning in order", () => {
-    const game = createGame(level({
-      grid: ["....", "....", "...."], gifts: [gift(), gift(2, { y: 1, color: Blue })], exits: [],
-      spawns: [{ gift: gift(3, { color: Green }) }, { gift: gift(4, { y: 2, color: Gold }) }, { gift: gift(5, { y: 2 }) }],
-    }));
-    expect(game.state().remaining).toEqual([2, 1, 1, 1, 0]);
-    expect(game.apply({ ...right, giftId: 2 }).spawned).toEqual([]);
-    expect(game.apply(left).spawned).toEqual([]);
-    expect(game.apply(right).spawned.map(item => item.id)).toEqual([3, 4]);
-    expect(game.apply({ ...right, giftId: 4 }).spawned.map(item => item.id)).toEqual([5]);
-    expect(game.state().gifts.map(item => item.id)).toEqual([1, 2, 3, 4, 5]);
-  });
+describe("legacy level data", () => {
+  it("ignores queued gifts and colour goals and requires every starting gift to exit", () => {
+    const goals = [{ color: Red, count: 1 }];
+    const spawns = [{ gift: gift(3) }];
+    const input = level({
+      grid: ["....", "...."], gifts: [gift(), gift(2, { y: 1 })], exits: [exit({ width: 2 })],
+      timeLimit: 30, goals, spawns, twist: { goals, spawns, timeLimit: 99 },
+    });
+    const game = createGame(input);
 
-  it("floors untracked colours at zero and wins with surplus gifts still on the board", () => {
-    const game = createGame(level({
-      grid: ["....", "....", "...."], gifts: [gift(), gift(2, { y: 1, color: Blue }), gift(3, { y: 2 })],
-      exits: [exit(), exit({ id: 8, offset: 1, color: Blue })], goals: [{ color: Red, count: 1 }],
-      spawns: [{ gift: gift(4) }],
-    }));
-    expect(game.apply({ ...right, giftId: 2 }).exitId).toBe(8);
-    expect(game.state()).toMatchObject({ remaining: [1, 0, 0, 0, 0], status: GameStatus.Playing });
+    expect(game.state()).toMatchObject({ timeLeft: 30, remaining: [2, 0, 0, 0, 0] });
     expect(game.apply(right)).toMatchObject({ exitId: 7, spawned: [] });
-    expect(game.state()).toMatchObject({ remaining: [0, 0, 0, 0, 0], status: GameStatus.Won });
-    expect(game.state().gifts.filter(item => !item.delivered).map(item => item.id)).toEqual([3]);
+    expect(game.state()).toMatchObject({ status: GameStatus.Playing, remaining: [1, 0, 0, 0, 0] });
+    expect(game.apply({ ...right, giftId: 2 })).toMatchObject({ exitId: 7, spawned: [] });
+    expect(game.state()).toMatchObject({ status: GameStatus.Won, remaining: [0, 0, 0, 0, 0] });
+    expect(game.state().gifts.map(item => item.id)).toEqual([1, 2]);
+    expect(solve(input, 2)).toEqual([{ giftId: 1, deliver: true }, { giftId: 2, deliver: true }]);
   });
 });
 
@@ -255,12 +247,11 @@ describe("events and timer", () => {
   });
 
   it("isolates inputs, snapshots and each listener's payload", () => {
-    const input = level({ spawns: [{ gift: gift(2) }] });
+    const input = level({ grid: ["....", "...."], gifts: [gift(), gift(2, { y: 1 })], exits: [exit({ width: 2 })] });
     const game = createGame(input);
     input.grid[0] = "#";
     input.gifts[0].x = 99;
     input.exits[0].color = Blue;
-    input.spawns![0].gift.x = 99;
 
     const initial = game.state();
     const moveEvents: MoveResult[] = [];
@@ -269,7 +260,7 @@ describe("events and timer", () => {
       const result = payload as MoveResult;
       result.from.x = 99;
       result.to.x = 99;
-      if (result.spawned.length) result.spawned[0].x = 99;
+      result.spawned.push(gift(3));
     });
     game.on(GameEvent.MoveApplied, payload => moveEvents.push(payload as MoveResult));
     game.on(GameEvent.Delivered, payload => moveEvents.push(payload as MoveResult));
@@ -281,13 +272,13 @@ describe("events and timer", () => {
     game.on(GameEvent.StateChanged, payload => stateEvents.push(payload as GameState));
 
     const result = game.apply(right);
-    expect(result).toMatchObject({ from: { x: 0 }, to: { x: 3 }, spawned: [{ id: 2, x: 0 }] });
-    result.spawned[0].x = 99;
+    expect(result).toMatchObject({ from: { x: 0 }, to: { x: 3 }, spawned: [] });
+    result.to.x = 99;
     expect(moveEvents[0]).toEqual(moveEvents[1]);
-    expect(moveEvents[0].spawned[0].x).toBe(0);
+    expect(moveEvents[0]).toMatchObject({ to: { x: 3 }, spawned: [] });
     game.apply({ ...right, giftId: 2 });
     expect(stateEvents[0]).toMatchObject({ gifts: [{ x: 3 }, { x: 0, delivered: false }], remaining: [1, 0, 0, 0, 0] });
-    expect(initial.gifts).toMatchObject([{ x: 0, delivered: false }]);
+    expect(initial.gifts[0]).toMatchObject({ x: 0, delivered: false });
     const won = game.state();
     won.gifts[0].x = 99;
     won.remaining[0] = 99;
@@ -330,8 +321,8 @@ describe("events and timer", () => {
 });
 
 describe("solver", () => {
-  it("finds a deterministic shortest replay with queued gifts and a bounded expansion budget", () => {
-    const input = level({ grid: ["."], timeLimit: 1, solution: [down], spawns: [{ gift: gift(2) }] });
+  it("finds a deterministic shortest replay with a bounded expansion budget", () => {
+    const input = level({ grid: [".", "."], timeLimit: 1, gifts: [gift(), gift(2, { y: 1 })], exits: [exit({ width: 2 })] });
     expect(solve(input, 0)).toBeNull();
     expect(solve(input, 1)).toBeNull();
     const path = solve(input, 2);
@@ -362,7 +353,7 @@ describe("solver", () => {
   });
 
   it("handles an already-won start and exhausts an impossible board with cycles", () => {
-    const complete = level({ goals: [] });
+    const complete = level({ gifts: [] });
     expect(createGame(complete).state().status).toBe(GameStatus.Won);
     expect(solve(complete, 0)).toEqual([]);
     expect(solve(level({ exits: [exit({ color: Blue })] }), 100)).toBeNull();

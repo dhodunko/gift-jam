@@ -6,16 +6,15 @@ import { getLevel } from "./index";
 import { validateLevel } from "./validate";
 
 const ids = Array.from({ length: 30 }, (_, index) => index + 1);
-const baseLevels = ids.map((id) => getLevel(id));
-const twistIds = ids.filter((id) => getLevel(id, true).spawns !== undefined);
+const campaignLevels = ids.map((id) => getLevel(id));
 
 describe("campaign content", () => {
   it("has the canonical colour symbols and 30 distinct Ukrainian titles and boards", () => {
     expect(COLOR_SYMBOL).toEqual(["star", "snowflake", "bell", "tree", "heart"]);
-    expect(baseLevels.map(({ id }) => id)).toEqual(ids);
-    expect(new Set(baseLevels.map(({ name }) => name)).size).toBe(ids.length);
+    expect(campaignLevels.map(({ id }) => id)).toEqual(ids);
+    expect(new Set(campaignLevels.map(({ name }) => name)).size).toBe(ids.length);
     const layouts = new Set<string>();
-    for (const { grid, gifts, exits, name } of baseLevels) {
+    for (const { grid, gifts, exits, name } of campaignLevels) {
       expect(name).toMatch(/^[А-Яа-яІіЇїЄєҐґ\s’'-]+$/u);
       // Ignore colours, IDs and array order when checking distinct layouts.
       const key = JSON.stringify([
@@ -28,14 +27,22 @@ describe("campaign content", () => {
     }
   });
 
-  it.each(ids)("validates board %i in both flag modes", (id) => {
-    for (const twist of [false, true]) {
-      expect(validateLevel(getLevel(id, twist)), `level ${id}, twist=${twist}`).toEqual([]);
+  it.each(ids)("validates board %i", (id) => {
+    expect(validateLevel(getLevel(id))).toEqual([]);
+  });
+
+  it("keeps legacy twist fields out of all campaign JSON files", () => {
+    const files = import.meta.glob("../../levels/level-*.json", { eager: true, import: "default" });
+    expect(Object.keys(files)).toHaveLength(ids.length);
+    for (const [filename, level] of Object.entries(files)) {
+      for (const field of ["twist", "goals", "spawns"]) {
+        expect(level, filename).not.toHaveProperty(field);
+      }
     }
   });
 
   it("fills 70–85% of every playable board with starting gift cells", () => {
-    for (const { id, grid, gifts } of baseLevels) {
+    for (const { id, grid, gifts } of campaignLevels) {
       const playable = grid.join("").split(".").length - 1;
       const occupied = gifts.reduce((count, gift) => count + (gift.cells?.length ?? gift.w * gift.h), 0);
       expect(occupied / playable, `level ${id}`).toBeGreaterThanOrEqual(0.70);
@@ -67,19 +74,18 @@ describe("campaign content", () => {
     expect(tutorial.exits).toHaveLength(1);
     expect(tutorial.solution).toHaveLength(2);
 
-    expect(baseLevels.slice(0, 5).every(({ gifts }) => gifts.every(({ cells }) => !cells))).toBe(true);
+    expect(campaignLevels.slice(0, 5).every(({ gifts }) => gifts.every(({ cells }) => !cells))).toBe(true);
     expect(getLevel(6).gifts.some(({ cells }) => cells?.length === 3)).toBe(true);
-    const elbows = baseLevels.slice(5, 12).flatMap(({ gifts }) =>
+    const elbows = campaignLevels.slice(5, 12).flatMap(({ gifts }) =>
       gifts.filter(({ cells }) => cells?.length === 3).map(({ cells }) => cells!));
     const spineAndBranch = elbows.map(cells => cells.map(({ x, y }) => `${x},${y}`));
     expect(new Set(spineAndBranch.map(cells => cells.join("_"))).size).toBe(8);
     expect(new Set(spineAndBranch.map(cells => [...cells].sort().join("_"))).size).toBe(4);
-    expect(baseLevels.slice(0, 12).every(({ gifts }) => gifts.every(({ cells }) => cells?.length !== 5))).toBe(true);
+    expect(campaignLevels.slice(0, 12).every(({ gifts }) => gifts.every(({ cells }) => cells?.length !== 5))).toBe(true);
     expect(getLevel(13).gifts.some(({ cells }) => cells?.length === 5)).toBe(true);
-    expect(getLevel(13, true).spawns?.some(({ gift }) => gift.cells?.length === 5)).toBe(true);
-    expect(baseLevels.slice(0, 12).every(({ grid }) => grid.every((row) => /^\.+$/.test(row)))).toBe(true);
-    expect(baseLevels.slice(12, 20).some(({ grid }) => grid.some((row) => /\.#\./.test(row)))).toBe(true);
-    expect(baseLevels.slice(12, 20).some(({ grid, exits }) =>
+    expect(campaignLevels.slice(0, 12).every(({ grid }) => grid.every((row) => /^\.+$/.test(row)))).toBe(true);
+    expect(campaignLevels.slice(12, 20).some(({ grid }) => grid.some((row) => /\.#\./.test(row)))).toBe(true);
+    expect(campaignLevels.slice(12, 20).some(({ grid, exits }) =>
       grid.some((row) => row.includes(" ")) && exits.some(({ width }) => width === 1))).toBe(true);
     expect(getLevel(21).grid.every(row => /^\.+ \.+$/.test(row))).toBe(true);
     expect(getLevel(22).grid).toEqual(["..  ", "..  ", "..  ", "....", "...."]);
@@ -116,7 +122,7 @@ describe("campaign content", () => {
     expect(game.state().status).toBe(GameStatus.Won);
   });
 
-  it("rejects a staggered face, a face behind a wall and a blocked spawn footprint", () => {
+  it("rejects a staggered face, a face behind a wall and a blocked gift footprint", () => {
     const level = getLevel(1);
     level.grid = [" ..#", "...."];
     level.gifts = level.gifts.map((gift, x) => ({ ...gift, x, y: 1, w: 1, h: 1 }));
@@ -124,43 +130,17 @@ describe("campaign content", () => {
       { id: 1, color: 0, side: Side.Top, offset: 0, width: 2 },
       { id: 2, color: 0, side: Side.Top, offset: 3, width: 1 },
     ];
-    level.spawns = [{ gift: { ...level.gifts[0], id: 99, x: 3, y: 0 } }];
+    level.gifts.push({ ...level.gifts[0], id: 99, x: 3, y: 0 });
     const errors = validateLevel(level);
     expect(errors.filter(error => error.includes("contiguous exposed face"))).toHaveLength(2);
     expect(errors).toContain("Gift 99 overlaps terrain at (3, 0)");
   });
 
-  it("allows surplus gifts when enough gifts can satisfy the explicit goal", () => {
+  it("requires a compatible exit for every gift even with legacy goals", () => {
     const level = getLevel(1);
     level.gifts[1].axis = Axis.Vertical;
     level.goals = [{ color: level.gifts[0].color, count: 1 }];
-    expect(validateLevel(level)).toEqual([]);
-    level.goals[0].count = 2;
-    expect(validateLevel(level)).toContain("Invalid or duplicate goal for colour 0");
-  });
-
-  it("enables ordered goals and spawns only on selected levels after the terrain introduction", () => {
-    expect(twistIds).toEqual([13, 19, 26, 30]);
-    for (const id of ids) {
-      const base = getLevel(id);
-      const alternate = getLevel(id, true);
-      expect(getLevel(id, false)).toEqual(base);
-      expect(base).not.toHaveProperty("goals");
-      expect(base).not.toHaveProperty("spawns");
-      expect(base.solution?.length).toBeGreaterThan(0);
-      if (twistIds.includes(id)) {
-        expect(alternate.goals?.length).toBeGreaterThan(0);
-        expect(alternate.spawns).toHaveLength(2);
-        expect(alternate.solution!.length).toBeGreaterThan(base.solution!.length);
-        expect(alternate.gifts).toEqual(base.gifts);
-        expect(alternate.exits).toEqual(base.exits);
-        expect(alternate.grid).toEqual(base.grid);
-        expect(alternate.name).toBe(base.name);
-        expect(alternate.id).toBe(base.id);
-      } else {
-        expect(alternate).toEqual(base);
-      }
-    }
+    expect(validateLevel(level)).toContain(`Gift ${level.gifts[1].id} has no compatible exit`);
   });
 
   it("returns detached copies of every nested value", () => {
@@ -169,20 +149,12 @@ describe("campaign content", () => {
     base.gifts[0].x = -1;
     base.exits[0].offset = -1;
     base.solution![0].giftId = -1;
-    expect(getLevel(13)).toEqual(baseLevels[12]);
-
-    const twist = getLevel(13, true);
-    const original = getLevel(13, true);
-    twist.goals![0].count = 99;
-    twist.spawns![0].gift.x = -1;
-    twist.spawns!.reverse();
-    twist.solution![0].deliver = false;
-    twist.solution!.find(move => move.to)!.to!.x = -1;
-    expect(getLevel(13, true)).toEqual(original);
+    base.solution!.find(move => move.to)!.to!.x = -1;
+    expect(getLevel(13)).toEqual(campaignLevels[12]);
 
     const shaped = getLevel(22);
     shaped.gifts.find(gift => gift.cells)!.cells![0].x = -1;
-    expect(getLevel(22)).toEqual(baseLevels[21]);
+    expect(getLevel(22)).toEqual(campaignLevels[21]);
   });
 
   it.each([-1, 0, 1.5, 30.5, 31, NaN, Infinity])("rejects out-of-range id %s", (id) => {
@@ -190,14 +162,9 @@ describe("campaign content", () => {
   });
 });
 
-const cases = [
-  ...ids.map((id) => ({ id, twist: false, mode: "base" })),
-  ...twistIds.map((id) => ({ id, twist: true, mode: "twist" })),
-];
-
 describe("campaign solver and replay", () => {
-  it.each([false, true])("keeps the difficulty bands and local peaks with twists %s", (twist) => {
-    const moves = ids.map((id) => getLevel(id, twist).solution!.length);
+  it("keeps the difficulty bands and local peaks", () => {
+    const moves = campaignLevels.map(level => level.solution!.length);
     const bands = [[1, 3, 2, 3], [4, 5, 4, 6], [6, 12, 5, 8], [13, 20, 7, 10], [21, 30, 9, 13]];
     for (const [first, last, min, max] of bands) {
       for (const count of moves.slice(first - 1, last)) {
@@ -211,34 +178,33 @@ describe("campaign solver and replay", () => {
     }
   });
 
-  for (const { id, twist, mode } of cases) {
-    it(`level ${id} (${mode}) reaches Won in the stored optimal move count`, () => {
-      const label = `level ${id} (${mode})`;
-      const level = getLevel(id, twist);
-      const path = solve(level, 100000);
-      if (path === null) throw new Error(`${label}: no path within 100000 nodes`);
-      const stored = level.solution;
-      if (!stored) throw new Error(`${label}: missing stored solution`);
+  it.each(ids)("level %i reaches Won in the stored optimal move count", (id) => {
+    const label = `level ${id}`;
+    const level = getLevel(id);
+    const path = solve(level, 100000);
+    if (path === null) throw new Error(`${label}: no path within 100000 nodes`);
+    const stored = level.solution;
+    if (!stored) throw new Error(`${label}: missing stored solution`);
 
-      function replay(moves: Move[], source: string): void {
-        const game = createGame(level);
-        for (const [index, move] of moves.entries()) {
-          expect(move, `${label}: ${source} move form`).not.toHaveProperty("steps");
-          expect(Boolean(move.to) || move.deliver === true, `${label}: ${source} move form`).toBe(true);
-          expect(game.apply(move).blocked, `${label}: ${source} move ${index + 1}`).toBe(false);
-        }
-        expect(game.state().status, `${label}: ${source} after ${moves.length} moves`).toBe(GameStatus.Won);
-        expect(game.state().moves).toBe(moves.length);
+    function replay(moves: Move[], source: string): void {
+      const game = createGame(level);
+      for (const [index, move] of moves.entries()) {
+        expect(move, `${label}: ${source} move form`).not.toHaveProperty("steps");
+        expect(Boolean(move.to) || move.deliver === true, `${label}: ${source} move form`).toBe(true);
+        expect(game.apply(move).blocked, `${label}: ${source} move ${index + 1}`).toBe(false);
       }
+      expect(game.state().status, `${label}: ${source} after ${moves.length} moves`).toBe(GameStatus.Won);
+      expect(game.state().moves).toBe(moves.length);
+    }
 
-      replay(path, "solver");
-      replay(stored, "stored solution");
-      expect(stored).toHaveLength(path.length);
-      if (id >= 6) expect(path.some(move => move.to && !move.deliver)).toBe(true);
-      const previousTimer = Math.max(id <= 3 ? 40 : 0, 9 * path.length + 10);
-      const minimumTimer = path.length >= 3 ? 22 : 14;
-      const expectedTimer = id === 1 ? 0 : Math.max(minimumTimer, Math.round(previousTimer * 0.65));
-      expect(level.timeLimit).toBe(expectedTimer);
-    });
-  }
+    replay(path, "solver");
+    replay(stored, "stored solution");
+    expect(stored).toHaveLength(path.length);
+    if (id >= 6) expect(path.some(move => move.to && !move.deliver)).toBe(true);
+    const previousTimeLimit = Math.max(id <= 3 ? 40 : 0, 9 * path.length + 10);
+    const minimumTimeLimit = path.length >= 3 ? 22 : 14;
+    const expectedTimer = id === 1 ? 0 : Math.max(minimumTimeLimit, Math.round(previousTimeLimit * 0.65));
+    expect(level.timeLimit).toBe(expectedTimer);
+    expect(createGame(level).state().timeLeft).toBe(expectedTimer);
+  });
 });

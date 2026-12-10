@@ -31,7 +31,7 @@ async function start(): Promise<void> {
 
   configureScenes({
     createGame,
-    getLevel: id => ({ ...getLevel(id, true), name: t(`level.name.${id}`) }),
+    getLevel: id => ({ ...getLevel(id), name: t(`level.name.${id}`) }),
     meta,
     ui: popups,
     atlasAvailable: true,

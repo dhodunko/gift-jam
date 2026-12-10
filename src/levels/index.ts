@@ -31,11 +31,7 @@ import level28 from "../../levels/level-28.json";
 import level29 from "../../levels/level-29.json";
 import level30 from "../../levels/level-30.json";
 
-interface CampaignLevel extends LevelData {
-  twist?: Pick<LevelData, "goals" | "spawns" | "solution"> & { timeLimit: number };
-}
-
-const campaign: readonly CampaignLevel[] = [
+const campaign: readonly LevelData[] = [
   level01, level02, level03, level04, level05, level06,
   level07, level08, level09, level10, level11, level12,
   level13, level14, level15, level16, level17, level18,
@@ -43,25 +39,22 @@ const campaign: readonly CampaignLevel[] = [
   level25, level26, level27, level28, level29, level30,
 ];
 
-export function getLevel(id: number, enableTwist = false): LevelData {
+export function getLevel(id: number): LevelData {
   if (!Number.isInteger(id) || id < 1 || id > campaign.length) {
     throw new RangeError(`Level id must be an integer from 1 to ${campaign.length}: ${id}`);
   }
 
   const source = campaign[id - 1];
-  const variant = enableTwist && source.twist ? source.twist : source;
   const level: LevelData = {
     id: source.id,
     name: source.name,
     grid: source.grid.slice(),
     gifts: source.gifts.map(copyGift),
     exits: source.exits.map((exit) => ({ ...exit })),
-    timeLimit: variant.timeLimit,
+    timeLimit: source.timeLimit,
   };
 
-  if (variant.goals) level.goals = variant.goals.map((goal) => ({ ...goal }));
-  if (variant.spawns) level.spawns = variant.spawns.map(({ gift }) => ({ gift: copyGift(gift) }));
-  if (variant.solution) level.solution = variant.solution.map((move) => move.to ? { ...move, to: { ...move.to } } : { ...move });
+  if (source.solution) level.solution = source.solution.map((move) => move.to ? { ...move, to: { ...move.to } } : { ...move });
 
   return level;
 }

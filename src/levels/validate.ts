@@ -98,9 +98,7 @@ export function validateLevel(level: LevelData): string[] {
 
   const giftIds = new Set<number>();
   const occupied = new Set<number>();
-  const deliverable = COLOR_SYMBOL.map(() => 0);
-  const queued = (level.spawns ?? []).map(({ gift }) => gift);
-  for (const gift of [...gifts, ...queued]) {
+  for (const gift of gifts) {
     if (!isPositiveInteger(gift.id) || giftIds.has(gift.id)) errors.push(`Invalid or duplicate gift id ${gift.id}`);
     giftIds.add(gift.id);
   }
@@ -113,8 +111,6 @@ export function validateLevel(level: LevelData): string[] {
       occupied.add(cell);
     }
   }
-  // Queued footprints may reuse initial and earlier queued cells as they are freed.
-  for (const gift of queued) validateGift(grid, gift, errors);
 
   const exitIds = new Set<number>();
   for (const exit of exits) {
@@ -123,23 +119,14 @@ export function validateLevel(level: LevelData): string[] {
     validateExit(grid, exit, errors);
   }
 
-  for (const gift of [...gifts, ...queued]) {
+  for (const gift of gifts) {
     const compatibleExit = exits.some((exit) => {
       const horizontal = exit.side === Side.Left || exit.side === Side.Right;
       return exit.color === gift.color && (horizontal
         ? gift.axis !== Axis.Vertical && gift.h <= exit.width
         : gift.axis !== Axis.Horizontal && gift.w <= exit.width);
     });
-    if (compatibleExit && isColor(gift.color)) deliverable[gift.color]++;
-    else if (!level.goals) errors.push(`Gift ${gift.id} has no compatible exit`);
-  }
-
-  const goalColors = new Set<number>();
-  for (const { color, count } of level.goals ?? []) {
-    if (!isColor(color) || goalColors.has(color) || !isPositiveInteger(count) || count > deliverable[color]) {
-      errors.push(`Invalid or duplicate goal for colour ${color}`);
-    }
-    goalColors.add(color);
+    if (!compatibleExit) errors.push(`Gift ${gift.id} has no compatible exit`);
   }
   return errors;
 }
