@@ -164,7 +164,6 @@
   "menu.noAdsInfo": "Quita los anuncios entre niveles. Se mantienen los anuncios con premio.",
   "menu.noLives": "Sin vidas · {lives}/{max}",
   "menu.place": "¡Colocar!",
-  "menu.play": "Jugar · Nivel {level}",
   "menu.refillFor": "Recargar por {price}",
   "menu.soon": "Próximamente",
   "menu.teams": "Equipos",

@@ -164,7 +164,6 @@
   "menu.noAdsInfo": "Removes ads between levels. Rewarded ads stay available.",
   "menu.noLives": "No lives · {lives}/{max}",
   "menu.place": "Place it!",
-  "menu.play": "Play · Level {level}",
   "menu.refillFor": "Refill for {price}",
   "menu.soon": "Coming soon",
   "menu.teams": "Teams",
