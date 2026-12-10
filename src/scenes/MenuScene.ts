@@ -1,10 +1,11 @@
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
-import { CoinPurchaseResult, type MenuShopItem } from "../meta";
+import { CoinPurchaseResult, type MenuShopItem, type Reward } from "../meta";
 import economy from "../meta/economy.json";
+import { showDailyReward } from "../ui/dailyRewardPopup";
 import { avatarFrame, MENU_ATLAS, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
 import { showModal } from "../ui/modal";
-import { HEIGHT } from "./geometry";
+import { HEIGHT, WIDTH } from "./geometry";
 import { addMenuTree, FURNITURE_ATLAS, menuArt } from "./menuTree";
 import { scenePorts } from "./ports";
 import { keyboardButtons, label } from "./presentation";
@@ -36,11 +37,25 @@ const PLAY_WIDTH = 224;
 const DECOR_X = 348;
 const DECOR_SIZE = 72;
 const COIN_DIGIT_WIDTH = 48;
+const SIDE_INSET = 16;
+const TILE_WIDTH = 68;
+const TILE_HEIGHT = 72;
+const TILE_TOP = 182;
+const TILE_STEP = 80;
+const RIGHT_TILE = WIDTH - SIDE_INSET - TILE_WIDTH;
+const MILESTONE_Y = 145;
+const MILESTONE_WIDTH = 220;
+const MILESTONE_STAR_X = PLAY_X + MILESTONE_WIDTH / 2;
 const number = new Intl.NumberFormat("uk-UA");
 const compactNumber = new Intl.NumberFormat("uk-UA", { notation: "compact", maximumFractionDigits: 0 });
 const { pointsPerStage, treeStage, maxStage, treeFinishedLabel, finishedLabel } = economy.demoBalance.decoration;
 type MenuText = (x: number, y: number, value: string, size: number, ink?: string) => Phaser.GameObjects.Text;
 type MenuControl = (x: number, y: number, w: number, h: number, action: () => void) => void;
+
+function fitText(label: Phaser.GameObjects.Text, size: number, width: number): void {
+  label.setFontSize(size);
+  while (label.width > width && size > 1) label.setFontSize(--size);
+}
 
 export class MenuScene extends Phaser.Scene {
   constructor() { super("Menu"); }
@@ -63,14 +78,14 @@ export class MenuScene extends Phaser.Scene {
       const outline = this.add.rectangle(x, y, width - 4, height - 4).setStrokeStyle(2, 0xffdf88).setVisible(false);
       const hit = this.add.zone(x, y, width, height).setInteractive({ useHandCursor: true });
       const sizeHitArea = () => hit.setSize(
-        Math.max(width, Math.ceil(44 * this.scale.displayScale.x / this.cameras.main.zoomX)),
-        Math.max(height, Math.ceil(44 * this.scale.displayScale.y / this.cameras.main.zoomY)),
+        Math.max(width, Math.ceil(48 * this.scale.displayScale.x / this.cameras.main.zoomX)),
+        Math.max(height, Math.ceil(48 * this.scale.displayScale.y / this.cameras.main.zoomY)),
       );
       sizeHitArea();
       this.scale.on(Phaser.Scale.Events.RESIZE, sizeHitArea);
       hit.once(Phaser.GameObjects.Events.DESTROY, () => this.scale.off(Phaser.Scale.Events.RESIZE, sizeHitArea));
       const activate = () => {
-        if (leaving || revealing || dialogs.busy) return;
+        if (leaving || revealing || dialogs.busy || !hit.input?.enabled) return;
         audio.play("ui_tap");
         action();
       };
@@ -91,8 +106,16 @@ export class MenuScene extends Phaser.Scene {
       hit.on("activate", activate);
       hit.on("keyboard-focus", (focused: boolean) => outline.setVisible(focused));
       controls.push(hit);
+      return (enabled: boolean) => {
+        hit.input!.enabled = enabled;
+        if (!enabled) {
+          pressed = undefined;
+          outline.setVisible(false);
+        }
+      };
     };
     const restart = (data: MenuEntry) => { leaving = true; this.scene.restart(data); };
+    const openLeaderboard = () => restart({ leaderboardPage: 0 });
 
     art("background", 0, 0).setDepth(-2);
     const boardPage = entry.leaderboardPage;
@@ -136,6 +159,7 @@ export class MenuScene extends Phaser.Scene {
           this.tweens.add({
             targets: container, x: out ? x : 0, y: out ? y : 0,
             delay, duration: out ? 250 : 300, ease: out ? "Cubic.In" : "Cubic.Out",
+            onUpdate: () => container.setPosition(Math.round(container.x), Math.round(container.y)),
             onComplete: () => {
               if (out) container.setVisible(false);
               if (--remaining === 0) done();
@@ -171,6 +195,9 @@ export class MenuScene extends Phaser.Scene {
           if (reduced !== undefined && reduced !== reduceMotion) {
             reduceMotion = reduced;
             tree.setReducedMotion(reduced);
+            drawMilestone();
+            rewardFly?.remove();
+            rewardGift.setVisible(false);
             flight?.remove();
             flight = undefined;
             for (const star of flyers) star.setVisible(false);
@@ -266,17 +293,137 @@ export class MenuScene extends Phaser.Scene {
       };
 
       const tile = (x: number, y: number, frame: string, caption: string, run: () => void) => {
-        art("side_tile", x, y).setDisplaySize(68, 72);
-        art(frame, x + 18, y + 4).setDisplaySize(32, 32);
-        const tileLabel = text(x + 34, y + 51, caption, 14);
+        art("side_tile", x, y).setDisplaySize(TILE_WIDTH, TILE_HEIGHT);
+        const size = frame === "gift" ? 28 : 32;
+        this.add.image(x + 34, y + 21, MENU_ATLAS, frame)
+          .setDisplaySize(size, 32);
+        const fontSize = caption.includes("\n") ? 12 : 14;
+        const tileLabel = text(x + 34, y + 50, caption, fontSize);
+        fitText(tileLabel, fontSize, TILE_WIDTH - 10);
         tileLabel.setLineSpacing(15 - tileLabel.getTextMetrics().fontSize);
-        control(x + 34, y + 36, 68, 72, run);
+        control(x + 34, y + 36, TILE_WIDTH, TILE_HEIGHT, run);
       };
-      tile(8, 274, "no_ads", "Без\nреклами", () => offer("noAds"));
-      tile(8, 354, "wheel_icon", "Колесо\nфортуни", wheel);
-      group(-80, 0, 20);
-      tile(314, 274, "shop", "Магазин", () => shop());
-      group(80, 0, 20);
+      const daily = () => dialogs.show(once => showDailyReward(this, () => meta.getDailyReward(), once(() => {
+        const previousLives = meta.state().lives;
+        const reward = meta.claimDailyReward();
+        if (!reward) { daily(); return; }
+        refreshHud?.();
+        updateDailyBadge();
+        showReward({ ...reward, lives: meta.state().lives - previousLives }, false);
+      }), once(daily), once(() => {})));
+      tile(SIDE_INSET, TILE_TOP, "shop", "Магазин", () => shop());
+      tile(SIDE_INSET, TILE_TOP + TILE_STEP, "no_ads", "Без\nреклами", () => offer("noAds"));
+      tile(SIDE_INSET, TILE_TOP + 2 * TILE_STEP, "trophy", "Лідерборд", openLeaderboard);
+      group(-92, 0, 20);
+      tile(RIGHT_TILE, TILE_TOP, "wheel_icon", "Колесо\nфортуни", wheel);
+      tile(RIGHT_TILE, TILE_TOP + TILE_STEP, "gift", "Щоденна\nнагорода", daily);
+      const dailyBadge = this.add.circle(RIGHT_TILE + TILE_WIDTH - 9, TILE_TOP + TILE_STEP + 9, 5, 0xbd2b3c)
+        .setStrokeStyle(2, 0xfff3db);
+      const updateDailyBadge = () => dailyBadge.setVisible(meta.getDailyReward().canClaim);
+      this.time.addEvent({ delay: 1000, loop: true, callback: updateDailyBadge });
+      updateDailyBadge();
+      group(92, 0, 20);
+
+      const milestoneGlow = this.add.graphics().lineStyle(5, 0xffdc75, 0.55)
+        .strokeRoundedRect(82, MILESTONE_Y - 11, 226, 22, 11);
+      const milestoneBar = this.add.graphics();
+      const milestoneStar = art("star", MILESTONE_STAR_X, MILESTONE_Y)
+        .setOrigin(0.5).setDisplaySize(36, 36);
+      const milestoneTarget = text(MILESTONE_STAR_X, MILESTONE_Y + 2, "", 12);
+      const milestoneCount = text(PLAY_X, MILESTONE_Y - 19, "", 13, "#fff4db")
+        .setStroke("#30231f", 3);
+      const milestoneClaim = text(PLAY_X, MILESTONE_Y + 18, "Забрати нагороду", 13, "#ffeb9c")
+        .setStroke("#30231f", 3);
+      let milestonePulse: Phaser.Tweens.Tween | undefined;
+      const enableMilestone = control(202, MILESTONE_Y, 244, 48, () => {
+        const previousLives = meta.state().lives;
+        const reward = meta.claimMilestone();
+        if (!reward) return;
+        drawMilestone();
+        refreshHud?.();
+        showReward({ ...reward, lives: meta.state().lives - previousLives }, true);
+      });
+      const drawMilestone = () => {
+        const { nextMilestone, into, span, claimable } = meta.getMilestoneProgress();
+        const complete = nextMilestone === null;
+        const left = PLAY_X - MILESTONE_WIDTH / 2;
+        milestoneBar.clear().fillStyle(0x55382d, 0.6)
+          .fillRoundedRect(left, MILESTONE_Y - 6, MILESTONE_WIDTH, 16, 8)
+          .fillStyle(0xffedc6).fillRoundedRect(left, MILESTONE_Y - 8, MILESTONE_WIDTH, 16, 8);
+        if (!complete && into > 0) {
+          const width = Math.round(MILESTONE_WIDTH * into / span);
+          milestoneBar.fillStyle(0x347650).fillRoundedRect(left, MILESTONE_Y - 8, width, 16, Math.min(8, width / 2));
+        }
+        milestoneCount.setY(complete ? MILESTONE_Y : MILESTONE_Y - 19)
+          .setColor(complete ? WORKSHOP_INK : "#fff4db").setStroke("#30231f", complete ? 0 : 3)
+          .setText(complete ? "Усі нагороди зібрано" : `${into}/${span} рівнів`);
+        milestoneStar.setVisible(!complete);
+        milestoneTarget.setVisible(!complete).setText(nextMilestone === null ? "" : String(nextMilestone));
+        milestoneClaim.setVisible(claimable);
+        milestoneGlow.setVisible(claimable);
+        enableMilestone(claimable);
+        if (claimable && !reduceMotion) {
+          milestonePulse ??= this.tweens.add({
+            targets: milestoneGlow, alpha: 0.25, duration: 650, yoyo: true, repeat: -1, ease: "Sine.InOut",
+          });
+        } else {
+          milestonePulse?.remove();
+          milestonePulse = undefined;
+          milestoneGlow.setAlpha(1);
+        }
+      };
+      drawMilestone();
+      group(0, -185, 20);
+
+      const rewardY = 602;
+      const toast = this.add.container(PLAY_X, rewardY).setVisible(false);
+      const toastPanel = this.add.graphics().fillStyle(0x5a3829, 0.6).fillRoundedRect(-116, -20, 232, 52, 14)
+        .fillStyle(0xffe29a).fillRoundedRect(-116, -24, 232, 52, 14)
+        .lineStyle(2, 0xfff4ca).strokeRoundedRect(-116, -24, 232, 52, 14);
+      const rewardTitle = text(0, -11, "", 13, "#633c29");
+      const rewardText = text(0, 9, "", 17);
+      toast.add([toastPanel, rewardTitle, rewardText]);
+      const rewardGift = art("gift", 0, 0).setOrigin(0.5).setDisplaySize(22, 26).setVisible(false);
+      let rewardFade: Phaser.Tweens.Tween | undefined;
+      let rewardFly: Phaser.Tweens.Tween | undefined;
+      const showReward = (reward: Reward, milestone: boolean) => {
+        audio.play("purchase_success");
+        rewardFade?.remove();
+        rewardFly?.remove();
+        rewardGift.setVisible(false);
+        rewardTitle.setText(milestone ? "Нагороду за рівні зібрано!" : "Щоденну нагороду зібрано!");
+        rewardText.setText([
+          reward.coins ? `+${reward.coins} монет` : "",
+          reward.timeStock ? `+${reward.timeStock}× ⏱${economy.time.seconds}с` : "",
+          reward.lives ? `+${reward.lives} ❤` : "",
+        ].filter(Boolean).join(", ") || "Життя повні");
+        toast.setAlpha(1).setVisible(true);
+        rewardFade = this.tweens.add({
+          targets: toast, alpha: 0, delay: 2150, duration: 240, onComplete: () => toast.setVisible(false),
+        });
+        if (milestone) {
+          tree.sparkleAt(PLAY_X - 85, rewardY);
+          tree.sparkleAt(PLAY_X + 85, rewardY);
+          tree.sparkleAt(MILESTONE_STAR_X, MILESTONE_Y);
+        }
+        if (milestone || reduceMotion) return;
+        const fromX = RIGHT_TILE + 34;
+        const fromY = TILE_TOP + TILE_STEP + 21;
+        rewardGift.setPosition(fromX, fromY).setVisible(true);
+        rewardFly = this.tweens.addCounter({
+          from: 0, to: 1, duration: 440, ease: "Sine.InOut",
+          onUpdate: tween => {
+            const t = tween.getValue() ?? 0;
+            rewardGift.setPosition(Math.round(fromX + (PLAY_X - fromX) * t - 28 * Math.sin(Math.PI * t)),
+              Math.round(fromY + (rewardY - fromY) * t));
+          },
+          onComplete: () => {
+            rewardGift.setVisible(false);
+            tree.sparkleAt(PLAY_X, rewardY);
+          },
+        });
+      };
+      group(0, 290, 40);
 
       const play = meta.currentLevel();
       const difficulty = play === null ? null : meta.difficulty(play);
@@ -301,9 +448,9 @@ export class MenuScene extends Phaser.Scene {
         lifeCount.setText(`${lives}/${meta.maxLives()}`);
         const needsLives = play !== null && lives === 0;
         plate.setAlpha(play === null ? 0.72 : 1).setTexture(MENU_ATLAS, needsLives ? "play_green" : style.frame);
-        playText.setFontSize(needsLives ? 24 : 22).setText(play === null ? "Усі рівні пройдено!" :
+        playText.setText(play === null ? "Усі рівні пройдено!" :
           needsLives ? "Поповнити життя" : `Грати · Рівень ${play}`);
-        playText.setScale(Math.min(1, (PLAY_WIDTH - 10) / playText.width), 1);
+        fitText(playText, needsLives ? 24 : 22, PLAY_WIDTH - 10);
         badge.clear().fillStyle(needsLives ? DIFFICULTIES.normal.chip : style.chip)
           .fillRoundedRect(116, 692, 158, 22, 11).setVisible(play !== null);
         difficultyText.setVisible(play !== null).setText(needsLives
@@ -320,7 +467,7 @@ export class MenuScene extends Phaser.Scene {
         .setVisible(false);
       const ornament = art(NEXT_DECORATION[0], DECOR_X - 16, PLAY_Y + 4).setOrigin(0.5);
       const decorationText = (x: number, y: number, size: number) => text(x, y, "", size)
-        .setFontFamily("Trebuchet MS, Arial, sans-serif").setResolution(this.cameras.main.zoom);
+        .setFontFamily("Trebuchet MS, Arial, sans-serif");
       const caption = decorationText(DECOR_X, top + 14, 10).setLineSpacing(-2);
       const counter = decorationText(DECOR_X + 15, PLAY_Y + 4, 14);
       let pulse: Phaser.Tweens.Tween | undefined;
@@ -333,13 +480,14 @@ export class MenuScene extends Phaser.Scene {
         const have = Math.max(0, Math.min(pointsPerStage, displayedPoints - stage * pointsPerStage));
         const ready = !revealing && previewStage === undefined && displayedPoints === progress.points
           && progress.pendingStage !== null;
-        points.setText(String(displayedPoints)).setScale(Math.min(1, 33 / points.width), 1);
+        points.setText(String(displayedPoints));
+        fitText(points, 17, 33);
         const furnitureNext = stage >= treeStage && !complete;
         if (complete) caption.setText((progress.completedLabel ?? finishedLabel).replace(" ", "\n"));
         else if (stage === treeStage) caption.setText(treeFinishedLabel.replace(" Далі", "\nДалі"));
         else if (furnitureNext) caption.setText(ready ? "Поставити!" : "До наступного\nпредмета");
         else caption.setText(ready ? "Прикрасити!" : "До наступної\nприкраси");
-        caption.setScale(Math.min(1, (DECOR_SIZE - 6) / caption.width), 1);
+        fitText(caption, 10, DECOR_SIZE - 6);
         const furnitureIcon = `icon_stage_${stage + 1}`;
         if (furnitureNext && this.textures.exists(FURNITURE_ATLAS) && this.textures.get(FURNITURE_ATLAS).has(furnitureIcon)) {
           ornament.setTexture(FURNITURE_ATLAS, furnitureIcon).setScale(0.5);
@@ -349,7 +497,7 @@ export class MenuScene extends Phaser.Scene {
         }
         ornament
           .setPosition(complete ? DECOR_X : DECOR_X - 16, complete ? PLAY_Y + 12 : PLAY_Y + 4);
-        counter.setVisible(!complete).setText(`${have}/${pointsPerStage}`).setScale(1);
+        counter.setVisible(!complete).setText(`${have}/${pointsPerStage}`);
         face.clear().fillStyle(0x753c2b, 0.45).fillRoundedRect(left, top + 3, DECOR_SIZE, DECOR_SIZE, 12)
           .fillStyle(ready ? 0xffdc83 : 0xffe5af).fillRoundedRect(left, top, DECOR_SIZE, DECOR_SIZE, 12)
           .lineStyle(2, 0x985837).strokeRoundedRect(left, top, DECOR_SIZE, DECOR_SIZE, 12);
@@ -392,7 +540,8 @@ export class MenuScene extends Phaser.Scene {
             for (let index = 0; index < flyers.length; index++) {
               const t = Phaser.Math.Clamp((time - 0.08 * index) / 0.84, 0, 1);
               flyers[index].setVisible(t > 0 && t < 1)
-                .setPosition(PLAY_X + (DECOR_X - PLAY_X) * t, PLAY_Y - (62 - 9 * index) * Math.sin(Math.PI * t))
+                .setPosition(Math.round(PLAY_X + (DECOR_X - PLAY_X) * t),
+                  Math.round(PLAY_Y - (62 - 9 * index) * Math.sin(Math.PI * t)))
                 .setScale(0.34 - 0.065 * index).setAlpha(1 - 0.22 * index);
             }
           },
@@ -402,7 +551,7 @@ export class MenuScene extends Phaser.Scene {
             arrive();
             const count = counter.visible ? counter : points;
             flight = this.tweens.add({
-              targets: count, scaleX: count.scaleX * 1.16, scaleY: 1.16,
+              targets: count, alpha: 0.55,
               duration: 85, yoyo: true, ease: "Sine.Out",
               onComplete: () => { flight = undefined; flyPoint(); },
             });
@@ -435,7 +584,7 @@ export class MenuScene extends Phaser.Scene {
       flyPoint();
 
       refreshHud();
-      this.drawNav(false, text, control, () => restart({ leaderboardPage: 0 }));
+      this.drawNav(false, text, control, openLeaderboard);
       this.add.graphics().fillStyle(0x4d2d23).fillRoundedRect(137, HEIGHT - 105, 116, 21, 9);
       text(195, HEIGHT - 94, `Збірка ${__BUILD__}`, 14, "#fff6d9");
       group(0, 124, 60);
@@ -443,6 +592,7 @@ export class MenuScene extends Phaser.Scene {
         suspended = hidden;
         this.input.enabled = !hidden && !revealing;
         tree.suspend(hidden);
+        if (!hidden) updateDailyBadge();
       });
       if (entry.offerLives) offer("lives");
     }
@@ -500,7 +650,7 @@ export class MenuScene extends Phaser.Scene {
       menuArt(this, "avatar_frame", 62, y - 17).setDisplaySize(33, 34);
       menuArt(this, avatarFrame(row.avatarIndex), 62, y - 17).setDisplaySize(33, 34);
       const name = text(105, y, row.name, 16, ink).setOrigin(0, 0.5);
-      name.setScale(Math.min(1, 178 / name.width), 1);
+      fitText(name, 16, 178);
       menuArt(this, "star", 294, y - 10).setDisplaySize(20, 20);
       text(334, y, String(row.stars), 17, ink);
     };

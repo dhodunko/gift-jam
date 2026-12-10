@@ -72,11 +72,19 @@ export function keyboardButtons(scene: Phaser.Scene, buttons: Phaser.GameObjects
       event.preventDefault();
       buttons[focused]?.emit("keyboard-focus", false);
       const offset = event.shiftKey ? -1 : 1;
-      focused = focused === -1 && event.shiftKey ? buttons.length - 1
+      let next = focused === -1 && event.shiftKey ? buttons.length - 1
         : (focused + offset + buttons.length) % buttons.length;
-      buttons[focused].emit("keyboard-focus", true);
+      for (let count = 0; count < buttons.length; count++) {
+        if (buttons[next].input?.enabled) {
+          focused = next;
+          buttons[focused].emit("keyboard-focus", true);
+          return;
+        }
+        next = (next + offset + buttons.length) % buttons.length;
+      }
+      focused = -1;
     }
-    if (focused >= 0 && !event.repeat && (event.key === "Enter" || event.key === " ")) {
+    if (buttons[focused]?.input?.enabled && !event.repeat && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       buttons[focused].emit("activate");
     }

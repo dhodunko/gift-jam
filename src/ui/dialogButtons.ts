@@ -64,7 +64,7 @@ export function createDialogButton(
   const label = scene.add.text(0, 0, action.label, {
     fontFamily: "Arial, sans-serif", fontSize: layout === "row" ? 16 : layout === "close" ? 26 : 17, fontStyle: "bold",
     color: neutral ? "#422835" : "#FFF4DB",
-    align: leftAligned ? "left" : "center", resolution: scene.cameras.main.zoom, lineSpacing: 3,
+    align: leftAligned ? "left" : "center", resolution: Math.max(2, scene.cameras.main.zoom), lineSpacing: 3,
     wordWrap: { width: layout === "close" ? width : width - (layout === "row" ? 128 : toggle ? 106 : hasCorner ? 44 : 28) - videoSpace, useAdvancedWrap: true },
   }).setOrigin(leftAligned ? 0 : 0.5, 0.5);
   const height = Math.max(layout === "close" ? 44 : toggle ? 52 : MIN_HEIGHT,
