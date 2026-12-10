@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="88" height="96" viewBox="0 0 88 96">
+  <ellipse cx="44" cy="90" rx="38" ry="5" fill="var(--ink, saddlebrown)" opacity=".2"/>
+  <rect x="37" y="71" width="14" height="20" rx="2" fill="var(--wood-deep, sienna)"/>
+  <path d="M8 89q14-4 36-1 22-3 36 1" fill="none" stroke="var(--snow, floralwhite)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M44 13Q36 31 24 39l6 2Q20 55 14 57l7 3Q12 73 5 76q11 8 39 8t39-8q-7-3-16-16l7-3q-6-2-16-16l6-2Q52 31 44 13z" fill="var(--pine-deep, darkgreen)" stroke="var(--ink, saddlebrown)" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M44 14Q35 32 26 39q18 5 36 0Q53 32 44 14zm0 19Q31 49 16 57q28 8 56 0Q57 49 44 33zm0 18Q28 69 9 76q35 11 70 0Q60 69 44 51z" fill="var(--pine, seagreen)"/>
+  <path d="M26 39q18 5 36 0M16 57q28 8 56 0M9 76q35 11 70 0" fill="none" stroke="var(--snow, floralwhite)" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
+  <path d="M30 48q15 9 28 0M20 67q24 10 48 0" fill="none" stroke="var(--gold-light, moccasin)" stroke-width="1.8" stroke-linecap="round"/>
+  <g stroke="var(--paper, cornsilk)" stroke-width="1.2">
+    <circle cx="48" cy="33" r="3.7" fill="var(--red, indianred)"/>
+    <circle cx="30" cy="49" r="3.7" fill="var(--gold, goldenrod)"/>
+    <circle cx="57" cy="52" r="3.7" fill="var(--blue, steelblue)"/>
+    <circle cx="24" cy="68" r="3.7" fill="var(--red, indianred)"/>
+    <circle cx="45" cy="71" r="3.7" fill="var(--red, indianred)"/>
+    <circle cx="64" cy="71" r="3.7" fill="var(--gold, goldenrod)"/>
+  </g>
+  <path d="m44 3 2.5 6 6.5.4-5 4.1 1.5 6.5-5.5-3.5-5.5 3.5 1.5-6.5-5-4.1 6.5-.4z" fill="var(--gold-light, moccasin)" stroke="var(--wood-deep, sienna)" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

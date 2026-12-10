@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <ellipse cx="40" cy="75" rx="27" ry="3" fill="var(--ink, saddlebrown)" opacity=".25"/>
+  <path d="M21 62 9 50m4 4-1-9m47 15 13-13m-5 5 1-9" fill="none" stroke="var(--wood-deep, sienna)" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M19 62q0-16 21-16t21 16q0 14-21 14T19 62z" fill="var(--snow, floralwhite)" stroke="var(--ice-deep, steelblue)" stroke-width="1.8"/>
+  <path d="M22 63q1 10 18 10 12 0 17-6" fill="none" stroke="var(--ice, lightblue)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M23 36q0-16 17-16t17 16q0 15-17 16T23 36z" fill="var(--snow, floralwhite)" stroke="var(--ice-deep, steelblue)" stroke-width="1.8"/>
+  <path d="M22 24q6-3 9-3L28 8q10-5 23-2l1 15 7 2q2 2 0 5-19-2-37 2-4-1-2-4z" fill="var(--ink, saddlebrown)" stroke="var(--ink, saddlebrown)" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M31 17q8-2 20-1l1 5q-12-1-21 2z" fill="var(--red, indianred)"/>
+  <path d="M29 47q10 5 23-1l4 5-5 3 2 14-7 3-4-15q-10 0-16-5z" fill="var(--red, indianred)" stroke="var(--ink, saddlebrown)" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M34 35h.1m11 0h.1M32 43h.1m3.5 2h.1m3.8.4h.1m4-1.2h.1m-5 17h.1m.1 7h.1" stroke="var(--ink, saddlebrown)" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M38 38q0-2 4-2l13 3-13 3q-5 0-4-4z" fill="var(--gold, goldenrod)" stroke="var(--wood-deep, sienna)" stroke-width="1.2"/>
+</svg>
