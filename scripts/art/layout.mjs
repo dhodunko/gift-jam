@@ -32,5 +32,9 @@ export const sprites = [
   { key: 'button-secondary', x: 324, y: 260 },
   { key: 'logo', x: 4, y: 400 },
   { key: 'sleigh', x: 232, y: 400 },
+  { key: 'sleigh-0', x: 400, y: 108, color: 0 },
+  { key: 'sleigh-1', x: 400, y: 158, color: 2 },
+  { key: 'sack-0', x: 458, y: 210, color: 0 },
+  { key: 'sack-1', x: 458, y: 268, color: 1 },
   { key: 'tree', x: 380, y: 400 },
 ];

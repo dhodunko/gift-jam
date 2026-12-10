@@ -6,7 +6,9 @@ The entry point configures the real Core, campaign, Meta and UI before registeri
 
 A drag sends one axis-aligned command. Core movement events drive the slide, delivery and spawn sequence. A terminal popup waits for that sequence to finish. DialogFlow rejects duplicate and stale actions. The scene clock runs during ad dialogs and pauses on blur, hide, or landscape. The gameplay clock settles visible elapsed time at HUD changes, before commands and before suspension. Orientation changes refresh Phaser's FIT scale. The rotate prompt covers the viewport in landscape and suspends scene input until portrait returns.
 
-The board uses one cached table, one sprite per gift and three per conveyor. Delivery and victory each reuse one preallocated emitter. Their combined live cap is 196. Phaser destroys scene-owned emitters and tweens on shutdown.
+The board uses one cached table, one sprite per gift and three per conveyor. Decision #11 seeds each sleigh or sack from the level and exit IDs. The delivery event starts the slide and arc, then the current Core snapshot determines whether that colour's conveyors retire together. While the level is in play, queued and on-board surplus gifts keep their conveyors usable even after an explicit colour goal reaches zero. The final win popup allows the farewell to finish.
+
+Delivery sparkles, sack snow and victory each reuse a preallocated emitter, with a combined live cap of 228. Visibility suspension pauses all three emitters and the scene's tweens. Phaser destroys scene-owned emitters and tweens on shutdown.
 
 ## Verification
 

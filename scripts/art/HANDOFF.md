@@ -1,6 +1,6 @@
 # Art handoff
 
-The Cozy Workshop atlas contains 32 untrimmed, unrotated frames in a 512 × 512 RGBA PNG. The files in `public/assets/` total 101,191 bytes, including the atlas and theme JSON.
+The Cozy Workshop atlas contains 36 untrimmed, unrotated frames in a 512 × 512 RGBA PNG. The files in `public/assets/` total 114,957 bytes, including the atlas and theme JSON.
 
 ## Scenes and UI
 
@@ -13,6 +13,7 @@ Load the atlas with texture key `workshop` from `import.meta.env.BASE_URL + 'ass
 | `elf-idle`, `elf-pack`, `elf-cheer` | 64 × 80 with a shared feet anchor at (32, 75), normalized to (0.5, 0.9375). |
 | `santa`, `reindeer`, `snowman` | 80 × 80, with the ground line near y = 75. |
 | `sleigh`, `tree` | 144 × 96 and 88 × 96 respectively. |
+| `sleigh-0`, `sleigh-1`, `sack-0`, `sack-1` | The conveyor sleighs are 96 × 48 and the sacks are 48 × 56. The variants use workshop gift colours and share the same center origin per prop. |
 | `tile`, `hole` | 64 × 64. |
 | `button-primary`, `button-secondary` | 128 × 48. Use 14 px nine-slice bands on each edge. |
 | `logo`, `coin` | 224 × 96 and 48 × 48 respectively. The logo lettering is outlined as SVG paths. |
@@ -29,6 +30,8 @@ Gift and belt suffixes follow `GiftColor` order. Red uses a star, blue a snowfla
 The atlas validator passed. The PNG was inspected on light and dark backgrounds with 44 px gifts, both belt widths, the logo and particles. A separate preview exercised horizontal and vertical gift nine-slicing and both buttons. On Node 22.19.0, `npm test` passed all 43 tests and `npm run build` passed. All three runtime assets matched byte-for-byte in `dist/assets`. Those commands ran in a writable local copy because the worktree's shared `node_modules` link points outside the sandbox.
 
 Headless Brave exited with SIGABRT in the sandbox, and the escalation request failed. The shipped PNG uses the same composed SVG rasterized offline with an installed renderer. The Brave screenshot path still needs a workstation run. The integrated Scenes loader, live transfer size and device performance remain integration checks.
+
+Decision #11 adds four receiver frames to the same sheet. Headless Brave again exited with SIGABRT, so the existing offline Sharp renderer rasterized the updated sheet. The atlas validator passed all 36 frames.
 
 ## Lead
 

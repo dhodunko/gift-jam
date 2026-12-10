@@ -30,6 +30,7 @@ assert.equal(new Set(theme.giftColors.map(color => color.toLowerCase())).size, c
 const required = [
   ...sharedColors.flatMap(([, index]) => [`gift-${index}`, `belt-${index}-1`, `belt-${index}-2`]),
   'elf-idle', 'elf-pack', 'elf-cheer', 'santa', 'reindeer', 'snowman', 'sleigh', 'tree',
+  'sleigh-0', 'sleigh-1', 'sack-0', 'sack-1',
   'tile', 'hole', 'logo', 'button-primary', 'button-secondary', 'coin', 'spark', 'snow', 'star',
 ];
 assert.deepEqual(Object.keys(atlas.frames).sort(), required.sort(), 'Atlas frame keys');
