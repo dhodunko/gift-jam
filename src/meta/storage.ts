@@ -39,9 +39,9 @@ const { firstLevel, lastLevel } = economy.campaign;
 
 export interface InterstitialRecord {
   version: 1;
-  // Last between-level placement. Loss impressions update only the shared timestamp.
   levelId: number | null;
-  shownAtMs: number;
+  shownAtMs: number | null;
+  finishedWithoutAd?: number;
 }
 
 export function isLevelId(value: unknown): value is number {
@@ -195,11 +195,17 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   };
 }
 
-export function normalizeInterstitial(data: Record<string, unknown>): InterstitialRecord | null {
+export function normalizeInterstitial(data: Record<string, unknown>, nowMs: number): InterstitialRecord {
   const { levelId, shownAtMs } = data;
-  if (data.version !== VERSION || !isTimestamp(shownAtMs)) return null;
-  if (levelId !== null && (!isLevelId(levelId) || levelId < economy.interstitial.firstLevel || levelId >= lastLevel)) {
-    return null;
-  }
-  return { version: VERSION, levelId, shownAtMs };
+  return {
+    version: VERSION,
+    levelId: data.version === VERSION && isLevelId(levelId) ? levelId : null,
+    shownAtMs: data.version === VERSION && isTimestamp(shownAtMs)
+      ? Math.min(shownAtMs, nowMs) : null,
+  };
+}
+
+export function normalizeInterstitialCount(data: Record<string, unknown>): number {
+  return data.version === VERSION
+    ? Math.min(count(data.finishedWithoutAd, 0), economy.interstitial.maxAttemptsBetween) : 0;
 }

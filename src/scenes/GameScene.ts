@@ -679,12 +679,12 @@ export class GameScene extends Phaser.Scene {
     const hasStock = canContinue && !attempt.timeUsed && meta.state().timeStock > 0;
     const canReward = canContinue && meta.canAd("time", id, Date.now());
     dialogs.show(once => ui.showLose(this, canReward,
-      once(() => this.finishLoss(attempt, true, canReward)),
+      once(() => this.finishLoss(attempt, true)),
       once(() => this.ad(attempt, "time", granted => {
         if (granted) this.grantTime(attempt, TIME_GRANT);
         else this.showLose(attempt);
       })),
-      once(() => this.finishLoss(attempt, false, canReward)),
+      once(() => this.finishLoss(attempt, false)),
       hasStock ? once(() => {
         const seconds = meta.useTimeStock(attempt.metaId);
         if (seconds > 0) this.grantTime(attempt, seconds);
@@ -692,32 +692,31 @@ export class GameScene extends Phaser.Scene {
       }) : undefined));
   }
 
-  private finishLoss(attempt: Attempt, retry: boolean, declinedReward: boolean): void {
+  private finishLoss(attempt: Attempt, retry: boolean): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
-    const showInterstitial = declinedReward && meta.offerLossInterstitial(id, Date.now());
+    const now = Date.now();
+    const showInterstitial = meta.offerLossInterstitial(id, now);
     if (meta.finalizeLoss(attempt.metaId)) audio.play("life_lost");
     const canRetry = retry && meta.canPlay();
     const leave = () => this.leave(attempt, canRetry ? "Game" : "Menu", retry && !canRetry);
-    if (!showInterstitial) { leave(); return; }
-    dialogs.show(once => ui.showAdConfirm(this, "lossInterstitial", once(() => {
-      if (!meta.beginLossInterstitial(attempt.metaId, Date.now())) { leave(); return; }
-      dialogs.show(finish => ui.showFakeAd(this, finish(leave)));
-    }), once(leave)));
+    if (showInterstitial && meta.beginLossInterstitial(attempt.metaId, now)) {
+      dialogs.show(once => ui.showFakeAd(this, once(leave)));
+    } else leave();
   }
 
   private advance(attempt: Attempt): void {
-    if (attempt.ports.meta.currentLevel() === null) this.leave(attempt, "Menu");
-    else this.ad(attempt, "interstitial", () => this.leave(attempt, "Menu"));
+    const { ports: { meta, ui }, id, dialogs } = attempt;
+    const now = Date.now();
+    const leave = () => this.leave(attempt, "Menu");
+    if (meta.currentLevel() !== null && meta.offerInterstitial(id, now) && meta.beginInterstitial(id, now)) {
+      dialogs.show(once => ui.showFakeAd(this, once(leave)));
+    } else leave();
   }
 
-  private ad(attempt: Attempt, placement: "time" | "double" | "interstitial", done: (granted: boolean) => void): void {
+  private ad(attempt: Attempt, placement: "time" | "double", done: (granted: boolean) => void): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
-    const interstitial = placement === "interstitial";
-    const now = Date.now();
-    const eligible = interstitial ? meta.offerInterstitial(id, now) : meta.canAd(placement, id, now);
-    if (!eligible) { done(false); return; }
+    if (!meta.canAd(placement, id, Date.now())) { done(false); return; }
     const finishAd = (completed: boolean) => {
-      if (interstitial) { done(completed); return; }
       // The double is guaranteed once accepted, even if the mock ad closes early.
       dialogs.wait<boolean>(resolve => meta.finishAd(placement, id, Date.now(), completed || placement === "double", resolve), done);
     };
@@ -727,10 +726,7 @@ export class GameScene extends Phaser.Scene {
       else playAd();
       return;
     }
-    dialogs.show(once => ui.showAdConfirm(this, placement, once(() => {
-      if (interstitial && !meta.beginInterstitial(id, Date.now())) { done(false); return; }
-      playAd();
-    }), once(() => done(false))));
+    dialogs.show(once => ui.showAdConfirm(this, placement, once(playAd), once(() => done(false))));
   }
 
   private leave(attempt: Attempt, scene: "Game" | "Menu", offerLives = false): void {

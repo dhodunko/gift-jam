@@ -35,7 +35,7 @@
   },
   "boosters": { "unlockLevels": { "rocket": 5, "freeze": 9, "grinch": 13 }, "unlockGrant": 2, "freezeSeconds": 5 },
   "time": { "cost": 100, "seconds": 30 },
-  "interstitial": { "firstLevel": 6, "lossFirstLevel": 18, "levelGap": 3, "intervalMs": 180000 },
+  "interstitial": { "firstLevel": 7, "lossFirstLevel": 7, "intervalMs": 120000, "maxAttemptsBetween": 2 },
   "shop": [
     { "id": "coinsSmall", "coins": 500, "priceUsdCents": 99 },
     { "id": "coinsMedium", "coins": 1200, "priceUsdCents": 199 },
