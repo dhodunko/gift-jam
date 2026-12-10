@@ -475,11 +475,21 @@ export class MenuScene extends Phaser.Scene {
         }
         lifeCount.setText(`${lives}/${meta.maxLives()}`);
         const needsLives = play !== null && lives === 0;
+        const showPlayIcon = play !== null && !needsLives;
         plate.setAlpha(play === null ? 0.72 : 1).setTexture(MENU_ATLAS, needsLives ? "play_green" : style.frame);
         playText.setText(play === null ? t("menu.complete") :
-          needsLives ? t("shop.offer.lives") : t("menu.play", { level: play }));
-        fitText(playText, needsLives ? 24 : 22, PLAY_WIDTH - 10);
-        badge.clear().fillStyle(needsLives ? DIFFICULTIES.normal.chip : style.chip)
+          needsLives ? t("shop.offer.lives") : t("game.level", { level: play }));
+        const iconSpace = showPlayIcon ? 32 : 0;
+        fitText(playText, needsLives ? 24 : 22, PLAY_WIDTH - 10 - iconSpace);
+        playText.setX(PLAY_X + iconSpace / 2);
+        badge.clear();
+        if (showPlayIcon) {
+          const x = playText.x - playText.width / 2 - 20;
+          const y = playText.y;
+          badge.fillStyle(0x000000, 0.28).fillRoundedRect(x - 12, y - 12, 24, 24, 7);
+          badge.fillStyle(0xffffff).fillTriangle(x - 4, y - 6, x - 4, y + 6, x + 6, y);
+        }
+        badge.fillStyle(needsLives ? DIFFICULTIES.normal.chip : style.chip)
           .fillRoundedRect(116, 692, 158, 22, 11).setVisible(play !== null);
         difficultyText.setVisible(play !== null).setText(needsLives
           ? t("menu.noLives", { lives, max: meta.maxLives() }) : difficulty ? `${difficulty.symbol}  ${difficulty.label}` : "");
