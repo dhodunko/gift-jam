@@ -1,9 +1,11 @@
 import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
+import menu from "./menu.json";
 import {
   INTERSTITIAL_KEY,
   INTERSTITIAL_PROMPT_KEY,
   SAVE_KEY,
+  isAvatarIndex,
   isLevelId,
   isTimestamp,
   normalizeInterstitial,
@@ -11,9 +13,9 @@ import {
   readRecord,
   writeRecord,
 } from "./storage";
-import type { InterstitialRecord, SaveStore } from "./storage";
+import type { InterstitialRecord, MetaSaveData, SaveStore } from "./storage";
 
-export type { SaveStore } from "./storage";
+export type { MetaSaveData, SaveStore } from "./storage";
 
 export interface ShopItem {
   id: string;
@@ -47,14 +49,119 @@ export interface Meta {
   ): void;
 }
 
+export interface MenuShopItem extends ShopItem {
+  costCoins: number | null;
+  purchased: boolean;
+}
+
+export interface MenuClearReward extends ClearReward {
+  decorationPoints: number;
+  stageUp: boolean;
+}
+
+export interface DecorationProgress {
+  points: number;
+  stage: number;
+  progressToNext: { have: number; need: number };
+  completedLabel: string | null;
+}
+
+export interface Profile {
+  name: string;
+  avatarIndex: number;
+  stars: number;
+  levelsCleared: number;
+  totalLevels: number;
+  currentLevelId: number | null;
+  gameCompleted: boolean;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  name: string;
+  avatarIndex: number;
+  stars: number;
+  levelsCleared: number;
+  isPlayer: boolean;
+}
+
+export interface Leaderboard {
+  isDemo: boolean;
+  label: string;
+  rows: LeaderboardRow[];
+}
+
+export enum CoinPurchaseResult {
+  Purchased = "purchased",
+  InsufficientBalance = "insufficient_balance",
+  Full = "full",
+}
+
+export type Difficulty = "normal" | "hard" | "very_hard";
+export interface LevelDifficulty {
+  difficulty: Difficulty;
+  label: string;
+  symbol: string;
+}
+
+export interface WheelPrize {
+  coins: number;
+  lives: number;
+  weight: number;
+}
+
+export interface WheelState {
+  spinning: boolean;
+  spinsLeft: number;
+  spinId: number | null;
+  prizeIndex: number | null;
+}
+
+export interface MenuMeta extends Meta {
+  state(): MetaSaveData;
+  catalog(): MenuShopItem[];
+  currentLevel(): number | null;
+  canPlay(): boolean;
+  maxLives(): number;
+  beginAttempt(levelId: number): number | null;
+  finalizeLoss(attemptId: number): boolean;
+  clear(levelId: number): MenuClearReward;
+  decoration(): DecorationProgress;
+  difficulty(levelId: number): LevelDifficulty | null;
+  buyLives(): CoinPurchaseResult;
+  buyTimeStock(): CoinPurchaseResult;
+  useTimeStock(attemptId: number): number;
+  setSettings(music: boolean, sfx: boolean, reduceMotion?: boolean): void;
+  setReduceMotion(reduceMotion: boolean): void;
+  profile(): Profile;
+  setProfile(name: string, avatarIndex: number): boolean;
+  leaderboard(): Leaderboard;
+  wheelPrizes(): WheelPrize[];
+  wheelState(): WheelState;
+  spin(rng: () => number): number | null;
+  finishSpin(spinId: number): boolean;
+}
+
 interface Attempt {
+  id: number;
   levelId: number;
   cleared: boolean;
+  timeUsed: boolean;
   rewardedTimeUsed: boolean;
   pendingDouble: boolean;
   rewardedDoubleUsed: boolean;
   interstitialShown: boolean;
 }
+
+interface WheelSpin {
+  id: number;
+  prizeIndex: number;
+}
+
+const { lives, decoration, wheel } = economy.demoBalance;
+const difficultyByLevel: Readonly<Partial<Record<number, Difficulty>>> =
+  menu.difficultyByLevel as Partial<Record<number, Difficulty>>;
+const msPerDay = 24 * 60 * 60 * 1000;
 
 function hasInterstitialGap(last: InterstitialRecord | null, levelId: number, nowMs: number): boolean {
   const { levelGap, intervalMs } = economy.interstitial;
@@ -62,16 +169,20 @@ function hasInterstitialGap(last: InterstitialRecord | null, levelId: number, no
     || (levelId - last.levelId >= levelGap && nowMs - last.shownAtMs >= intervalMs);
 }
 
-class OfflineMeta implements Meta {
-  private readonly save: SaveData;
+class OfflineMeta implements MenuMeta {
+  private readonly save: MetaSaveData;
   private readonly saveWritable: boolean;
   private readonly impressionWritable: boolean;
   private readonly promptWritable: boolean;
   private lastImpression: InterstitialRecord | null;
   private lastPrompt: InterstitialRecord | null;
   private attempt: Attempt | null = null;
+  private attemptId = 0;
+  private spinId = 0;
+  private selectingPrize = false;
+  private activeSpin: WheelSpin | null = null;
 
-  constructor(private readonly store: SaveStore) {
+  constructor(private readonly store: SaveStore, private readonly nowMs: () => number) {
     const saveRecord = readRecord(store, SAVE_KEY);
     this.save = normalizeSave(saveRecord.data);
     this.saveWritable = saveRecord.writable;
@@ -85,67 +196,165 @@ class OfflineMeta implements Meta {
     this.promptWritable = promptRecord.writable;
   }
 
-  state(): SaveData {
+  state(): MetaSaveData {
     return {
       ...this.save,
       stars: [...this.save.stars],
       settings: { ...this.save.settings },
       firstClearRewarded: [...this.save.firstClearRewarded],
+      profile: { ...this.save.profile },
+      wheel: { ...this.save.wheel },
     };
   }
 
-  catalog(): ShopItem[] {
-    return economy.shop.map(item => ({ ...item }));
+  catalog(): MenuShopItem[] {
+    const items: MenuShopItem[] = economy.shop.map(item => ({
+      ...item,
+      costCoins: null,
+      purchased: (item.id === "starter" && this.save.starterPackBought) || (item.id === "noAds" && this.save.noAds),
+    }));
+    items.push(
+      { id: "lives", label: menu.coinOffers.livesLabel, coins: 0, costCoins: lives.refillCost, purchased: false },
+      { id: "time", label: menu.coinOffers.timeLabel, coins: 0, costCoins: economy.time.cost, purchased: false },
+    );
+    return items;
   }
 
-  beginAttempt(levelId: number): void {
+  currentLevel(): number | null {
+    return this.save.gameCompleted ? null : this.save.unlockedLevel;
+  }
+
+  canPlay(): boolean {
+    return this.save.lives > 0 && this.currentLevel() !== null;
+  }
+
+  maxLives(): number {
+    return lives.max;
+  }
+
+  beginAttempt(levelId: number): number | null {
     this.attempt = null;
-    if (!isLevelId(levelId) || levelId > this.save.unlockedLevel) return;
+    if (!isLevelId(levelId) || levelId > this.save.unlockedLevel || !this.canPlay()) return null;
     this.attempt = {
+      id: ++this.attemptId,
       levelId,
       cleared: false,
+      timeUsed: false,
       rewardedTimeUsed: false,
       pendingDouble: false,
       rewardedDoubleUsed: false,
       interstitialShown: false,
     };
+    return this.attempt.id;
   }
 
-  clear(levelId: number): ClearReward {
+  finalizeLoss(attemptId: number): boolean {
     const attempt = this.attempt;
+    if (!attempt || attempt.id !== attemptId || attempt.cleared) return false;
+    this.attempt = null;
+    this.save.lives--;
+    this.persistSave();
+    return true;
+  }
+
+  clear(levelId: number): MenuClearReward {
+    const attempt = this.attempt;
+    const noReward = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0, stageUp: false };
     if (!attempt || attempt.levelId !== levelId || attempt.cleared) {
-      return { coins: 0, stars: 0, canDouble: false };
+      return noReward;
     }
     attempt.cleared = true;
-    if (this.save.stars[levelId] !== 0) return { coins: 0, stars: 0, canDouble: false };
+    if (this.save.stars[levelId] !== 0) return noReward;
 
-    const { coins, stars } = economy.firstClear;
+    const stageBefore = this.decorationStage();
+    const { coins, stars, decorationPoints } = economy.firstClear;
     this.creditCoins(coins);
+    this.save.decorationPoints = Math.min(Number.MAX_SAFE_INTEGER, this.save.decorationPoints + decorationPoints);
     this.save.stars[levelId] = stars;
     this.save.firstClearRewarded.push(levelId);
     this.save.firstClearRewarded.sort((a, b) => a - b);
     const next = Math.min(levelId + 1, economy.campaign.lastLevel);
     this.save.unlockedLevel = Math.max(next, this.save.unlockedLevel);
+    this.save.gameCompleted = levelId === economy.campaign.lastLevel;
     attempt.pendingDouble = true;
     this.persistSave();
-    return { coins, stars, canDouble: true };
+    return { coins, stars, canDouble: true, decorationPoints, stageUp: this.decorationStage() > stageBefore };
   }
 
-  setSettings(music: boolean, sfx: boolean): void {
-    if (this.save.settings.music === music && this.save.settings.sfx === sfx) return;
-    this.save.settings = { music, sfx };
+  decoration(): DecorationProgress {
+    const points = this.save.decorationPoints;
+    const stage = this.decorationStage();
+    const finished = stage === decoration.maxStage;
+    return {
+      points,
+      stage,
+      progressToNext: finished ? { have: 0, need: 0 } : {
+        have: points % decoration.pointsPerStage,
+        need: decoration.pointsPerStage,
+      },
+      completedLabel: finished ? decoration.finishedLabel : null,
+    };
+  }
+
+  difficulty(levelId: number): LevelDifficulty | null {
+    if (!isLevelId(levelId)) return null;
+    const difficulty = difficultyByLevel[levelId] ?? "normal";
+    return { difficulty, ...menu.difficulty[difficulty] };
+  }
+
+  setSettings(music: boolean, sfx: boolean, reduceMotion = this.save.settings.reduceMotion): void {
+    const settings = this.save.settings;
+    if (settings.music === music && settings.sfx === sfx && settings.reduceMotion === reduceMotion) return;
+    this.save.settings = { music, sfx, reduceMotion };
     this.persistSave();
+  }
+
+  setReduceMotion(reduceMotion: boolean): void {
+    const { music, sfx } = this.save.settings;
+    this.setSettings(music, sfx, reduceMotion);
+  }
+
+  buyLives(): CoinPurchaseResult {
+    if (this.save.lives === lives.max) return CoinPurchaseResult.Full;
+    if (this.save.coins < lives.refillCost) return CoinPurchaseResult.InsufficientBalance;
+    this.save.coins -= lives.refillCost;
+    this.save.lives = lives.max;
+    this.persistSave();
+    return CoinPurchaseResult.Purchased;
+  }
+
+  buyTimeStock(): CoinPurchaseResult {
+    if (this.save.timeStock === Number.MAX_SAFE_INTEGER) return CoinPurchaseResult.Full;
+    if (this.save.coins < economy.time.cost) return CoinPurchaseResult.InsufficientBalance;
+    this.save.coins -= economy.time.cost;
+    this.save.timeStock++;
+    this.persistSave();
+    return CoinPurchaseResult.Purchased;
+  }
+
+  useTimeStock(attemptId: number): number {
+    const attempt = this.attempt;
+    if (!attempt || attempt.id !== attemptId || attempt.levelId === economy.campaign.firstLevel || attempt.cleared || attempt.timeUsed || this.save.timeStock === 0) return 0;
+    attempt.timeUsed = true;
+    this.save.timeStock--;
+    this.persistSave();
+    return economy.time.seconds;
   }
 
   buyTime(): boolean {
     const attempt = this.attempt;
-    if (!attempt || attempt.cleared || this.save.coins < economy.time.cost) return false;
+    if (!attempt || attempt.levelId === economy.campaign.firstLevel || attempt.cleared || attempt.timeUsed || this.save.coins < economy.time.cost) return false;
+    attempt.timeUsed = true;
     this.save.coins -= economy.time.cost;
     this.persistSave();
     return true;
   }
 
   purchase(id: string, confirmed: boolean, done: (granted: boolean) => void): void {
+    if (id === "lives" || id === "time") {
+      done(confirmed && (id === "lives" ? this.buyLives() : this.buyTimeStock()) === CoinPurchaseResult.Purchased);
+      return;
+    }
     const item = economy.shop.find(offer => offer.id === id);
     if (!confirmed || !item || (id === "starter" && this.save.starterPackBought)
       || (id === "noAds" && this.save.noAds)) {
@@ -159,10 +368,91 @@ class OfflineMeta implements Meta {
     done(true);
   }
 
+  profile(): Profile {
+    return {
+      ...this.save.profile,
+      stars: this.save.stars.reduce((total, count) => total + count, 0),
+      levelsCleared: this.save.firstClearRewarded.length,
+      totalLevels: economy.campaign.lastLevel,
+      currentLevelId: this.currentLevel(),
+      gameCompleted: this.save.gameCompleted,
+    };
+  }
+
+  setProfile(name: string, avatarIndex: number): boolean {
+    const trimmed = name.trim();
+    if (!trimmed || !isAvatarIndex(avatarIndex)) return false;
+    if (trimmed === this.save.profile.name && avatarIndex === this.save.profile.avatarIndex) return true;
+    this.save.profile = { name: trimmed, avatarIndex };
+    this.persistSave();
+    return true;
+  }
+
+  leaderboard(): Leaderboard {
+    const entries = menu.leaderboard.players.map(player => ({ ...player, isPlayer: false }));
+    const { name, avatarIndex, stars, levelsCleared } = this.profile();
+    entries.push({ name, avatarIndex, stars, levelsCleared, isPlayer: true });
+    entries.sort((a, b) => b.stars - a.stars || b.levelsCleared - a.levelsCleared);
+    return {
+      isDemo: true,
+      label: menu.leaderboard.label,
+      rows: entries.map((entry, i) => ({ rank: i + 1, ...entry })),
+    };
+  }
+
+  wheelPrizes(): WheelPrize[] {
+    return wheel.prizes.map(prize => ({ ...prize }));
+  }
+
+  wheelState(): WheelState {
+    return {
+      spinning: this.selectingPrize || this.activeSpin !== null,
+      spinsLeft: this.spinsLeft(this.utcDay()),
+      spinId: this.activeSpin?.id ?? null,
+      prizeIndex: this.activeSpin?.prizeIndex ?? null,
+    };
+  }
+
+  spin(rng: () => number): number | null {
+    if (this.selectingPrize || this.activeSpin !== null) return null;
+    const day = this.utcDay();
+    if (day === null || this.spinsLeft(day) === 0) return null;
+    this.selectingPrize = true;
+    try {
+      const roll = rng();
+      if (!Number.isFinite(roll) || roll < 0 || roll >= 1) return null;
+      const total = wheel.prizes.reduce((sum, prize) => sum + prize.weight, 0);
+      if (total <= 0) return null;
+      let boundary = 0;
+      const prizeIndex = wheel.prizes.findIndex(prize => {
+        boundary += prize.weight;
+        return roll < boundary / total;
+      });
+      const prize = wheel.prizes[prizeIndex];
+      if (!prize) return null;
+
+      const spinsUsed = day === this.save.wheel.day ? this.save.wheel.spinsUsed : 0;
+      this.save.wheel = { day, spinsUsed: spinsUsed + 1 };
+      this.creditCoins(prize.coins);
+      this.save.lives = Math.min(lives.max, this.save.lives + prize.lives);
+      this.activeSpin = { id: ++this.spinId, prizeIndex };
+      this.persistSave();
+      return prizeIndex;
+    } finally {
+      this.selectingPrize = false;
+    }
+  }
+
+  finishSpin(spinId: number): boolean {
+    if (this.selectingPrize || this.activeSpin?.id !== spinId) return false;
+    this.activeSpin = null;
+    return true;
+  }
+
   canAd(placement: string, levelId: number, nowMs: number): boolean {
     const attempt = this.attempt;
     if (!attempt || attempt.levelId !== levelId) return false;
-    if (placement === "time") return !attempt.cleared && !attempt.rewardedTimeUsed;
+    if (placement === "time") return levelId !== economy.campaign.firstLevel && !attempt.cleared && !attempt.timeUsed;
     if (placement === "double") return attempt.cleared && attempt.pendingDouble;
     if (placement !== "interstitial" || !isTimestamp(nowMs)) return false;
 
@@ -207,6 +497,7 @@ class OfflineMeta implements Meta {
       return;
     }
     if (placement === "time") {
+      attempt.timeUsed = true;
       attempt.rewardedTimeUsed = true;
     } else {
       attempt.pendingDouble = false;
@@ -221,11 +512,28 @@ class OfflineMeta implements Meta {
     this.save.coins = Math.min(Number.MAX_SAFE_INTEGER, this.save.coins + amount);
   }
 
+  private decorationStage(): number {
+    return Math.min(decoration.maxStage, Math.floor(this.save.decorationPoints / decoration.pointsPerStage));
+  }
+
+  private utcDay(): number | null {
+    const now = this.nowMs();
+    if (!isTimestamp(now)) return null;
+    const day = Math.floor(now / msPerDay);
+    return Number.isSafeInteger(day) ? day : null;
+  }
+
+  private spinsLeft(day: number | null): number {
+    if (day === null || (this.save.wheel.day !== null && day < this.save.wheel.day)) return 0;
+    if (day !== this.save.wheel.day) return wheel.dailyLimit;
+    return Math.max(0, wheel.dailyLimit - this.save.wheel.spinsUsed);
+  }
+
   private persistSave(): void {
     if (this.saveWritable) writeRecord(this.store, SAVE_KEY, this.save);
   }
 }
 
-export function createMeta(store: SaveStore): Meta {
-  return new OfflineMeta(store);
+export function createMeta(store: SaveStore, nowMs: () => number = Date.now): MenuMeta {
+  return new OfflineMeta(store, nowMs);
 }
