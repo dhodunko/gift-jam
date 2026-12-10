@@ -8,6 +8,7 @@ export interface SaveStore {
 }
 
 export interface MetaSaveData extends SaveData {
+  bestStars: number[];
   lives: number;
   decorationPoints: number;
   placedDecorationStage: number;
@@ -103,7 +104,9 @@ export function writeSave(store: SaveStore, save: MetaSaveData): void {
 
 export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   const stars = Array<number>(lastLevel + 1).fill(0);
+  const bestStars = Array<number>(lastLevel + 1).fill(0);
   const savedStars = Array.isArray(data.stars) ? data.stars : [];
+  const savedBestStars = Array.isArray(data.bestStars) ? data.bestStars : [];
   const savedClears = Array.isArray(data.firstClearRewarded) ? data.firstClearRewarded : [];
   for (const id of savedClears) {
     if (isLevelId(id)) stars[id] = economy.firstClear.stars;
@@ -114,6 +117,8 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     : firstLevel;
   const firstClearRewarded: number[] = [];
   for (let id = firstLevel; id <= lastLevel; id++) {
+    const best = count(savedBestStars[id], 0);
+    if (best <= 3) bestStars[id] = best;
     if (savedStars[id] === economy.firstClear.stars) stars[id] = economy.firstClear.stars;
     if (stars[id] === 0) continue;
     firstClearRewarded.push(id);
@@ -146,6 +151,7 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     version: VERSION,
     unlockedLevel,
     stars,
+    bestStars,
     coins: count(data.coins, economy.initial.coins),
     noAds: data.noAds === true,
     starterPackBought: data.starterPackBought === true,

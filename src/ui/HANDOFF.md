@@ -4,7 +4,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 
 | Function | Caller inputs and actions |
 | --- | --- |
-| `showWin` | Earned coins, double eligibility, next, double, and optional earned decoration points |
+| `showWin` | Earned coins, double eligibility, next, double, then optional decoration points, earned stars, and reduce motion |
 | `showLose` | Rewarded time eligibility, retry, reward, menu exit, and an optional stored-time action |
 | `showPause` | Resume, restart, and menu |
 | `showSettings` | Current music and SFX flags, immediate change callback, back, and an optional reduce-motion flag |

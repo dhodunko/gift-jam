@@ -4,6 +4,7 @@ import { SFX_DURATION } from "./audio/ids";
 import type { Board, ReachablePlacement } from "../core/board";
 import { startLevelTiming } from "../cheats";
 import { playLevel } from "./playLevel";
+import { starsForClear } from "../core/stars";
 import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
 import { GIFT_SCALE } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
@@ -565,7 +566,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (attempt.reward) return;
-    attempt.reward = attempt.ports.meta.clear(attempt.id);
+    const { meta } = attempt.ports;
+    const stars = starsForClear(attempt.level.timeLimit, attempt.timeLeft);
+    attempt.reward = meta.clear(attempt.id, stars);
     if (attempt.reward.coins > 0) {
       const coin = attempt.rewardCoin;
       const endX = coin.x;
@@ -586,12 +589,12 @@ export class GameScene extends Phaser.Scene {
     celebrate.explode(48, WIDTH / 2 - 54, 385);
     celebrate.explode(48, WIDTH / 2 + 54, 385);
     this.flash(attempt, 0.24);
-    audio.play("win_jingle");
+    audio.play("win_jingle", stars === 3 ? "perfect_win" : undefined);
     // Let the last conveyor clear the view before the result covers it.
-    this.time.delayedCall(CONVEYOR_FAREWELL_MS, () => { if (this.attempt === attempt) this.showWin(attempt); });
+    this.time.delayedCall(CONVEYOR_FAREWELL_MS, () => { if (this.attempt === attempt) this.showWin(attempt, stars); });
   }
 
-  private showWin(attempt: Attempt): void {
+  private showWin(attempt: Attempt, stars: number, animateStars = true): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
     const reward = attempt.reward!;
     dialogs.show(once => ui.showWin(this, reward.coins,
@@ -602,8 +605,8 @@ export class GameScene extends Phaser.Scene {
           attempt.reward = { ...reward, coins: reward.coins * 2, canDouble: false };
           attempt.balance.setText(String(meta.state().coins));
         }
-        this.showWin(attempt);
-      })), reward.decorationPoints));
+        this.showWin(attempt, stars, false);
+      })), reward.decorationPoints, stars, !animateStars || meta.state().settings.reduceMotion));
   }
 
   private showLose(attempt: Attempt): void {

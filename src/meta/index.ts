@@ -154,7 +154,9 @@ export interface MenuMeta extends Meta {
   finalizeLoss(attemptId: number): boolean;
   offerLossInterstitial(levelId: number, nowMs: number): boolean;
   beginLossInterstitial(attemptId: number, nowMs: number): boolean;
-  clear(levelId: number): MenuClearReward;
+  clear(levelId: number, rating?: number): MenuClearReward;
+  getStars(levelId: number): number;
+  setStars(levelId: number, stars: number): void;
   decoration(): DecorationProgress;
   canPlaceDecoration(): boolean;
   placeDecoration(): number | null;
@@ -256,6 +258,7 @@ class OfflineMeta implements MenuMeta {
     return {
       ...this.save,
       stars: [...this.save.stars],
+      bestStars: [...this.save.bestStars],
       settings: { ...this.save.settings },
       firstClearRewarded: [...this.save.firstClearRewarded],
       profile: { ...this.save.profile },
@@ -315,14 +318,18 @@ class OfflineMeta implements MenuMeta {
     return true;
   }
 
-  clear(levelId: number): MenuClearReward {
+  clear(levelId: number, rating = 0): MenuClearReward {
     const attempt = this.attempt;
     const noReward = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0 };
     if (!attempt || attempt.levelId !== levelId || attempt.cleared) {
       return noReward;
     }
     attempt.cleared = true;
-    if (this.save.stars[levelId] !== 0) return noReward;
+    if (this.save.stars[levelId] !== 0) {
+      this.setStars(levelId, rating);
+      return noReward;
+    }
+    this.updateBestStars(levelId, rating);
 
     const { coins, stars, decorationPoints } = economy.firstClear;
     this.creditCoins(coins);
@@ -336,6 +343,20 @@ class OfflineMeta implements MenuMeta {
     attempt.pendingDouble = true;
     this.persistSave();
     return { coins, stars, canDouble: true, decorationPoints };
+  }
+
+  getStars(levelId: number): number {
+    return isLevelId(levelId) ? this.save.bestStars[levelId] : 0;
+  }
+
+  setStars(levelId: number, stars: number): void {
+    if (this.updateBestStars(levelId, stars)) this.persistSave();
+  }
+
+  private updateBestStars(levelId: number, stars: number): boolean {
+    if (!isLevelId(levelId) || !Number.isInteger(stars) || stars > 3 || stars <= this.getStars(levelId)) return false;
+    this.save.bestStars[levelId] = stars;
+    return true;
   }
 
   decoration(): DecorationProgress {

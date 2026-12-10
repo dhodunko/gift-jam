@@ -21,6 +21,9 @@ collision, conveyor, goal and FIFO spawn rules.
 - Pass elapsed seconds to `tick()` during active gameplay. Withhold ticks and
   commands while paused or hidden. Expiry emits `StateChanged` then `LevelLost`.
   `addTime(seconds)` revives or extends a timed attempt after an approved grant.
+- `starsForClear(levelTime, timeLeft)` in `stars.ts` rates against the original
+  level time using the remaining clock, including time grants. Untimed clears
+  earn three stars. `starsForTime(usedFraction)` applies the rating thresholds.
 
 ## Levels
 
