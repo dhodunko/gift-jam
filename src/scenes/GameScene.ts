@@ -288,10 +288,10 @@ export class GameScene extends Phaser.Scene {
     const drag = this.drag;
     if (!attempt || !drag || drag.pointerId !== pointer.id) return;
     if (!pointer.primaryDown || !this.ready(attempt)) { this.clearDrag(); return; }
-    this.trackDrag(attempt, drag, pointer);
+    if (this.trackDrag(attempt, drag, pointer)) this.finishDrag(attempt, drag);
   }
 
-  private trackDrag(attempt: Attempt, drag: Drag, pointer: Phaser.Input.Pointer): void {
+  private trackDrag(attempt: Attempt, drag: Drag, pointer: Phaser.Input.Pointer): boolean {
     const { motion } = drag;
     const { start } = motion;
     const scale = attempt.board.layer.scaleX * CELL;
@@ -299,7 +299,7 @@ export class GameScene extends Phaser.Scene {
     const wasBlocked = motion.blocked;
     // Convert backbuffer deltas to board cells without letting the camera bump move the drag.
     const { zoomX, zoomY } = this.cameras.main;
-    motion.aim(start.x + (pointer.x - drag.pointerX) / (scale * zoomX),
+    const crossedOutward = motion.aim(start.x + (pointer.x - drag.pointerX) / (scale * zoomX),
       start.y + (pointer.y - drag.pointerY) / (scale * zoomY));
     attempt.board.moveSelection(drag.startX + (motion.x - start.x) * CELL, drag.startY + (motion.y - start.y) * CELL);
     if (previous !== motion.snap()) audio.play("cell_tick");
@@ -307,6 +307,7 @@ export class GameScene extends Phaser.Scene {
       attempt.bumpRequested = true;
       attempt.bumpSounded = false;
     }
+    return crossedOutward;
   }
 
   private releaseDrag(pointer: Phaser.Input.Pointer): void {

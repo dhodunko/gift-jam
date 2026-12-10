@@ -21,4 +21,8 @@ export class DragRange {
     if (x < 0 || x >= this.columns || y < 0) return;
     return this.anchors[y * this.columns + x];
   }
+
+  along(horizontal: boolean, along: number, lateral: number): ReachablePlacement | undefined {
+    return horizontal ? this.at(along, lateral) : this.at(lateral, along);
+  }
 }
