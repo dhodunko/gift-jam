@@ -127,9 +127,9 @@ function showPerfHud(game: Phaser.Game): () => void {
   };
 }
 
-function buildPanel(game: Phaser.Game): HTMLDivElement {
+function buildPanel(game: Phaser.Game, closePanel: () => void): HTMLDivElement {
   const panel = document.createElement("div");
-  panel.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:9999;background:rgba(40,24,16,.94);color:#fff7e6;border-radius:14px;padding:12px;font:14px system-ui;display:none;max-height:80dvh;overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.4)";
+  panel.style.cssText = "position:absolute;inset:auto 8px 8px 8px;background:rgba(40,24,16,.94);color:#fff7e6;border-radius:14px;padding:12px;font:14px system-ui;max-height:80dvh;overflow:auto;overscroll-behavior:contain;touch-action:manipulation;box-shadow:0 6px 24px rgba(0,0,0,.4)";
   const save = readSave();
   const head = document.createElement("div");
   head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
@@ -188,7 +188,7 @@ function buildPanel(game: Phaser.Game): HTMLDivElement {
   }
   const reset = button(cheatText("cheats.reset"), () => { if (confirm(cheatText("cheats.resetConfirm"))) resetAll(); });
   reset.style.background = "#9b3b32";
-  const close = button(cheatText("action.close"), () => { panel.style.display = "none"; });
+  const close = button(cheatText("action.close"), closePanel);
   close.style.background = "#6b5644";
   const perf = button(cheatText("cheats.frameTime"), () => {
     if (stopHud) {
@@ -211,13 +211,31 @@ export function installCheats(game: Phaser.Game): void {
 
   cheatsEnabled = params.get("cheats") === "1" || s?.getItem(FLAG_KEY) === "1";
 
-  let panel: HTMLDivElement | null = null;
+  let overlay: HTMLDivElement | null = null;
   const open = (): void => {
+    if (overlay) return;
     cheatsEnabled = true;
-    panel?.remove();
-    panel = buildPanel(game);
-    document.body.append(panel);
-    panel.style.display = "block";
+    const backdrop = document.createElement("div");
+    backdrop.style.cssText = "position:fixed;inset:0;z-index:9999";
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend", "touchcancel", "mousedown", "mousemove", "mouseup", "click", "wheel"]) {
+      backdrop.addEventListener(type, event => {
+        event.stopPropagation();
+        // Touch and press defaults inside the panel enable scrolling, focus and native clicks.
+        if (event.target === backdrop || type === "pointerup" || type === "mouseup" ||
+          (type === "click" && event.target instanceof HTMLButtonElement)) event.preventDefault();
+      }, { passive: false });
+    }
+    const panel = buildPanel(game, () => {
+      // Leave only the input shield during the trailing events of the close tap.
+      panel.remove();
+      window.setTimeout(() => {
+        backdrop.remove();
+        overlay = null;
+      }, 150);
+    });
+    backdrop.append(panel);
+    overlay = backdrop;
+    document.body.append(backdrop);
   };
 
   if (cheatsEnabled) {
@@ -234,10 +252,15 @@ export function installCheats(game: Phaser.Game): void {
   // Hidden gesture: 5 taps within 2 s in the top-left 60x60 corner.
   let taps: number[] = [];
   window.addEventListener("pointerdown", e => {
-    if (e.clientX > 60 || e.clientY > 60) return;
+    if (overlay || e.clientX > 60 || e.clientY > 60) return;
     const now = performance.now();
     taps = taps.filter(t => now - t < 2000);
     taps.push(now);
-    if (taps.length >= 5) { taps = []; open(); }
+    if (taps.length >= 5) {
+      e.preventDefault();
+      e.stopPropagation();
+      taps = [];
+      open();
+    }
   }, { capture: true });
 }
