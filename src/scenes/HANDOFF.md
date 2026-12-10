@@ -31,7 +31,7 @@ Boot, Menu and LevelMap share a standalone workshop backdrop and one pooled snow
 
 ## Cozy Workshop game screen
 
-The board fits the outlines of the table, full-cell docks and receiver rows between the HUD and wallet. Recessed exits that share a corner use a wooden mounting plate. Decision #41 bakes the five tone-on-tone patterns into cached triple-resolution gifts, including joined elbow, T and plus footprints. The existing parcel atlas remains available for Unity exports. The runtime patterns and mouth strips share a texture key version. The game shares the backdrop and controls from the menu/map worktree and loads the backdrop on demand. Workshop snowfall and the three game emitters have a combined live cap of 288.
+The board fits the outlines of the table, full-cell docks and receiver rows between the HUD and wallet. Recessed exits that share a corner use a wooden mounting plate. Decision #41 bakes five tone-on-tone patterns into cached triple-resolution gifts, including joined elbow, T and plus footprints. Gifts cycle through the patterns within each colour in level and gift ID order. Conveyor mouths use the exit colour. Receiver piles use the plain parcel atlas frames, which are also available for Unity exports. The game shares the backdrop and controls from the menu/map worktree and loads the backdrop on demand. Workshop snowfall and the three game emitters have a combined live cap of 288.
 
 Integration verification passed 131 tests, the production build and a Node-based Phaser Canvas smoke check covering a tutorial drag through delivery, conveyor retirement and win, then all 30 campaign boards. The four emitters cap live particles at 288. Phone frame rate and WebGL appearance still need device verification.
 

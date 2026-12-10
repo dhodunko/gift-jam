@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { Axis, GiftColor, type GiftDef } from "../shared/types";
-import { GIFT_PATTERNS, patternInk, patternRepeat, patternTextureKey } from "./giftPatterns";
+import { createGame } from "../core";
+import { getLevel } from "../levels";
+import { Axis, GiftColor, Side, type GiftDef, type LevelData } from "../shared/types";
+import { GIFT_PATTERNS, giftPatternIndices, patternInk, patternRepeat } from "./giftPatterns";
 import { giftOutline, giftTextureKey, hasJoinedWrap } from "./giftTexture";
 
 vi.mock("./presentation", () => ({ palette: vi.fn() }));
@@ -10,9 +12,9 @@ const gift: GiftDef = { id: 1, x: 0, y: 0, w: 3, h: 2, color: GiftColor.Red,
   cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }] };
 
 describe("tone-on-tone patterns", () => {
-  it("keeps the approved colour order, stroke weight and repeat coverage", () => {
-    const { 0: stripes, 1: dots, 2: diamonds, 3: waves, 4: zigzags } = GIFT_PATTERNS;
-    expect(Object.values(GIFT_PATTERNS).map(motif => motif.kind))
+  it("keeps the five motifs, stroke weight and repeat coverage", () => {
+    const [stripes, dots, diamonds, waves, zigzags] = GIFT_PATTERNS;
+    expect(GIFT_PATTERNS.map(motif => motif.kind))
       .toEqual(["stripes", "dots", "diamonds", "waves", "zigzags"]);
     for (const motif of [stripes, waves, zigzags]) expect(motif.stroke).toBeGreaterThanOrEqual(2.5);
     // The steepest wave tangent bounds the length of its entire curved stroke.
@@ -48,18 +50,50 @@ describe("tone-on-tone patterns", () => {
     expect(outline).toContainEqual({ x: 64, y: 63 });
   });
 
-  it("versions gift and mouth caches and separates distinct parcel art", () => {
-    const key = giftTextureKey(gift, 64, paper);
-    expect(key).toMatch(/-tone-on-tone-v1$/);
-    expect(patternTextureKey("board-mouth")).toBe("board-mouth-tone-on-tone-v1");
-    expect(giftTextureKey({ ...gift, id: 9, x: 1, cells: gift.cells!.slice().reverse() }, 64, paper)).toBe(key);
+  it("gives every repeated campaign colour a stable mix of patterns", () => {
+    for (let id = 1; id <= 30; id++) {
+      const level = getLevel(id);
+      const patterns = giftPatternIndices(level);
+      expect(giftPatternIndices(getLevel(id))).toEqual(patterns);
+      const relocated = level.gifts.map(gift => ({ ...gift, x: gift.x + 2, y: gift.y + 1 })).reverse();
+      expect(giftPatternIndices({ id, gifts: relocated })).toEqual(patterns);
+      for (const color of new Set(level.gifts.map(gift => gift.color))) {
+        const group = level.gifts.filter(gift => gift.color === color);
+        expect(new Set(group.map(gift => patterns.get(gift.id))).size)
+          .toBe(Math.min(group.length, GIFT_PATTERNS.length));
+      }
+    }
+  });
+
+  it("delivers two same-colour gifts with different patterns through the same exit", () => {
+    const first = { ...gift, cells: undefined, w: 1, h: 1 };
+    const second = { ...first, id: 6, x: 1 };
+    const level: LevelData = {
+      id: 1, name: "Pattern fixture", grid: [".."], gifts: [first, second], timeLimit: 0,
+      exits: [{ id: 7, color: GiftColor.Red, side: Side.Right, offset: 0, width: 1 }],
+    };
+    const patterns = giftPatternIndices(level);
+    expect(patterns.get(first.id)).not.toBe(patterns.get(second.id));
+    const game = createGame(level);
+    expect(game.apply({ giftId: second.id, deliver: true }).exitId).toBe(7);
+    expect(game.apply({ giftId: first.id, deliver: true }).exitId).toBe(7);
+  });
+
+  it("shares parcel textures by colour, pattern and shape across gift IDs and axis locks", () => {
+    const key = giftTextureKey(gift, 64, paper, 0);
+    const moved = { ...gift, id: 9, x: 1, axis: Axis.Vertical, cells: gift.cells!.slice().reverse() };
+    expect(giftTextureKey(moved, 64, paper, 0)).toBe(key);
     expect(new Set([
       key,
-      giftTextureKey(gift, 56, paper),
-      giftTextureKey(gift, 64, "#ca4949"),
-      giftTextureKey({ ...gift, axis: Axis.Vertical }, 64, paper),
-      giftTextureKey({ ...gift, cells: undefined }, 64, paper),
-      giftTextureKey({ ...gift, color: GiftColor.Blue }, 64, paper),
+      giftTextureKey(gift, 56, paper, 0),
+      giftTextureKey(gift, 64, "#ca4949", 0),
+      giftTextureKey({ ...gift, cells: undefined }, 64, paper, 0),
+      giftTextureKey({ ...gift, color: GiftColor.Blue }, 64, paper, 0),
+      giftTextureKey(gift, 64, paper, 1),
     ]).size).toBe(6);
+    const colors = [GiftColor.Red, GiftColor.Blue, GiftColor.Green, GiftColor.Gold, GiftColor.Purple];
+    const keys = colors.flatMap(color =>
+      GIFT_PATTERNS.map((_, index) => giftTextureKey({ ...gift, color }, 64, paper, index)));
+    expect(new Set(keys).size).toBe(25);
   });
 });

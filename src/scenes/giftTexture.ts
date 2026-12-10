@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
-import { Axis, type Cell, type GiftDef } from "../shared/types";
-import { drawPattern, patternTextureKey } from "./giftPatterns";
+import type { Cell, GiftDef } from "../shared/types";
+import { drawPattern } from "./giftPatterns";
 import { palette } from "./presentation";
 
 const DENSITY = 3;
@@ -52,14 +52,14 @@ export function giftOutline(cells: Cell[], size: number): Cell[] {
   return outline;
 }
 
-export function giftTextureKey(gift: GiftDef, cell: number, accent: string): string {
+export function giftTextureKey(gift: GiftDef, cell: number, accent: string, patternIndex: number): string {
   const footprint = gift.cells?.map(({ x, y }) => `${x},${y}`).sort().join("_") ?? "solid";
-  return patternTextureKey(`workshop-parcel-${gift.color}-${gift.w}x${gift.h}-${gift.axis ?? Axis.Any}-${cell}-${accent}-${footprint}`);
+  return `workshop-parcel-${gift.color}-${patternIndex}-${gift.w}x${gift.h}-${cell}-${accent}-${footprint}`;
 }
 
-export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): Phaser.Textures.Frame {
+export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number, patternIndex: number): Phaser.Textures.Frame {
   const accent = palette(scene).giftColors[gift.color];
-  const key = giftTextureKey(gift, cell, accent);
+  const key = giftTextureKey(gift, cell, accent, patternIndex);
   if (scene.textures.exists(key)) return scene.textures.getFrame(key);
   const w = cell * gift.w - 6;
   const h = cell * gift.h - 6;
@@ -71,18 +71,18 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     for (const { x, y } of gift.cells) {
       ctx.save();
       ctx.translate(x * cell, y * cell);
-      paintGift(ctx, tile, cell, accent, x * cell, y * cell);
+      paintGift(ctx, tile, cell, accent, patternIndex, x * cell, y * cell);
       ctx.restore();
     }
   } else {
-    paintGift(ctx, gift, cell, accent);
+    paintGift(ctx, gift, cell, accent, patternIndex);
   }
   texture.refresh();
   return scene.textures.getFrame(key);
 }
 
 function paintGift(ctx: CanvasRenderingContext2D, gift: GiftDef, cell: number, accent: string,
-                   offsetX = 0, offsetY = 0): void {
+                   patternIndex: number, offsetX = 0, offsetY = 0): void {
   const w = cell * gift.w - 6;
   const h = cell * gift.h - 6;
   const paper = ctx.createLinearGradient(0, 0, w * 0.35, h);
@@ -119,7 +119,7 @@ function paintGift(ctx: CanvasRenderingContext2D, gift: GiftDef, cell: number, a
     ctx.fill(parcel);
     ctx.save();
     ctx.clip(parcel);
-    drawPattern(ctx, gift.color, accent, w, h);
+    drawPattern(ctx, patternIndex, accent, w, h);
     ctx.restore();
     ctx.strokeStyle = "#ffdfb4";
     ctx.lineWidth = 3;
@@ -152,7 +152,7 @@ function paintGift(ctx: CanvasRenderingContext2D, gift: GiftDef, cell: number, a
     box(4, 3, w - 8, h - 12, 6, accent);
     ctx.save();
     ctx.clip();
-    drawPattern(ctx, gift.color, accent, w, h, offsetX, offsetY);
+    drawPattern(ctx, patternIndex, accent, w, h, offsetX, offsetY);
     ctx.restore();
     const ribbon = ctx.createLinearGradient(knotX - 4, 0, knotX + 4, 0);
     ribbon.addColorStop(0, "#d89067");
