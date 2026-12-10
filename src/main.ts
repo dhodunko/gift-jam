@@ -4,6 +4,7 @@ import { getLevel } from "./levels";
 import { createMeta, type SaveStore } from "./meta";
 import { BootScene, MenuScene, LevelMapScene, GameScene, configureScenes } from "./scenes";
 import * as popups from "./ui";
+import { installCheats } from "./cheats";
 
 function saveStorage(): SaveStore {
   try {
@@ -37,3 +38,5 @@ new Phaser.Game({
   },
   scene: [BootScene, MenuScene, LevelMapScene, GameScene],
 });
+
+installCheats();

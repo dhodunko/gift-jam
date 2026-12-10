@@ -1,0 +1,144 @@
+// Debug cheat panel for testers. Plain DOM overlay: edits the save record and reloads,
+// so it never touches scene state and stays independent of Phaser.
+// Open: add ?cheats=1 to the URL once (remembered), or tap the top-left corner 5 times quickly.
+import economy from "./meta/economy.json";
+import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY } from "./meta/storage";
+
+const FLAG_KEY = "gift-jam/cheats";
+const FIRST = economy.campaign.firstLevel;
+const LAST = economy.campaign.lastLevel;
+const POINTS_PER_CLEAR = economy.firstClear.decorationPoints;
+const POINTS_PER_STAGE = economy.demoBalance.decoration.pointsPerStage;
+const MAX_STAGE = economy.demoBalance.decoration.maxStage;
+
+type Save = Record<string, unknown>;
+
+function store(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
+
+function readSave(): Save {
+  try { return JSON.parse(store()?.getItem(SAVE_KEY) ?? "{}") as Save; } catch { return {}; }
+}
+
+function writeSave(save: Save): void {
+  store()?.setItem(SAVE_KEY, JSON.stringify({ version: 1, ...save }));
+}
+
+function edit(change: (save: Save) => void): void {
+  const save = readSave();
+  change(save);
+  writeSave(save);
+  location.reload();
+}
+
+/** Marks levels FIRST..level-1 as cleared and makes `level` the current one. */
+function jumpTo(level: number): void {
+  const target = Math.max(FIRST, Math.min(LAST + 1, Math.round(level)));
+  edit(save => {
+    const cleared: number[] = [];
+    const stars = Array<number>(LAST + 1).fill(0);
+    for (let id = FIRST; id < target; id++) { cleared.push(id); stars[id] = 1; }
+    save.firstClearRewarded = cleared;
+    save.stars = stars;
+    save.unlockedLevel = Math.min(LAST, target);
+    save.decorationPoints = cleared.length * POINTS_PER_CLEAR;
+    save.gameCompleted = target > LAST;
+  });
+}
+
+function resetAll(): void {
+  const s = store();
+  if (s) {
+    for (let i = s.length - 1; i >= 0; i--) {
+      const key = s.key(i);
+      if (key && key.startsWith("gift-jam/") && key !== FLAG_KEY) s.removeItem(key);
+    }
+  }
+  location.reload();
+}
+
+function button(label: string, onClick: () => void): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.style.cssText = "padding:10px 8px;border:0;border-radius:10px;background:#2f5d46;color:#fff7e6;font:600 14px system-ui;min-height:44px";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function buildPanel(): HTMLDivElement {
+  const panel = document.createElement("div");
+  panel.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:9999;background:rgba(40,24,16,.94);color:#fff7e6;border-radius:14px;padding:12px;font:14px system-ui;display:none;max-height:80dvh;overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.4)";
+  const save = readSave();
+  const head = document.createElement("div");
+  head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
+  head.innerHTML = `<b>Чіти · build ${__BUILD__}</b><span style="opacity:.8">рівень ${String(save.unlockedLevel ?? FIRST)} · монети ${String(save.coins ?? "—")}</span>`;
+  const grid = document.createElement("div");
+  grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px";
+
+  const levelInput = document.createElement("input");
+  levelInput.type = "number"; levelInput.min = String(FIRST); levelInput.max = String(LAST);
+  levelInput.value = String(save.unlockedLevel ?? FIRST);
+  levelInput.style.cssText = "min-height:44px;border-radius:10px;border:0;padding:0 10px;font:600 16px system-ui";
+
+  grid.append(
+    levelInput,
+    button("Перейти на рівень", () => jumpTo(Number(levelInput.value))),
+    button("Відкрити всі рівні", () => jumpTo(LAST)),
+    button("Пройти всі 30", () => jumpTo(LAST + 1)),
+    button("+1000 монет", () => edit(s => { s.coins = Number(s.coins ?? 0) + 1000; })),
+    button("Монети = 0", () => edit(s => { s.coins = 0; })),
+    button("Повні життя", () => edit(s => { s.lives = economy.demoBalance.lives.max; })),
+    button("Життя = 0", () => edit(s => { s.lives = 0; })),
+    button("+5 запасів +30 с", () => edit(s => { s.timeStock = Number(s.timeStock ?? 0) + 5; })),
+    button("Скинути колесо", () => edit(s => { s.wheel = { day: null, spinsUsed: 0 }; })),
+    button("Без реклами вкл/викл", () => edit(s => { s.noAds = s.noAds !== true; })),
+    button("Скинути паузу реклами", () => {
+      store()?.removeItem(INTERSTITIAL_KEY); store()?.removeItem(INTERSTITIAL_PROMPT_KEY); location.reload();
+    }),
+  );
+  for (let stage = 0; stage <= MAX_STAGE; stage++) {
+    grid.append(button(`Ялинка: етап ${stage}`, () => edit(s => { s.decorationPoints = stage * POINTS_PER_STAGE; })));
+  }
+  const reset = button("⚠ Скинути весь прогрес", () => { if (confirm("Скинути весь прогрес?")) resetAll(); });
+  reset.style.background = "#9b3b32";
+  const close = button("Закрити", () => { panel.style.display = "none"; });
+  close.style.background = "#6b5644";
+  grid.append(reset, close);
+  panel.append(head, grid);
+  return panel;
+}
+
+export function installCheats(): void {
+  const s = store();
+  const params = new URLSearchParams(location.search);
+  if (params.get("cheats") === "1") s?.setItem(FLAG_KEY, "1");
+  if (params.get("cheats") === "0") s?.removeItem(FLAG_KEY);
+
+  let panel: HTMLDivElement | null = null;
+  const open = (): void => {
+    panel?.remove();
+    panel = buildPanel();
+    document.body.append(panel);
+    panel.style.display = "block";
+  };
+
+  if (s?.getItem(FLAG_KEY) === "1") {
+    const toggle = document.createElement("button");
+    toggle.textContent = "🛠";
+    toggle.setAttribute("aria-label", "Чіти");
+    toggle.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9998;width:40px;height:40px;border-radius:20px;border:0;background:rgba(40,24,16,.55);font-size:20px";
+    toggle.addEventListener("click", open);
+    document.body.append(toggle);
+  }
+
+  // Hidden gesture: 5 taps within 2 s in the top-left 60x60 corner.
+  let taps: number[] = [];
+  window.addEventListener("pointerdown", e => {
+    if (e.clientX > 60 || e.clientY > 60) return;
+    const now = performance.now();
+    taps = taps.filter(t => now - t < 2000);
+    taps.push(now);
+    if (taps.length >= 5) { taps = []; open(); }
+  }, { capture: true });
+}
