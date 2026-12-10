@@ -4,6 +4,10 @@ import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import menu from "./menu.json";
 
+export const BOOSTER_KINDS = ["rocket", "freeze", "grinch"] as const;
+export type BoosterKind = typeof BOOSTER_KINDS[number];
+export type BoosterInventory = Record<BoosterKind, number>;
+
 export interface SaveStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -21,6 +25,8 @@ export interface MetaSaveData extends SaveData {
   wheel: { day: number | null; spinsUsed: number };
   dailyReward: { lastClaimDay: number | null; day: number };
   milestonesClaimed: number;
+  boosters: BoosterInventory;
+  boostersUnlocked: Record<BoosterKind, boolean>;
 }
 
 type StoredSave = Omit<MetaSaveData, "decorationPoints"> & { earnedDecorationPoints: number };
@@ -133,6 +139,14 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   const day = count(wheel.day, -1);
   const avatarIndex = count(profile.avatarIndex, menu.profile.defaultAvatarIndex);
   const { lives, decoration, dailyReward, milestones } = economy.demoBalance;
+  const stock = asRecord(data.boosters);
+  const unlocked = asRecord(data.boostersUnlocked);
+  const boosters: BoosterInventory = { rocket: 0, freeze: 0, grinch: 0 };
+  const boostersUnlocked = { rocket: false, freeze: false, grinch: false };
+  for (const kind of BOOSTER_KINDS) {
+    boosters[kind] = count(stock[kind], 0);
+    boostersUnlocked[kind] = unlocked[kind] === true;
+  }
   const savedDaily = asRecord(data.dailyReward);
   const streakDay = count(savedDaily.day, 0);
   const savedClaimDay = savedDaily.lastClaimDay;
@@ -175,6 +189,8 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     },
     wheel: { day: day < 0 ? null : day, spinsUsed: day < 0 ? 0 : count(wheel.spinsUsed, 0) },
     dailyReward: { lastClaimDay, day: lastClaimDay === null ? 0 : streakDay },
+    boosters,
+    boostersUnlocked,
     milestonesClaimed: Math.min(Math.floor(firstClearRewarded.length / milestones.span), count(data.milestonesClaimed, 0)),
   };
 }

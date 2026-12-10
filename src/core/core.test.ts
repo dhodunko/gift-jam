@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Axis, GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
 import type { ExitDef, GameState, GiftDef, LevelData, MoveResult } from "../shared/types";
-import { Board, createGame, solve } from "./index";
+import { Board, createGame, giftsOfColor, solve, solveFrom } from "./index";
 
 const { Red, Blue } = GiftColor;
 
@@ -357,5 +357,51 @@ describe("solver", () => {
     expect(createGame(complete).state().status).toBe(GameStatus.Won);
     expect(solve(complete, 0)).toEqual([]);
     expect(solve(level({ exits: [exit({ color: Blue })] }), 100)).toBeNull();
+  });
+});
+
+describe("booster board removals", () => {
+  it("clears visible gifts of a colour together, ignores legacy spawns and solves from the new board", () => {
+    const input = level({
+      grid: ["..", ".."],
+      gifts: [gift(1), gift(2, { x: 1 }), gift(3, { color: Blue, y: 1 })],
+      spawns: [{ gift: gift(4, { w: 2 }) }],
+      exits: [exit({ side: Side.Top, width: 2 }), exit({ id: 8, color: Blue, side: Side.Bottom })],
+    });
+    const board = new Board(input);
+    expect(giftsOfColor(board.initial, Red)).toEqual([1, 2]);
+    const { state, result } = board.removeGifts(board.initial, [2, 2, 1, 4, 90]);
+    expect(result.giftIds).toEqual([1, 2]);
+    expect(board.initial.gifts.every(gift => !gift.delivered)).toBe(true);
+    expect(state).toMatchObject({ moves: 0, remaining: [0, 1, 0, 0, 0] });
+    expect(giftsOfColor(state, Red)).toEqual([]);
+    const solution = solveFrom(board, state, 50);
+    expect(solution?.map(move => move.giftId)).toEqual([3]);
+
+    const game = createGame(input);
+    const events: GameEvent[] = [];
+    for (const event of [GameEvent.MoveApplied, GameEvent.StateChanged, GameEvent.LevelWon]) {
+      game.on(event, () => events.push(event));
+    }
+    game.removeGifts([1, 2]);
+    expect(game.apply({ giftId: 1, deliver: true }).blocked).toBe(true);
+    expect(game.removeGifts([1, 3, 4]).giftIds).toEqual([3]);
+    expect(game.state()).toMatchObject({ status: GameStatus.Won, moves: 0 });
+    expect(game.removeGifts([4]).giftIds).toEqual([]);
+    expect(events).toEqual([GameEvent.StateChanged, GameEvent.MoveApplied, GameEvent.StateChanged, GameEvent.LevelWon]);
+  });
+
+  it("loses when the remaining gift has no legal move and cannot revive with time", () => {
+    const game = createGame(level({
+      grid: [". ."], gifts: [gift(), gift(2, { color: Blue, x: 2 })],
+      exits: [exit({ side: Side.Left })], timeLimit: 20,
+    }));
+    const lost: GameStatus[] = [];
+    game.on(GameEvent.LevelLost, state => lost.push((state as GameState).status));
+    expect(game.removeGifts([1]).giftIds).toEqual([1]);
+    expect(game.isDeadlocked()).toBe(true);
+    game.addTime(30);
+    expect(game.state()).toMatchObject({ status: GameStatus.Lost, timeLeft: 20 });
+    expect(lost).toEqual([GameStatus.Lost]);
   });
 });

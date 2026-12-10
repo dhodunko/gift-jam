@@ -230,5 +230,12 @@
   "win.body": "Alle cadeaus zijn bezorgd.",
   "win.decorated": "Alle cadeaus zijn bezorgd.\n+{points}",
   "win.double": "Verdubbel beloning",
-  "win.title": "Level gehaald!"
+  "win.title": "Level gehaald!",
+  "booster.rocket": "Raket",
+  "booster.freeze": "Bevriezing",
+  "booster.grinch": "Grinch",
+  "booster.unlocked": "Nieuwe booster!",
+  "cheats.addBoosters": "+3 van elke booster",
+  "cheats.unlockBoosters": "Ontgrendel alle boosters",
+  "milestone.booster": "+{count} · {booster}"
 }

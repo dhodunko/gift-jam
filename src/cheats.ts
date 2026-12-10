@@ -4,7 +4,7 @@ import { getLocale, LANGUAGES, setLocale, t } from "./i18n";
 // Open: add ?cheats=1 to the URL once (remembered), or tap the top-left corner 5 times quickly.
 import type Phaser from "phaser";
 import economy from "./meta/economy.json";
-import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
+import { BOOSTER_KINDS, SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
 import type { LevelBackground } from "./scenes/levelBackground";
 
 const cheatText: typeof t = (key, params) => t(key, params, "uk");
@@ -166,6 +166,22 @@ function buildPanel(game: Phaser.Game, closePanel: () => void): HTMLDivElement {
     button(cheatText("shop.fullLives"), () => edit(s => { s.lives = economy.demoBalance.lives.max; })),
     button(cheatText("cheats.zeroLives"), () => edit(s => { s.lives = 0; })),
     button(cheatText("cheats.addTime"), () => edit(s => { s.timeStock = Number(s.timeStock ?? 0) + 5; })),
+    button(cheatText("cheats.addBoosters"), () => edit(s => {
+      const { boosters } = normalizeSave(s);
+      for (const kind of BOOSTER_KINDS) boosters[kind] = Math.min(Number.MAX_SAFE_INTEGER, boosters[kind] + 3);
+      s.boosters = boosters;
+    })),
+    button(cheatText("cheats.unlockBoosters"), () => edit(s => {
+      const { boosters, boostersUnlocked } = normalizeSave(s);
+      for (const kind of BOOSTER_KINDS) {
+        if (!boostersUnlocked[kind]) {
+          boosters[kind] = Math.min(Number.MAX_SAFE_INTEGER, boosters[kind] + economy.boosters.unlockGrant);
+          boostersUnlocked[kind] = true;
+        }
+      }
+      s.boosters = boosters;
+      s.boostersUnlocked = boostersUnlocked;
+    })),
     button(cheatText("cheats.resetWheel"), () => edit(s => { s.wheel = { day: null, spinsUsed: 0 }; })),
     button(cheatText("cheats.resetDaily"), () => edit(s => { delete s.dailyReward; })),
     button(cheatText("cheats.addMilestone"), () => edit(s => {

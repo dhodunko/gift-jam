@@ -38,7 +38,10 @@ finishSpin(spinId: number): boolean
 getDailyReward(): DailyReward
 claimDailyReward(): Reward | null
 getMilestoneProgress(): MilestoneProgress
-claimMilestone(): Reward | null
+claimMilestone(rng?: () => number): MilestoneReward | null
+getBoosters(): BoosterInventory
+useBooster(kind: BoosterKind): boolean
+grantBooster(kind: BoosterKind, n: number): void
 ```
 
 - Use `currentLevel()` for the menu's Play button and for picking the next level after a win. A null ID means the campaign is complete. `canPlay()` requires an unfinished campaign and at least one life. `beginAttempt` returns a session attempt ID on start or retry. Pass it to `finalizeLoss` once the player declines all continues, before opening another attempt. A failed or declined continue offer by itself leaves lives intact. Keep the supplied attempt ID with its scene. The legacy game entry point still accepts previously unlocked levels for the current map.
@@ -49,7 +52,8 @@ claimMilestone(): Reward | null
 - Use `wheelPrizes()` for the eight clockwise segments starting at twelve o’clock. Even indices grant coins and odd indices grant lives. Each segment has `{ coins, lives, weight }`. Call `spin(rng)` with a uniform sample function returning values in [0, 1). The returned zero-based index identifies the prize. Null means the spin was blocked or the sample was invalid. On acceptance, Meta saves the reward and UTC daily usage together before returning. Animate to the index, then call `finishSpin(spinId)` on completion or dismissal. Obtain `spinId` from `wheelState()`, which exposes `{ spinning, spinsLeft, spinId, prizeIndex }`. Finishing releases the animation lock. Reload clears the animation state and preserves the granted reward and usage limit.
 - `getDailyReward()` returns `{ day, canClaim, nextClaimAt, reward }`. `day` is 1–7 and stays on the claimed day until local midnight. `nextClaimAt` is the next eligible local midnight in epoch milliseconds when a prior claim blocks the current date. It is null when the reward is available or no eligible time can be calculated. An unclaimed calendar day or the end of day 7 starts the next claim at day 1. The `nowMs` clock passed to `createMeta` drives eligibility.
 - `getMilestoneProgress()` returns `{ cleared, nextMilestone, into, span, claimable, claimedCount }`. `cleared` counts distinct completed campaign levels. `nextMilestone` is the earliest unclaimed threshold (15 or 30), or null after both claims. `into` is progress toward that threshold, capped at `span` (15), and is zero after both claims. A single call to `claimMilestone()` claims one earned threshold.
-- Both claim methods return the configured `{ coins, lives, timeStock }` reward after applying it and saving claim progress with the balances. A blocked claim returns null. Lives respect the existing cap. The reward schedule and milestone prize live in `economy.json`.
+- Daily claims return `{ coins, lives, timeStock }`. Milestone claims return `{ coins, booster, boosterCount }` after saving the selected prize and claim progress together. An optional RNG supplies a uniform sample in [0, 1). Coins have weight 40 and each unlocked booster has weight 20. An ineligible claim returns null.
+- A valid attempt at or beyond a booster's configured level unlocks it and credits the starter stock once. Read `state().boostersUnlocked` before and after `beginAttempt` for unlock feedback. `getBoosters()` returns a detached inventory. Spending requires positive stock. Scenes check unlock flags before exposing controls. Grants change stock independently of unlock flags.
 
 ## Existing save and ads
 

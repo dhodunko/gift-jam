@@ -230,5 +230,12 @@
   "win.body": "Todos os presentes foram entregues.",
   "win.decorated": "Todos os presentes foram entregues.\n+{points}",
   "win.double": "Dobrar recompensa",
-  "win.title": "Nível concluído!"
+  "win.title": "Nível concluído!",
+  "booster.rocket": "Foguete",
+  "booster.freeze": "Congelamento",
+  "booster.grinch": "Grinch",
+  "booster.unlocked": "Novo reforço!",
+  "cheats.addBoosters": "+3 de cada reforço",
+  "cheats.unlockBoosters": "Desbloquear todos os reforços",
+  "milestone.booster": "+{count} · {booster}"
 }

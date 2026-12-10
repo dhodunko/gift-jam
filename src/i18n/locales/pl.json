@@ -230,5 +230,12 @@
   "win.body": "Wszystkie prezenty dostarczone.",
   "win.decorated": "Wszystkie prezenty dostarczone.\n+{points}",
   "win.double": "Podwój nagrodę",
-  "win.title": "Poziom ukończony!"
+  "win.title": "Poziom ukończony!",
+  "booster.rocket": "Rakieta",
+  "booster.freeze": "Zamrożenie",
+  "booster.grinch": "Grinch",
+  "booster.unlocked": "Nowe wzmocnienie!",
+  "cheats.addBoosters": "+3 każdego wzmocnienia",
+  "cheats.unlockBoosters": "Odblokuj wszystkie wzmocnienia",
+  "milestone.booster": "+{count} · {booster}"
 }

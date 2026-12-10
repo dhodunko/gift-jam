@@ -47,11 +47,16 @@ function actions(board: Board, state: GameState): Action[] {
 
 export function solve(level: LevelData, maxNodes: number): Move[] | null {
   const board = new Board(level);
-  if (board.initial.status === GameStatus.Won) return [];
+  return solveFrom(board, board.initial, maxNodes);
+}
+
+export function solveFrom(board: Board, start: GameState, maxNodes: number): Move[] | null {
+  if (start.status === GameStatus.Won) return [];
+  if (start.status !== GameStatus.Playing) return null;
   if (!Number.isFinite(maxNodes) || maxNodes < 1) return null;
 
-  const nodes: SearchNode[] = [{ state: board.initial, parent: -1, move: null }];
-  const visited: Record<string, boolean> = { [stateKey(board.initial)]: true };
+  const nodes: SearchNode[] = [{ state: start, parent: -1, move: null }];
+  const visited: Record<string, boolean> = { [stateKey(start)]: true };
   const limit = Math.floor(maxNodes);
   for (let index = 0; index < nodes.length && index < limit; index++) {
     const { state } = nodes[index];

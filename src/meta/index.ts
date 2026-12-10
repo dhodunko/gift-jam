@@ -4,6 +4,7 @@ import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import menu from "./menu.json";
 import {
+  BOOSTER_KINDS,
   INTERSTITIAL_KEY,
   INTERSTITIAL_PROMPT_KEY,
   SAVE_KEY,
@@ -16,9 +17,10 @@ import {
   writeRecord,
   writeSave,
 } from "./storage";
-import type { InterstitialRecord, MetaSaveData, SaveStore } from "./storage";
+import type { BoosterInventory, BoosterKind, InterstitialRecord, MetaSaveData, SaveStore } from "./storage";
 
-export type { MetaSaveData, SaveStore } from "./storage";
+export { BOOSTER_KINDS } from "./storage";
+export type { BoosterInventory, BoosterKind, MetaSaveData, SaveStore } from "./storage";
 
 export interface ShopItem {
   id: string;
@@ -130,6 +132,12 @@ export interface Reward {
   timeStock: number;
 }
 
+export interface MilestoneReward {
+  coins: number;
+  booster: BoosterKind | null;
+  boosterCount: number;
+}
+
 export interface DailyReward {
   day: number;
   canClaim: boolean;
@@ -179,7 +187,10 @@ export interface MenuMeta extends Meta {
   getDailyReward(): DailyReward;
   claimDailyReward(): Reward | null;
   getMilestoneProgress(): MilestoneProgress;
-  claimMilestone(): Reward | null;
+  claimMilestone(rng?: () => number): MilestoneReward | null;
+  getBoosters(): BoosterInventory;
+  useBooster(kind: BoosterKind): boolean;
+  grantBooster(kind: BoosterKind, n: number): void;
 }
 
 interface Attempt {
@@ -238,6 +249,7 @@ class OfflineMeta implements MenuMeta {
   private pendingLossAd: number | null = null;
   private spinId = 0;
   private selectingPrize = false;
+  private selectingMilestone = false;
   private activeSpin: WheelSpin | null = null;
 
   constructor(private readonly store: SaveStore, private readonly nowMs: () => number) {
@@ -271,6 +283,8 @@ class OfflineMeta implements MenuMeta {
       profile: { ...this.save.profile },
       wheel: { ...this.save.wheel },
       dailyReward: { ...this.save.dailyReward },
+      boosters: this.getBoosters(),
+      boostersUnlocked: { ...this.save.boostersUnlocked },
     };
   }
 
@@ -314,7 +328,32 @@ class OfflineMeta implements MenuMeta {
       rewardedDoubleUsed: false,
       interstitialShown: false,
     };
+    let unlocked = false;
+    for (const kind of BOOSTER_KINDS) {
+      if (this.save.boostersUnlocked[kind] || levelId < economy.boosters.unlockLevels[kind]) continue;
+      this.save.boostersUnlocked[kind] = true;
+      this.creditBooster(kind, economy.boosters.unlockGrant);
+      unlocked = true;
+    }
+    if (unlocked) this.persistSave();
     return this.attempt.id;
+  }
+
+  getBoosters(): BoosterInventory {
+    return { ...this.save.boosters };
+  }
+
+  useBooster(kind: BoosterKind): boolean {
+    if (this.save.boosters[kind] === 0) return false;
+    this.save.boosters[kind]--;
+    this.persistSave();
+    return true;
+  }
+
+  grantBooster(kind: BoosterKind, n: number): void {
+    if (!Number.isSafeInteger(n) || n <= 0) return;
+    this.creditBooster(kind, n);
+    this.persistSave();
   }
 
   finalizeLoss(attemptId: number): boolean {
@@ -591,11 +630,26 @@ class OfflineMeta implements MenuMeta {
     };
   }
 
-  claimMilestone(): Reward | null {
-    if (!this.getMilestoneProgress().claimable) return null;
-    const reward = { ...milestones.reward };
+  claimMilestone(rng: () => number = Math.random): MilestoneReward | null {
+    if (this.selectingMilestone || !this.getMilestoneProgress().claimable) return null;
+    const unlocked = BOOSTER_KINDS.filter(kind => this.save.boostersUnlocked[kind]);
+    let booster: BoosterKind | null = null;
+    if (unlocked.length) {
+      this.selectingMilestone = true;
+      let sample: number;
+      try { sample = rng(); }
+      finally { this.selectingMilestone = false; }
+      if (!Number.isFinite(sample) || sample < 0 || sample >= 1) return null;
+      const total = milestones.coinWeight + unlocked.length * milestones.boosterWeight;
+      const roll = sample * total;
+      if (roll >= milestones.coinWeight) {
+        booster = unlocked[Math.min(unlocked.length - 1, Math.floor((roll - milestones.coinWeight) / milestones.boosterWeight))];
+      }
+    }
+    const reward = { coins: booster ? 0 : milestones.coins, booster, boosterCount: booster ? milestones.boosterCount : 0 };
     this.save.milestonesClaimed++;
-    this.creditReward(reward);
+    if (booster) this.creditBooster(booster, reward.boosterCount);
+    else this.creditCoins(reward.coins);
     this.persistSave();
     return reward;
   }
@@ -686,6 +740,10 @@ class OfflineMeta implements MenuMeta {
 
   private creditCoins(amount: number): void {
     this.save.coins = Math.min(Number.MAX_SAFE_INTEGER, this.save.coins + amount);
+  }
+
+  private creditBooster(kind: BoosterKind, n: number): void {
+    this.save.boosters[kind] = Math.min(Number.MAX_SAFE_INTEGER, this.save.boosters[kind] + n);
   }
 
   private creditReward(reward: Reward): void {

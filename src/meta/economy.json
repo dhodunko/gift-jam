@@ -18,7 +18,7 @@
       { "coins": 0, "lives": 2, "timeStock": 0 },
       { "coins": 500, "lives": 0, "timeStock": 2 }
     ],
-    "milestones": { "span": 15, "reward": { "coins": 0, "lives": 1, "timeStock": 2 } },
+    "milestones": { "span": 15, "coins": 300, "coinWeight": 40, "boosterCount": 1, "boosterWeight": 20 },
     "wheel": {
       "dailyLimit": 1,
       "prizes": [
@@ -33,6 +33,7 @@
       ]
     }
   },
+  "boosters": { "unlockLevels": { "rocket": 5, "freeze": 9, "grinch": 13 }, "unlockGrant": 2, "freezeSeconds": 5 },
   "time": { "cost": 100, "seconds": 30 },
   "interstitial": { "firstLevel": 6, "lossFirstLevel": 18, "levelGap": 3, "intervalMs": 180000 },
   "shop": [

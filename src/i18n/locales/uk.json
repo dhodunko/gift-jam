@@ -230,5 +230,12 @@
   "win.body": "Усі подарунки доставлено.",
   "win.decorated": "Усі подарунки доставлено.\n+{points}",
   "win.double": "Подвоїти нагороду",
-  "win.title": "Рівень пройдено!"
+  "win.title": "Рівень пройдено!",
+  "booster.rocket": "Ракета",
+  "booster.freeze": "Заморозка",
+  "booster.grinch": "Ґрінч",
+  "booster.unlocked": "Новий бустер!",
+  "cheats.addBoosters": "+3 кожного бустера",
+  "cheats.unlockBoosters": "Відкрити всі бустери",
+  "milestone.booster": "+{count} · {booster}"
 }
