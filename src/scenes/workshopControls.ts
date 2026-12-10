@@ -1,0 +1,115 @@
+import Phaser from "phaser";
+import { label, sprite } from "./presentation";
+
+export const WORKSHOP_INK = "#552b2c";
+const CREAM = 0xffe5af;
+const RED = 0xa4373c;
+const BROWN = 0x985837;
+
+type Icon = "play" | "coin" | "gear" | "left" | "right" | "lock";
+
+export function paintPill(
+  face: Phaser.GameObjects.Graphics, x: number, y: number, width: number, height: number,
+  style: "cream" | "red" | "locked" = "cream", focused = false,
+): void {
+  const left = x - width / 2;
+  const top = y - height / 2;
+  const radius = height / 2;
+  const red = style === "red";
+  const locked = style === "locked";
+  face.fillStyle(0x753c2b, 0.36).fillRoundedRect(left, top + 4, width, height, radius);
+  face.fillStyle(red ? RED : locked ? 0xd9b58f : CREAM).fillRoundedRect(left, top, width, height, radius);
+  face.lineStyle(focused ? 3 : 1.6, focused ? 0xfffbeb : red ? 0x7e292c : BROWN)
+    .strokeRoundedRect(left, top, width, height, radius);
+  face.lineStyle(1, red ? 0xf99079 : 0xfff4d5, 0.75)
+    .strokeRoundedRect(left + 3, top + 3, width - 6, height - 6, radius - 3);
+}
+
+export function drawIcon(g: Phaser.GameObjects.Graphics, icon: Icon, x: number, y: number, color: number): void {
+  g.fillStyle(color).lineStyle(3, color);
+  switch (icon) {
+    case "play":
+      g.fillTriangle(x - 6, y - 9, x - 6, y + 9, x + 9, y);
+      break;
+    case "coin":
+      g.fillStyle(0xffce6d).fillCircle(x, y, 10).lineStyle(1.5, 0xa66535).strokeCircle(x, y, 9);
+      g.fillStyle(0xa66535).fillPoints([{ x, y: y - 5 }, { x: x + 5, y }, { x, y: y + 5 }, { x: x - 5, y }], true);
+      break;
+    case "gear":
+      for (let index = 0; index < 8; index++) {
+        const angle = index * Math.PI / 4;
+        g.lineBetween(x + Math.cos(angle) * 7, y + Math.sin(angle) * 7,
+          x + Math.cos(angle) * 11, y + Math.sin(angle) * 11);
+      }
+      g.lineStyle(4, color).strokeCircle(x, y, 6.5);
+      break;
+    case "left":
+    case "right": {
+      const direction = icon === "left" ? -1 : 1;
+      g.lineBetween(x - direction * 4, y - 7, x + direction * 4, y);
+      g.lineBetween(x + direction * 4, y, x - direction * 4, y + 7);
+      break;
+    }
+    case "lock":
+      g.lineStyle(1.7, color).strokeRoundedRect(x - 3.5, y - 6, 7, 8, 3);
+      g.fillRoundedRect(x - 5.5, y - 2, 11, 8, 2);
+      break;
+  }
+}
+
+export function workshopButton(
+  scene: Phaser.Scene, x: number, y: number, width: number, height: number, caption: string,
+  options: { icon?: Icon; style?: "cream" | "red" | "locked"; run?: () => void; fontSize?: number },
+): Phaser.GameObjects.Text {
+  const { icon, run, style = run ? "cream" : "locked", fontSize = 19 } = options;
+  const face = scene.add.graphics();
+  const textX = caption && icon ? x + 12 : x;
+  const red = style === "red";
+  const view = label(scene, textX, y, caption, fontSize, red ? "#fff4db" : WORKSHOP_INK);
+  const paint = (focused: boolean) => {
+    face.clear();
+    paintPill(face, x, y, width, height, style, focused);
+    if (icon) {
+      const iconX = caption ? textX - view.width / 2 - 17 : x;
+      drawIcon(face, icon, iconX, y, red ? 0xfff4db : run ? 0x863832 : 0x936d58);
+    }
+  };
+
+  paint(false);
+  view.once(Phaser.GameObjects.Events.DESTROY, () => { if (face.scene) face.destroy(); });
+  if (run) {
+    const hitX = x - textX + (view.width - width) / 2;
+    const hitY = (view.height - height) / 2;
+    if (width === height) {
+      view.setInteractive(new Phaser.Geom.Circle(hitX + width / 2, hitY + height / 2, width / 2), Phaser.Geom.Circle.Contains);
+    } else {
+      view.setInteractive(new Phaser.Geom.Rectangle(hitX, hitY, width, height), Phaser.Geom.Rectangle.Contains);
+    }
+    if (view.input) view.input.cursor = "pointer";
+    let pressed: number | undefined;
+    view.on("pointerover", () => paint(true));
+    view.on("pointerdown", (pointer: Phaser.Input.Pointer) => { if (pointer.primaryDown) pressed = pointer.id; });
+    view.on("pointerout", () => { pressed = undefined; paint(false); });
+    view.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+      if (pressed !== pointer.id) return;
+      pressed = undefined;
+      if (!pointer.wasCanceled) run();
+    });
+    view.on("activate", run);
+    view.on("keyboard-focus", paint);
+  }
+  return view;
+}
+
+export function workshopLogo(scene: Phaser.Scene, x: number, y: number, width: number): Phaser.GameObjects.Container {
+  const logo = scene.add.container(x, y);
+  if (scene.textures.exists("workshop") && scene.textures.get("workshop").has("logo")) {
+    const image = sprite(scene, "logo", 0, 0);
+    logo.add(image.setScale(width / image.width));
+  } else {
+    const face = scene.add.graphics();
+    paintPill(face, 0, 0, width - 14, width * 0.31);
+    logo.add([face, label(scene, 0, 0, "Gift Jam", 52, "#96343a")]);
+  }
+  return logo;
+}
