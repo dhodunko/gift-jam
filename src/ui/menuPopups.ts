@@ -70,7 +70,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
   let tween: Phaser.Tweens.Tween | undefined;
   const popup = showModal(scene, {
     title: "Колесо фортуни",
-    body: `Безкоштовні обертання сьогодні · ${options.spinsLeft}`,
+    body: "Одне безкоштовне обертання на день",
     content: {
       height: 300,
       draw(root, top) {

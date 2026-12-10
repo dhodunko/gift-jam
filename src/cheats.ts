@@ -127,7 +127,9 @@ export function installCheats(): void {
     const toggle = document.createElement("button");
     toggle.textContent = "🛠";
     toggle.setAttribute("aria-label", "Чіти");
-    toggle.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9998;width:40px;height:40px;border-radius:20px;border:0;background:rgba(40,24,16,.55);font-size:20px";
+    toggle.style.cssText = "position:fixed;left:6px;top:58%;z-index:9998;width:40px;height:40px;border-radius:20px;border:0;background:rgba(40,24,16,.55);font-size:20px";
+    // Keep taps on the button away from the game canvas underneath.
+    for (const type of ["pointerdown", "pointerup", "touchstart", "touchend"]) toggle.addEventListener(type, e => e.stopPropagation());
     toggle.addEventListener("click", open);
     document.body.append(toggle);
   }
