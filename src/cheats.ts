@@ -86,7 +86,7 @@ function buildPanel(): HTMLDivElement {
     button("Перейти на рівень", () => jumpTo(Number(levelInput.value))),
     button("Відкрити всі рівні", () => jumpTo(LAST)),
     button("Пройти всі 30", () => jumpTo(LAST + 1)),
-    button("+1000 монет", () => edit(s => { s.coins = Number(s.coins ?? 0) + 1000; })),
+    button("+1000 монет", () => edit(s => { s.coins = Number(s.coins ?? economy.initial.coins) + 1000; })),
     button("Монети = 0", () => edit(s => { s.coins = 0; })),
     button("Повні життя", () => edit(s => { s.lives = economy.demoBalance.lives.max; })),
     button("Життя = 0", () => edit(s => { s.lives = 0; })),
