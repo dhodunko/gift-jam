@@ -26,6 +26,17 @@ open Issues `[To:<YourArea>]` → open PRs touching your folder. Then do ONE bou
 - Phaser lives in its own chunk (vite manualChunks) — keep it that way for caching.
 - Pause FX and the timer when the tab is hidden.
 
+## Unity-portability (we may port this game to Unity later with minimal effort)
+- `src/core` and `src/levels` are plain TypeScript: no Phaser, no DOM, no `window`, no async; only
+  classes, enums, arrays and plain objects that map 1:1 to C# (no union-type tricks, no closures as state,
+  no `any`, integer grid coordinates, explicit seeded RNG).
+- All content is data: levels, economy numbers, shop items, monetization rules live in JSON,
+  read by both the web build and a future Unity build.
+- Rendering, input, audio and VFX live only in `src/scenes` / `src/ui` and talk to Core through
+  commands and events (same shape as a C# event bus).
+- Art and audio are exported as standalone files (PNG/WebP sprites, MP3/OGG), not drawn only in code,
+  so they can be imported into Unity.
+
 ## Areas
 | Id | Owns | Folder |
 |---|---|---|
