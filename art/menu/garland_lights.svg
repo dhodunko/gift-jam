@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="490" viewBox="95 249 200 245" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<radialGradient id="halo">
+<stop stop-color="#fff6ae" stop-opacity=".95"/>
+<stop offset=".44" stop-color="#ffc868" stop-opacity=".55"/>
+<stop offset="1" stop-color="#ffcf79" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<circle cx="180.75" cy="261.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="180.75" cy="261.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="185.5" cy="266.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="185.5" cy="266.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="190.25" cy="269.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="190.25" cy="269.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="270.0" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="270.0" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="199.75" cy="268.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="199.75" cy="268.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="204.5" cy="265.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="204.5" cy="265.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="209.25" cy="259.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="209.25" cy="259.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="162.75" cy="311.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="162.75" cy="311.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="173.5" cy="316.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="173.5" cy="316.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="184.25" cy="319.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="184.25" cy="319.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="320.0" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="320.0" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="205.75" cy="318.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="205.75" cy="318.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="216.5" cy="315.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="216.5" cy="315.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="227.25" cy="309.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="227.25" cy="309.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="147.0" cy="368.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="147.0" cy="368.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="163.0" cy="373.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="163.0" cy="373.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="179.0" cy="376.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="179.0" cy="376.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="377.0" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="377.0" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="211.0" cy="375.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="211.0" cy="375.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="227.0" cy="372.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="227.0" cy="372.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="243.0" cy="366.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="243.0" cy="366.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="133.5" cy="425.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="133.5" cy="425.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="154.0" cy="430.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="154.0" cy="430.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="174.5" cy="433.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="174.5" cy="433.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="434.0" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="434.0" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="215.5" cy="432.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="215.5" cy="432.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="236.0" cy="429.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="236.0" cy="429.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="256.5" cy="423.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="256.5" cy="423.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="122.25" cy="476.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="122.25" cy="476.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="146.5" cy="481.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="146.5" cy="481.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="170.75" cy="484.1875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="170.75" cy="484.1875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="485.0" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="195.0" cy="485.0" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="219.25" cy="483.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="219.25" cy="483.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="243.5" cy="480.25" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="243.5" cy="480.25" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+<circle cx="267.75" cy="474.6875" r="6" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<circle cx="267.75" cy="474.6875" r="2" fill="#fff3b3" stroke="none" stroke-width="1"/>
+</svg>

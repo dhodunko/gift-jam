@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="19 357 36 36" stroke-linecap="round" stroke-linejoin="round">
+<g transform="translate(37 355)">
+<g transform="translate(0 20) scale(0.92)">
+<circle cx="0" cy="0" r="15" fill="#fff0ce" stroke="#56333a" stroke-width="1.8"/>
+<g transform="rotate(0)">
+<path d="M0 0L0 -13A13 13 0 0 1 11.26 -6.5Z" fill="#bc5354" stroke="#fff0ce" stroke-width="0.8" />
+</g>
+<g transform="rotate(60)">
+<path d="M0 0L0 -13A13 13 0 0 1 11.26 -6.5Z" fill="#e4af58" stroke="#fff0ce" stroke-width="0.8" />
+</g>
+<g transform="rotate(120)">
+<path d="M0 0L0 -13A13 13 0 0 1 11.26 -6.5Z" fill="#538477" stroke="#fff0ce" stroke-width="0.8" />
+</g>
+<g transform="rotate(180)">
+<path d="M0 0L0 -13A13 13 0 0 1 11.26 -6.5Z" fill="#bc5354" stroke="#fff0ce" stroke-width="0.8" />
+</g>
+<g transform="rotate(240)">
+<path d="M0 0L0 -13A13 13 0 0 1 11.26 -6.5Z" fill="#e4af58" stroke="#fff0ce" stroke-width="0.8" />
+</g>
+<g transform="rotate(300)">
+<path d="M0 0L0 -13A13 13 0 0 1 11.26 -6.5Z" fill="#538477" stroke="#fff0ce" stroke-width="0.8" />
+</g>
+<circle cx="0" cy="0" r="3" fill="#f5c369" stroke="#56333a" stroke-width="1"/>
+<path d="M-3 -17H3L0 -10Z" fill="#56333a" stroke="none" stroke-width="1" />
+</g>
+</g>
+</svg>

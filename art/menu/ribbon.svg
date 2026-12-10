@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="382" height="58" viewBox="100 540 191 29" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="red" x2="0" y2="1" gradientUnits="objectBoundingBox">
+<stop offset="0.000" stop-color="#cf6461"/>
+<stop offset="1.000" stop-color="#a73849"/>
+</linearGradient>
+</defs>
+<path d="M102 546l19 2h148l20 -2 -6 10 6 10 -24 -2H123l-21 2 7 -10Z" fill="#943847" stroke="#56333a" stroke-width="1.4" />
+<rect x="114" y="542" width="162" height="23" rx="5" fill="url(#red)" stroke="#56333a" stroke-width="1.3"/>
+<text x="195" y="558" text-anchor="middle" font-family="Verdana, DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#fff0ce">Ялинку прикрашено!</text>
+</svg>
