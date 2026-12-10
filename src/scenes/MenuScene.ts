@@ -4,7 +4,10 @@ import { CoinPurchaseResult, type MenuShopItem } from "../meta";
 import economy from "../meta/economy.json";
 import { avatarFrame, MENU_ATLAS, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
 import { showModal } from "../ui/modal";
+import { preloadDialogAtlas } from "../ui/dialogButtons";
 import { HEIGHT } from "./geometry";
+import { prepareBoardTextures, prepareTable } from "./boardView";
+import { playLevel } from "./playLevel";
 import { addMenuTree, FURNITURE_ATLAS, menuArt } from "./menuTree";
 import { scenePorts } from "./ports";
 import { keyboardButtons, label } from "./presentation";
@@ -44,6 +47,23 @@ type MenuControl = (x: number, y: number, w: number, h: number, action: () => vo
 
 export class MenuScene extends Phaser.Scene {
   constructor() { super("Menu"); }
+
+  preload(): void {
+    const assets = `${import.meta.env.BASE_URL}assets/`;
+    preloadDialogAtlas(this);
+    const current = scenePorts().meta.currentLevel();
+    if (current !== null) {
+      const { level } = playLevel(current);
+      prepareTable(this, level);
+      prepareBoardTextures(this, level);
+    }
+    if (this.textures.exists(FURNITURE_ATLAS)) return;
+    const { stage, points } = scenePorts().meta.decoration();
+    const preview = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get("decor")) : 0;
+    if (Math.max(stage, preview || 0) >= treeStage || points >= treeStage * pointsPerStage) {
+      this.load.atlas(FURNITURE_ATLAS, `${assets}furniture.png`, `${assets}furniture.json`);
+    }
+  }
 
   create(entry: MenuEntry = {}): void {
     const { meta, ui } = scenePorts();

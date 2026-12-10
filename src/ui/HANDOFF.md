@@ -25,7 +25,7 @@ Keep the owning scene and its clock running while gameplay is paused. Gate board
 
 Main Menu uses `menuPopups.ts` for the profile, priced shop and wheel with the menu atlas. Pass the saved reduce-motion flag after the shop status message. The shop ranks coin packs by coins per USD cent and clips the scrollable list. Menu owns the Meta transaction callbacks. Meta grants the wheel reward when the spin is accepted. The wheel calls its finish callback after the animation or during teardown so Menu can release the spin lock.
 
-Decision #21 uses `dialogButtons.ts` for modal buttons. Pass an explicit `tone` when visual intent differs from the default positive primary and neutral secondary actions. `primary` still sets initial keyboard focus. Boot queues the dialog atlas only when both public files are present. WebGL uses atlas nine-slices at half scale with 32/32/32/40 texture-pixel slice margins. Canvas and missing button frames use drawn backgrounds. Corner and mascot frames appear when available.
+Decision #21 uses `dialogButtons.ts` for modal buttons. Pass an explicit `tone` when visual intent differs from the default positive primary and neutral secondary actions. `primary` still sets initial keyboard focus. Menu and the debug map queue the dialog atlas only when both public files are present and the atlas is uncached. WebGL uses atlas nine-slices at half scale with 32/32/32/40 texture-pixel slice margins. Canvas and missing button frames use drawn backgrounds. Corner and mascot frames appear when available.
 
 ```ts
 modal = ui.showAdConfirm(this, "time", () => {

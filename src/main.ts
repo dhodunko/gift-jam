@@ -32,7 +32,7 @@ configureScenes({
 const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
 const renderScale = selectRenderScale(window.devicePixelRatio, hardwareConcurrency, deviceMemory);
 
-new Phaser.Game({
+const game = new Phaser.Game({
   audio: { noAudio: true },
   type: Phaser.AUTO,
   parent: "game",
@@ -47,4 +47,4 @@ new Phaser.Game({
   scene: [BootScene, MenuScene, LevelMapScene, GameScene],
 });
 
-installCheats();
+installCheats(game);

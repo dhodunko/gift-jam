@@ -1,3 +1,4 @@
+import { preloadDialogAtlas } from "../ui/dialogButtons";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { addWorkshopBackground } from "./background";
@@ -42,6 +43,8 @@ function drawStar(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
 
 export class LevelMapScene extends Phaser.Scene {
   constructor() { super("LevelMap"); }
+
+  preload(): void { preloadDialogAtlas(this); }
 
   create(data: { levelId?: number } = {}): void {
     const { meta, ui } = scenePorts();

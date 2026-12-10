@@ -36,3 +36,11 @@ Integration verification passed 131 tests, the production build and a Node-based
 On Node 22, all 158 tests and the production build passed. A Node-based Phaser Canvas smoke run covered purchases, wheel lock and visibility suspension, leaderboard paging, launching and clearing a level, decoration reveal, stored time, depleted lives, refill, campaign completion and save reload. First-clear points fly from Play to the decoration button. Each tap places one funded stage. Reduced motion uses fades, and star sparkles share a pool capped at 48 live particles. Phone touch, WebGL rendering and frame rate still need device verification.
 
 Stages 5–8 add the armchair, fireplace, gifts and shelf lamp from the furniture atlas. Menu controls slide off screen during placement and fade for reduced motion. The 30 first clears fund stage 6. Use the decoration cheats to inspect stages 7 and 8. Fireplace embers share a second emitter capped at 16, for 64 live menu particles across both emitters.
+
+## Level startup and frame timing
+
+Boot loads the shared menu, workshop and parcel atlases and warms belt, parcel, selection and HUD textures for the current and next level while the loading bar is visible. Audio stays gesture-unlocked. Menu loads furniture once progress or the debug preview can show it. Menu and the debug map load the shared dialog atlas. The three-entry board table cache warms the current and next grids at Boot, then warms the active campaign grid and its board textures in Menu before Play. Opening an uncached grid directly from the debug map can still bake its table on entry.
+
+Each attempt gets fresh Core state and reuses the level data and preview rules. Reachability still runs at pickup. Game uses a 120 ms reveal unless reduced motion is enabled. The mascot, tree and ambient snow are added after the first render. Game's four particle pools have a combined live cap of 200. Any active WebGL glow still uses Phaser's shader.
+
+Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for average FPS and the worst frame over the last 120 rendered frames. With cheats enabled, the console reports scene init through first render for each accepted attempt.
