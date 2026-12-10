@@ -58,7 +58,8 @@ function validateExit(grid: string[], exit: ExitDef, errors: string[]): void {
   const horizontal = side === Side.Left || side === Side.Right;
   const lanes = horizontal ? grid.length : grid[0].length;
   const depth = horizontal ? grid[0].length : grid.length;
-  if ((width !== 1 && width !== 2) || !Number.isInteger(offset) || offset < 0 || offset + width > lanes) {
+  if (!Number.isInteger(width) || width < 1 || width > 3 ||
+      !Number.isInteger(offset) || offset < 0 || offset + width > lanes) {
     errors.push(`Exit ${id} has an invalid span`);
     return;
   }

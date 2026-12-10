@@ -13,7 +13,21 @@
       "x": 1,
       "y": 1,
       "w": 2,
-      "h": 2
+      "h": 2,
+      "cells": [
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 0
+        }
+      ]
     },
     {
       "id": 2,
@@ -38,14 +52,22 @@
       "y": 1,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": 5,
+      "color": 0,
+      "x": 0,
+      "y": 1,
+      "w": 1,
+      "h": 2
     }
   ],
   "exits": [
     {
       "id": 1,
       "color": 1,
-      "side": 0,
-      "offset": 2,
+      "side": 1,
+      "offset": 1,
       "width": 2
     },
     {
@@ -58,8 +80,8 @@
     {
       "id": 3,
       "color": 3,
-      "side": 1,
-      "offset": 2,
+      "side": 2,
+      "offset": 3,
       "width": 1
     },
     {
@@ -68,9 +90,16 @@
       "side": 2,
       "offset": 2,
       "width": 1
+    },
+    {
+      "id": 5,
+      "color": 0,
+      "side": 0,
+      "offset": 3,
+      "width": 1
     }
   ],
-  "timeLimit": 55,
+  "timeLimit": 64,
   "solution": [
     {
       "giftId": 2,
@@ -79,13 +108,9 @@
     {
       "giftId": 1,
       "to": {
-        "x": 0,
-        "y": 1
+        "x": 1,
+        "y": 0
       }
-    },
-    {
-      "giftId": 3,
-      "deliver": true
     },
     {
       "giftId": 4,
@@ -93,6 +118,14 @@
     },
     {
       "giftId": 1,
+      "deliver": true
+    },
+    {
+      "giftId": 3,
+      "deliver": true
+    },
+    {
+      "giftId": 5,
       "deliver": true
     }
   ]

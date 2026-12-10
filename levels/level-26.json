@@ -15,7 +15,21 @@
       "y": 1,
       "w": 2,
       "h": 2,
-      "axis": 1
+      "axis": 1,
+      "cells": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ]
     },
     {
       "id": 2,
@@ -65,6 +79,14 @@
       "y": 3,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": 8,
+      "color": 2,
+      "x": 2,
+      "y": 2,
+      "w": 1,
+      "h": 1
     }
   ],
   "exits": [
@@ -102,23 +124,9 @@
       "side": 3,
       "offset": 3,
       "width": 1
-    },
-    {
-      "id": 6,
-      "color": 1,
-      "side": 0,
-      "offset": 1,
-      "width": 1
-    },
-    {
-      "id": 7,
-      "color": 2,
-      "side": 0,
-      "offset": 2,
-      "width": 1
     }
   ],
-  "timeLimit": 82,
+  "timeLimit": 91,
   "solution": [
     {
       "giftId": 4,
@@ -134,6 +142,10 @@
     },
     {
       "giftId": 1,
+      "deliver": true
+    },
+    {
+      "giftId": 8,
       "deliver": true
     },
     {
@@ -168,7 +180,7 @@
       },
       {
         "color": 2,
-        "count": 3
+        "count": 4
       },
       {
         "color": 3,
@@ -182,7 +194,7 @@
     "spawns": [
       {
         "gift": {
-          "id": 8,
+          "id": 9,
           "color": 0,
           "x": 0,
           "y": 3,
@@ -192,7 +204,7 @@
       },
       {
         "gift": {
-          "id": 9,
+          "id": 10,
           "color": 2,
           "x": 0,
           "y": 2,
@@ -202,7 +214,7 @@
         }
       }
     ],
-    "timeLimit": 100,
+    "timeLimit": 109,
     "solution": [
       {
         "giftId": 4,
@@ -213,7 +225,7 @@
         "deliver": true
       },
       {
-        "giftId": 8,
+        "giftId": 9,
         "deliver": true
       },
       {
@@ -221,11 +233,15 @@
         "deliver": true
       },
       {
-        "giftId": 9,
+        "giftId": 10,
         "deliver": true
       },
       {
         "giftId": 1,
+        "deliver": true
+      },
+      {
+        "giftId": 8,
         "deliver": true
       },
       {

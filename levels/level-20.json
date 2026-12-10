@@ -37,7 +37,7 @@
       "color": 3,
       "x": 2,
       "y": 2,
-      "w": 1,
+      "w": 2,
       "h": 1
     },
     {
@@ -107,30 +107,30 @@
       "side": 3,
       "offset": 3,
       "width": 1
-    },
-    {
-      "id": 7,
-      "color": 1,
-      "side": 3,
-      "offset": 1,
-      "width": 1
     }
   ],
-  "timeLimit": 91,
+  "timeLimit": 100,
   "solution": [
     {
-      "giftId": 3,
+      "giftId": 6,
       "to": {
-        "x": 0,
-        "y": 2
+        "x": 2,
+        "y": 0
       }
     },
     {
       "giftId": 7,
-      "deliver": true
+      "to": {
+        "x": 1,
+        "y": 0
+      }
     },
     {
       "giftId": 3,
+      "deliver": true
+    },
+    {
+      "giftId": 7,
       "deliver": true
     },
     {

@@ -3,24 +3,46 @@
   "name": "Під дзвіночком",
   "grid": [
     ".....",
-    "..#..",
     ".....",
-    "....."
+    ".....",
+    "...#."
   ],
   "gifts": [
     {
       "id": 1,
       "color": 1,
-      "x": 3,
-      "y": 2,
-      "w": 2,
-      "h": 2
+      "x": 0,
+      "y": 0,
+      "w": 3,
+      "h": 3,
+      "cells": [
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 2
+        }
+      ]
     },
     {
       "id": 2,
       "color": 2,
-      "x": 0,
-      "y": 1,
+      "x": 4,
+      "y": 0,
       "w": 1,
       "h": 2
     },
@@ -35,9 +57,9 @@
     {
       "id": 4,
       "color": 4,
-      "x": 1,
-      "y": 1,
-      "w": 1,
+      "x": 3,
+      "y": 2,
+      "w": 2,
       "h": 1
     },
     {
@@ -47,6 +69,22 @@
       "y": 2,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": 6,
+      "color": 2,
+      "x": 2,
+      "y": 3,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 7,
+      "color": 4,
+      "x": 2,
+      "y": 0,
+      "w": 2,
+      "h": 1
     }
   ],
   "exits": [
@@ -55,41 +93,41 @@
       "color": 1,
       "side": 3,
       "offset": 0,
-      "width": 2
+      "width": 3
     },
     {
       "id": 2,
       "color": 2,
       "side": 2,
-      "offset": 0,
+      "offset": 1,
       "width": 1
     },
     {
       "id": 3,
       "color": 3,
-      "side": 1,
-      "offset": 1,
-      "width": 2
+      "side": 0,
+      "offset": 0,
+      "width": 1
     },
     {
       "id": 4,
       "color": 4,
       "side": 1,
-      "offset": 3,
+      "offset": 0,
       "width": 1
     },
     {
       "id": 5,
       "color": 0,
-      "side": 0,
+      "side": 2,
       "offset": 2,
       "width": 1
     }
   ],
-  "timeLimit": 64,
+  "timeLimit": 82,
   "solution": [
     {
-      "giftId": 2,
+      "giftId": 1,
       "deliver": true
     },
     {
@@ -97,22 +135,30 @@
       "deliver": true
     },
     {
+      "giftId": 6,
+      "deliver": true
+    },
+    {
       "giftId": 5,
       "deliver": true
     },
     {
-      "giftId": 1,
+      "giftId": 4,
       "to": {
-        "x": 2,
-        "y": 2
+        "x": 0,
+        "y": 1
       }
     },
     {
-      "giftId": 4,
+      "giftId": 2,
       "deliver": true
     },
     {
-      "giftId": 1,
+      "giftId": 7,
+      "deliver": true
+    },
+    {
+      "giftId": 4,
       "deliver": true
     }
   ]

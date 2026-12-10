@@ -11,23 +11,23 @@
       "id": 1,
       "color": 3,
       "x": 0,
-      "y": 2,
-      "w": 2,
+      "y": 0,
+      "w": 4,
       "h": 1
     },
     {
       "id": 2,
       "color": 4,
       "x": 1,
-      "y": 0,
+      "y": 2,
       "w": 1,
       "h": 1
     },
     {
       "id": 3,
       "color": 0,
-      "x": 0,
-      "y": 0,
+      "x": 4,
+      "y": 1,
       "w": 1,
       "h": 1
     },
@@ -52,7 +52,7 @@
       "color": 3,
       "x": 3,
       "y": 2,
-      "w": 1,
+      "w": 2,
       "h": 1
     }
   ],
@@ -103,7 +103,7 @@
   "timeLimit": 73,
   "solution": [
     {
-      "giftId": 3,
+      "giftId": 1,
       "deliver": true
     },
     {
@@ -118,11 +118,11 @@
       }
     },
     {
-      "giftId": 1,
+      "giftId": 6,
       "deliver": true
     },
     {
-      "giftId": 6,
+      "giftId": 3,
       "deliver": true
     },
     {
