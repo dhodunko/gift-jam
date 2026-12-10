@@ -14,7 +14,9 @@ beginAttempt(levelId: number): number | null
 finalizeLoss(attemptId: number): boolean
 offerLossInterstitial(levelId: number, nowMs: number): boolean
 beginLossInterstitial(attemptId: number, nowMs: number): boolean
-clear(levelId: number): MenuClearReward
+clear(levelId: number, rating?: number): MenuClearReward
+getStars(levelId: number): number
+setStars(levelId: number, stars: number): void
 decoration(): DecorationProgress
 canPlaceDecoration(): boolean
 placeDecoration(): number | null
@@ -50,6 +52,7 @@ claimMilestone(): Reward | null
 
 ## Existing save and ads
 
+- `getStars` returns the best timed rating for a level, or 0 when none has been recorded, including legacy saves. `setStars` saves only improvements from 1 to 3. `bestStars` is separate from first-clear stars used by progression, the profile, and the leaderboard.
 - `gift-jam/save/v1` reconciles stars and first-clear IDs, derives missing historical decoration points and campaign completion, and fills missing menu fields. The decoration migration saves `earnedDecorationPoints` and `placedDecorationStage` on load. Legacy saves without a placed stage retain the tree previously shown for their point total. Points above the placed stage remain available for placement. The cheat panel writes both current decoration fields directly. Meta still accepts the previous cheat panel's `decorationPoints` override in migrated records. Future-version records are preserved.
 - Acquire browser storage in a try block and supply a session store if acquisition fails. Use one Meta instance per application. Denied or full storage leaves transaction results in memory. Attempt IDs and wheel animation IDs are local to that instance. Concurrent tabs have independent in-memory state.
 - Older v1 saves start the daily calendar at day 1 and keep all historical clears toward unclaimed milestones. The daily reset cheat clears claim history. The milestone add cheat marks up to 15 additional levels cleared. The milestone reset cheat clears milestone claims for replay. Resetting claim history preserves balances already awarded.

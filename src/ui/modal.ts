@@ -28,16 +28,16 @@ interface Action {
   staysOpen?: boolean;
   disabled?: boolean;
   checked?: boolean;
+  video?: boolean;
 }
 
 interface ModalOptions {
   title: string;
-  star?: boolean;
   close?: () => void;
   body?: string;
   footer?: string;
   badge?: { text: string; icon?: "coin" | "star" };
-  content?: { height: number; draw(root: Phaser.GameObjects.Container, top: number): void };
+  content?: { height: number; draw(root: Phaser.GameObjects.Container, top: number): void | (() => void) };
   resultCue?: boolean;
   elf?: DialogElf;
   actions: Action[];
@@ -104,18 +104,6 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const body = options.body ? popupText(scene, options.body, innerWidth, 17) : undefined;
   root.add(title);
   if (body) root.add(body);
-  const star = options.star ? scene.add.graphics() : undefined;
-  if (star) {
-    const points = Array.from({ length: 10 }, (_, i) => {
-      const angle = Math.PI * (i / 5 - 0.5);
-      const radius = i % 2 === 0 ? 22 : 10;
-      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
-    });
-    star.fillStyle(0xffd975).fillPoints(points, true)
-      .lineStyle(2, 0xb87118).strokePoints(points, true, true);
-    root.add(star);
-  }
-
   let badge: Phaser.GameObjects.Text | undefined;
   let badgeBackground: Phaser.GameObjects.Graphics | undefined;
   let badgeIcon: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics | undefined;
@@ -276,7 +264,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, close);
   scene.events.once(Phaser.Scenes.Events.DESTROY, close);
 
-  let panelHeight = 32 + title.height + 16 + 24 + (star ? 48 : 0);
+  let panelHeight = 32 + title.height + 16 + 24;
   const footer = options.footer ? popupText(scene, options.footer, innerWidth, 14).setColor("#745c4e") : undefined;
   if (footer) panelHeight += footer.height + 14;
   if (body) panelHeight += body.height + 16;
@@ -296,13 +284,9 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   panel.fillStyle(PAPER).fillRoundedRect(left, top, panelWidth, panelHeight, 22);
   panel.lineStyle(3, 0xc18045).strokeRoundedRect(left, top, panelWidth, panelHeight, 22);
   panel.lineStyle(1, 0xe1b57e).strokeRoundedRect(left + 6, top + 6, panelWidth - 12, panelHeight - 12, 17);
-  if (!star) panel.fillStyle(GOLD).fillRoundedRect(-22, top + 17, 44, 4, 2);
+  panel.fillStyle(GOLD).fillRoundedRect(-22, top + 17, 44, 4, 2);
 
   let y = top + 32;
-  if (star) {
-    star.setY(y + 17);
-    y += 48;
-  }
   title.setY(y);
   y += title.height + 16;
   if (body) {
@@ -317,7 +301,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     y += 56 + 16;
   }
   if (options.content) {
-    options.content.draw(root, y);
+    const release = options.content.draw(root, y);
+    if (release) cleanup.push(release);
     y += options.content.height + 16;
   }
   if (elf) {

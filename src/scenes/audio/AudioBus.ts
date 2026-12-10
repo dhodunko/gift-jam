@@ -44,7 +44,7 @@ export class AudioBus {
   private resumeRequest?: Promise<void>;
   private suspendTimer?: ReturnType<typeof setTimeout>;
   private duckUntil = 0;
-  private readonly clips: Partial<Record<SfxId | "urgent" | "wallet", AudioBuffer>> = {};
+  private readonly clips: Partial<Record<SfxId | NonNullable<Variant>, AudioBuffer>> = {};
   private readonly slots: VoiceSlot[] = Array.from({ length: MAX_VOICES }, () => ({ end: 0, priority: 0 }));
   private readonly pending: [SfxId, Variant][] = [];
 

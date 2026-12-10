@@ -38,6 +38,7 @@ describe("save", () => {
       version: 1,
       unlockedLevel: 1,
       stars: Array(31).fill(0),
+      bestStars: Array(31).fill(0),
       coins: 200,
       noAds: false,
       starterPackBought: false,
@@ -152,6 +153,50 @@ describe("save", () => {
     });
     expect(meta.state().stars[1]).toBe(1);
     expect(meta.catalog().map(item => item.coins)).toEqual([500, 1200, 3000, 7000, 500, 0, 0, 0]);
+  });
+});
+
+describe("best win stars", () => {
+  it("commits a rating with the clear and only improves it on a valid replay", () => {
+    const store = memoryStore();
+    const meta = createMeta(store);
+    meta.beginAttempt(1);
+    store.setItem.mockClear();
+    expect(meta.clear(1, 2)).toEqual(FIRST_REWARD);
+    expect(store.setItem).toHaveBeenCalledTimes(1);
+    expect(meta.clear(1, 3)).toEqual(NO_REWARD);
+    expect(createMeta(store).getStars(1)).toBe(2);
+    meta.beginAttempt(1);
+    expect(meta.clear(1, 3)).toEqual(NO_REWARD);
+    expect(createMeta(store).getStars(1)).toBe(3);
+  });
+
+  it("keeps each level's maximum across save reloads without changing first-clear stars", () => {
+    const store = memoryStore();
+    const meta = createMeta(store);
+    expect(complete(meta, 1)).toEqual(FIRST_REWARD);
+    meta.setStars(1, 2);
+    meta.setStars(1, 1);
+    meta.setStars(2, 1);
+    const reloaded = createMeta(store);
+    expect(reloaded.getStars(1)).toBe(2);
+    expect(reloaded.getStars(2)).toBe(1);
+    reloaded.setStars(1, 3);
+    expect(createMeta(store).getStars(1)).toBe(3);
+    expect(reloaded.profile().stars).toBe(1);
+  });
+
+  it("defaults legacy levels to zero and rejects invalid ratings and IDs", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, firstClearRewarded: [1] }) });
+    const meta = createMeta(store);
+    expect(meta.getStars(1)).toBe(0);
+    for (const stars of [-1, 0, 1.5, 4, NaN]) meta.setStars(1, stars);
+    for (const level of [0, 31, 1.5]) {
+      meta.setStars(level, 3);
+      expect(meta.getStars(level)).toBe(0);
+    }
+    expect(createMeta(store).getStars(1)).toBe(0);
+    expect(meta.state().firstClearRewarded).toEqual([1]);
   });
 });
 
