@@ -53,6 +53,8 @@ Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for a
 
 The board renderer bakes the thicker rim and shadow into the table texture, keyed by theme, grid and exit openings. Each dock has cached entrance art in its gift colour. The chevrons pause under dialogs, on win or loss, and during scene suspension. Reduced motion keeps them static. The mouth and chevrons fade with the dock when its colour is cleared.
 
+Decision #38 adds a cached glow across each matching mouth on hover or pickup. It shares the chevron tween and stays static with reduced motion. Each attempt counts Core delivery events by exit ID. Up to four pooled parcel sprites appear as gifts land, pop with motion enabled, and leave with their receiver when the colour clears.
+
 For Unity, slice `conveyor-entrances.png` by palette row (72 px tall). Each row contains the one-, two- and three-cell mouth sprites (128, 256 and 384 px wide by 64 px tall) followed by the 48 × 72 px chevrons. All face up at double resolution.
 
 ## Boosters

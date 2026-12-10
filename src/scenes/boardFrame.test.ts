@@ -15,8 +15,10 @@ describe("board frame gaps", () => {
     [Side.Bottom, 3, 4],
     [Side.Left, 0, 0],
   ])("cuts exactly the requested width on side %s at its board edge", (side, face, edge) => {
-    const opening = exit(side, 1, 2);
-    expect(frameGaps(grid, [opening])).toEqual([{ exit: opening, edge, face, start: 1, end: 3 }]);
+    for (const width of [1, 2, 3]) {
+      const opening = exit(side, 1, width);
+      expect(frameGaps(grid, [opening])).toEqual([{ exit: opening, edge, face, start: 1, end: 1 + width }]);
+    }
   });
 
   it("preserves solid space between exits and keeps adjacent intervals exact", () => {

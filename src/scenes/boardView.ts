@@ -7,6 +7,7 @@ import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTextu
 import { HEIGHT, WIDTH, boardWidth, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
 import { FRAME_TEXTURE_PADDING, entranceTextures, frameGaps, paintBoardFrame } from "./boardFrame";
+import { receiverParcelLayout, MAX_RECEIVER_PARCELS } from "./receiverParcels";
 
 export const CELL = 64;
 export const CONVEYOR_FAREWELL_MS = 720;
@@ -18,10 +19,12 @@ interface Belt {
   plate?: Phaser.GameObjects.Rectangle;
   track?: Phaser.GameObjects.Container;
   mouth: Phaser.GameObjects.Image;
+  mouthGlow: Phaser.GameObjects.Image;
   chevrons: Phaser.GameObjects.Image;
   entranceTween?: Phaser.Tweens.Tween;
   elf: Phaser.GameObjects.Image;
-  receiver: Phaser.GameObjects.Image;
+  receiver: Phaser.GameObjects.Container;
+  parcels: Phaser.GameObjects.Image[];
   sleigh: boolean;
   color: GiftColor;
   side: Side;
@@ -159,9 +162,9 @@ function prepareGift(scene: Phaser.Scene, gift: GiftDef): void {
 export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): void {
   const density = Math.ceil(scene.cameras.main.zoom);
   const colors = palette(scene).giftColors;
-  for (const { exit } of boardGeometry(level).docks) {
+  for (const { exit, mouthWidth } of boardGeometry(level).docks) {
     beltTexture(scene, exit.color, exit.width);
-    entranceTextures(scene, exit.width * CELL, colors[exit.color], density);
+    entranceTextures(scene, mouthWidth, colors[exit.color], density);
   }
   for (const gift of level.gifts) prepareGift(scene, gift);
 }
@@ -183,9 +186,9 @@ function deriveBoardGeometry(level: LevelData) {
   const compactSides = width / CELL * MIN_GRAB + sideCount * (MIN_GRAB + 4) >
     WIDTH - 32;
   const gaps = frameGaps(level.grid, level.exits);
-  const docks = gaps.map(({ exit, face, edge }) => {
+  const docks = gaps.map(({ exit, face, edge, start, end }) => {
     const direction = outward[exit.side];
-    const along = (exit.offset + exit.width / 2) * CELL;
+    const along = (start + end) / 2 * CELL;
     const across = (face + 0.5) * CELL;
     const depth = direction.x && compactSides ? CELL / 2 : CELL;
     const x = direction.x ? across + direction.x * (CELL + depth) / 2 : along;
@@ -193,7 +196,7 @@ function deriveBoardGeometry(level: LevelData) {
     const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
     const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
     return { exit, direction, x, y, depth, receiverFrame, w: direction.x ? depth : exit.width * CELL,
-      h: direction.y ? CELL : exit.width * CELL, mouthX: direction.x ? edge * CELL : along,
+      h: direction.y ? CELL : exit.width * CELL, mouthWidth: (end - start) * CELL, mouthX: direction.x ? edge * CELL : along,
       mouthY: direction.y ? edge * CELL : along };
   });
   return { compactSides, docks, gaps };
@@ -204,11 +207,11 @@ export class BoardView {
   readonly gifts = new Map<number, Phaser.GameObjects.Image>();
   private readonly parcels: Phaser.GameObjects.Image[] = [];
   readonly belts = new Map<number, Belt>();
-  private selection: Phaser.GameObjects.Graphics;
   private giftOutline: Phaser.GameObjects.Image;
   private giftShadow: Phaser.GameObjects.Image;
   private glow?: Phaser.FX.Glow;
   private selected?: Phaser.GameObjects.Image;
+  private highlightedColor?: GiftColor;
   private readonly width: number;
   private readonly height: number;
   private readonly compactSides: boolean;
@@ -217,7 +220,8 @@ export class BoardView {
   private top = -FRAME_TEXTURE_PADDING;
   private bottom: number;
 
-  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground, reduceMotion: boolean, private readonly stageBottom = HEIGHT - 114) {
+  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground,
+              private readonly reduceMotion: boolean, private readonly stageBottom = HEIGHT - 114) {
     this.width = boardWidth(level.grid) * CELL;
     this.height = level.grid.length * CELL;
     this.right = this.width + FRAME_TEXTURE_PADDING;
@@ -264,12 +268,19 @@ export class BoardView {
       this.top = Math.min(this.top, y - halfH - 5);
       this.bottom = Math.max(this.bottom, y + halfH + 5);
       const elf = sprite(scene, "elf-idle", 0, 0).setDisplaySize(CELL * 0.86, CELL * 1.08);
-      const receiver = sprite(scene, receiverFrame, 0, 0)
+      const receiverArt = sprite(scene, receiverFrame, 0, 0)
         .setDisplaySize(CELL * (sleigh ? 1.24 : 0.86), CELL * (sleigh ? 0.62 : 1))
         .setFlipX(sleigh && exit.side === Side.Left);
+      const parcelFrame = giftTexture(scene, { id: 0, color: exit.color, x: 0, y: 0, w: 1, h: 1 }, CELL);
+      const parcels = receiverParcelLayout(MAX_RECEIVER_PARCELS, sleigh, receiverArt.flipX).map(({ x, y }) =>
+        scene.add.image(x, y, parcelFrame.texture.key, parcelFrame.name).setScale(GIFT_SCALE * 0.35).setVisible(false));
+      const receiver = scene.add.container(0, 0, [receiverArt, ...parcels])
+        .setSize(receiverArt.displayWidth, receiverArt.displayHeight);
       const { mouthX, mouthY } = dock;
-      const art = entranceTextures(scene, exit.width * CELL, colors[exit.color], density);
+      const art = entranceTextures(scene, dock.mouthWidth, colors[exit.color], density);
       const mouth = scene.add.image(mouthX, mouthY, art.mouth).setAngle(exit.side * 90).setScale(1 / density);
+      const mouthGlow = scene.add.image(mouthX, mouthY, art.glow)
+        .setAngle(exit.side * 90).setScale(1 / density).setAlpha(0.76).setVisible(false);
       const chevrons = scene.add.image(mouthX, mouthY, art.chevrons)
         .setAngle(exit.side * 90).setScale(1 / density).setAlpha(0.8);
       const entranceTween = reduceMotion ? undefined : scene.tweens.addCounter({
@@ -277,23 +288,24 @@ export class BoardView {
         onUpdate: tween => {
           const progress = tween.getValue() ?? 0;
           const offset = (progress - 0.5) * 8;
+          const pulse = Math.sin(Math.PI * progress);
           chevrons.setPosition(mouthX + direction.x * offset, mouthY + direction.y * offset)
-            .setAlpha(0.26 + 0.54 * Math.sin(Math.PI * progress));
+            .setAlpha(0.26 + 0.54 * pulse);
+          if (mouthGlow.visible) mouthGlow.setAlpha(0.65 + 0.22 * pulse);
         },
       });
       this.layer.add([image, receiver, elf]);
-      this.belts.set(exit.id, { image, plate, track, mouth, chevrons, entranceTween, elf, receiver, sleigh,
+      this.belts.set(exit.id, { image, plate, track, mouth, mouthGlow, chevrons, entranceTween, elf, receiver, parcels, sleigh,
         color: exit.color, side: exit.side });
     }
     this.placeReceivers();
-    for (const { image, receiver, mouth, chevrons } of this.belts.values()) {
-      this.layer.add([mouth, chevrons]);
+    for (const { image, receiver, mouth, mouthGlow, chevrons } of this.belts.values()) {
+      this.layer.add([mouth, mouthGlow, chevrons]);
       for (const part of [image, receiver]) part.setData({ boardX: part.x, boardY: part.y });
     }
-    this.selection = scene.add.graphics();
     this.giftOutline = scene.add.image(0, 0, "__WHITE").setOrigin(0).setVisible(false);
     this.giftShadow = scene.add.image(0, 0, "__WHITE").setOrigin(0).setVisible(false);
-    this.layer.add([this.selection, this.giftShadow, this.giftOutline]);
+    this.layer.add([this.giftShadow, this.giftOutline]);
     this.layout();
   }
 
@@ -398,7 +410,6 @@ export class BoardView {
     image.setInteractive({ hitArea: gift, hitAreaCallback, useHandCursor: true });
     image.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
     this.layer.add(image);
-    this.layer.bringToTop(this.selection);
     this.layer.bringToTop(this.giftOutline);
     this.gifts.set(gift.id, image);
     this.parcels.push(image);
@@ -412,7 +423,7 @@ export class BoardView {
     if (this.glow && this.selected?.preFX) this.selected.preFX.remove(this.glow);
     this.glow = undefined;
     this.selected = undefined;
-    this.selection.clear();
+    this.highlightMouths(gift?.color);
     this.giftOutline.setVisible(false);
     this.giftShadow.setVisible(false);
     if (!gift) return;
@@ -425,18 +436,27 @@ export class BoardView {
     this.giftOutline.setTexture(selectionTexture(this.scene, gift, false)).setVisible(true);
     this.giftShadow.setTexture(selectionTexture(this.scene, gift, true)).setVisible(true);
     this.moveSelection(selected.x, selected.y);
-    this.selection.lineStyle(4, 0xffe7ad, 1);
-    for (const { image, color, side } of this.belts.values()) {
-      if (color !== gift.color) continue;
-      const vertical = side === Side.Left || side === Side.Right;
-      const w = vertical ? image.displayHeight : image.displayWidth;
-      const h = vertical ? image.displayWidth : image.displayHeight;
-      this.selection.strokeRoundedRect(image.x - w / 2, image.y - h / 2, w, h, 7);
-    }
     if (this.scene.game.renderer.type === Phaser.WEBGL && selected.preFX) {
       selected.preFX.setPadding(8);
       this.glow = selected.preFX.addGlow(0xffdf99, 2, 0, false);
     }
+  }
+
+  highlightMouths(selected?: GiftColor): void {
+    if (this.highlightedColor === selected) return;
+    this.highlightedColor = selected;
+    for (const { color, mouthGlow } of this.belts.values()) {
+      mouthGlow.setVisible(color === selected);
+    }
+  }
+
+  landParcel(parcel: Phaser.GameObjects.Image): void {
+    parcel.setVisible(true);
+    if (this.reduceMotion) return;
+    this.scene.tweens.add({
+      targets: parcel, y: { from: parcel.y - 7, to: parcel.y },
+      scale: { from: parcel.scale * 0.8, to: parcel.scale }, duration: 180, ease: "Back.easeOut",
+    });
   }
 
   moveSelection(x: number, y: number): void {
@@ -494,13 +514,14 @@ export class BoardView {
         },
       });
       this.scene.tweens.add({
-        targets: [image, belt.plate, belt.track, belt.mouth, belt.chevrons].filter(Boolean),
+        targets: [image, belt.plate, belt.track, belt.mouth, belt.mouthGlow, belt.chevrons].filter(Boolean),
         alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
         onComplete: () => {
           image.destroy();
           belt.plate?.destroy();
           belt.track?.destroy();
           belt.mouth.destroy();
+          belt.mouthGlow.destroy();
           belt.chevrons.destroy();
         },
       });

@@ -4,6 +4,7 @@ import { exitFace, outward } from "./geometry";
 import { LEVEL_THEMES, type LevelBackground } from "./levelBackground";
 
 export const FRAME_TEXTURE_PADDING = 24;
+const MOUTH_GLOW_DEPTH = 16;
 
 /** Half-open intervals along the rim, in board cells. Edge is the actual mouth plane. */
 export function frameGaps(grid: string[], exits: ExitDef[]) {
@@ -79,6 +80,21 @@ export function entranceTextures(scene: Phaser.Scene, width: number, color: stri
     texture.refresh();
   }
 
+  const glow = `board-mouth-glow-${width}-${color}-${density}`;
+  if (!scene.textures.exists(glow)) {
+    const texture = scene.textures.createCanvas(glow, width * density, MOUTH_GLOW_DEPTH * density)!;
+    const ctx = texture.context;
+    ctx.scale(density, density);
+    const light = ctx.createLinearGradient(0, 0, 0, MOUTH_GLOW_DEPTH);
+    light.addColorStop(0, `${color}00`);
+    light.addColorStop(0.4, color);
+    light.addColorStop(0.6, color);
+    light.addColorStop(1, `${color}00`);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, MOUTH_GLOW_DEPTH);
+    texture.refresh();
+  }
+
   const chevrons = `board-chevrons-${color}-${density}`;
   if (!scene.textures.exists(chevrons)) {
     const texture = scene.textures.createCanvas(chevrons, 24 * density, 36 * density)!;
@@ -99,5 +115,5 @@ export function entranceTextures(scene: Phaser.Scene, width: number, color: stri
     ctx.stroke();
     texture.refresh();
   }
-  return { mouth, chevrons };
+  return { mouth, glow, chevrons };
 }
