@@ -52,8 +52,13 @@ export interface LevelData {
 }
 
 /** One player command: drag a gift in a direction; it slides until it hits something or exits. */
-/** dx, dy are -1, 0 or 1; exactly one of them is non-zero. */
-export interface Move { giftId: number; dx: number; dy: number; }
+/**
+ * dx, dy are -1, 0 or 1; exactly one of them is non-zero.
+ * steps: how many cells the player dragged (Decision #12, free movement). The gift moves up to
+ * `steps` cells and stops earlier at an obstacle. If it reaches the outer edge at a matching exit
+ * with steps left, it is delivered. Omitted = legacy slide until the first obstacle.
+ */
+export interface Move { giftId: number; dx: number; dy: number; steps?: number; }
 
 export enum GameStatus { Playing = 0, Won = 1, Lost = 2, Paused = 3 }
 
