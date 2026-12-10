@@ -4,7 +4,7 @@ import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { SFX_DURATION } from "./audio/ids";
-import type { Board, ReachablePlacement } from "../core/board";
+import type { Board } from "../core/board";
 import { forcedLevelBackground, startLevelTiming } from "../cheats";
 import { playLevel } from "./playLevel";
 import { starsForClear } from "../core/stars";
@@ -76,7 +76,6 @@ interface Drag {
   startX: number;
   startY: number;
   motion: SmoothDrag;
-  target: ReachablePlacement;
 }
 
 const SNAP_MS = 80;
@@ -307,7 +306,7 @@ export class GameScene extends Phaser.Scene {
       if (!placements.length) return;
       this.drag = {
         pointerId: pointer.id, giftId: current.id, image, pointerX: pointer.x, pointerY: pointer.y,
-        startX: image.x, startY: image.y, motion: new SmoothDrag(placements, current.axis), target: placements[0],
+        startX: image.x, startY: image.y, motion: new SmoothDrag(placements, current.axis),
       };
       attempt.bumpSounded = false;
       audio.play("gift_pick_up");
@@ -342,14 +341,14 @@ export class GameScene extends Phaser.Scene {
     const { start } = motion;
     const scale = attempt.board.layer.scaleX * CELL;
     const wasBlocked = motion.blocked;
+    const cellX = Math.round(motion.x);
+    const cellY = Math.round(motion.y);
     // Convert backbuffer deltas to board cells without letting the camera bump move the drag.
     const { zoomX, zoomY } = this.cameras.main;
     const crossedOutward = motion.aim(start.x + (pointer.x - drag.pointerX) / (scale * zoomX),
       start.y + (pointer.y - drag.pointerY) / (scale * zoomY));
     attempt.board.moveSelection(drag.startX + (motion.x - start.x) * CELL, drag.startY + (motion.y - start.y) * CELL);
-    const target = motion.snap();
-    if (drag.target !== target) {
-      drag.target = target;
+    if (cellX !== Math.round(motion.x) || cellY !== Math.round(motion.y)) {
       audio.play("cell_tick");
     }
     if (motion.blocked && !wasBlocked) {
@@ -373,7 +372,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.ready(attempt)) return;
     const { motion, image } = drag;
     const { exit } = motion;
-    const { target } = drag;
+    const target = motion.snap();
     this.drag = undefined;
     attempt.board.highlight();
     if (target === motion.start && !exit) {
