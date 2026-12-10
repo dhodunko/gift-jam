@@ -38,3 +38,11 @@ On Node 22, all 158 tests and the production build passed. A Node-based Phaser C
 Stages 5–8 add the armchair, fireplace, gifts and shelf lamp from the furniture atlas. Menu controls slide off screen during placement and fade for reduced motion. The 30 first clears fund stage 6. Use the decoration cheats to inspect stages 7 and 8. Fireplace embers share a second emitter capped at 16, for 64 live menu particles across both emitters.
 
 The main menu reads daily and milestone rewards through `MenuMeta`. Its reward controls join the decoration slide-out, and milestone claims reuse the tree sparkle pool. The main menu has 42 pooled window flakes rendered by one masked Phaser Blitter. Visibility suspends their movement, and reduced motion leaves the stars already painted in the backdrop.
+
+## Level startup and frame timing
+
+Boot loads the shared menu, workshop and parcel atlases and warms belt, parcel, selection and HUD textures for the current and next level while the loading bar is visible. Audio stays gesture-unlocked. Menu loads furniture once progress or the debug preview can show it. Menu and the debug map load the shared dialog atlas. The three-entry board table cache warms the current and next grids at Boot, then warms the active campaign grid and its board textures in Menu before Play. Opening an uncached grid directly from the debug map can still bake its table on entry.
+
+Each attempt gets fresh Core state and reuses the level data and preview rules. Reachability still runs at pickup. Game uses a 120 ms reveal unless reduced motion is enabled. The mascot, tree and ambient snow are added after the first render. Game's four particle pools have a combined live cap of 200. Any active WebGL glow still uses Phaser's shader.
+
+Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for average FPS and the worst frame over the last 120 rendered frames. With cheats enabled, the console reports scene init through first render for each accepted attempt.

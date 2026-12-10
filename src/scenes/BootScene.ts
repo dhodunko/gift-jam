@@ -1,16 +1,21 @@
 import Phaser from "phaser";
 import backdropUrl from "./workshop-backdrop.png";
 import { addWorkshopBackground, BACKDROP } from "./background";
-import { HEIGHT, WIDTH } from "./geometry";
+import { HEIGHT, LAST_LEVEL, WIDTH } from "./geometry";
 import { scenePorts } from "./ports";
 import { frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
-import { FURNITURE_ATLAS } from "./menuTree";
-import { paintPill, WORKSHOP_INK, workshopLogo } from "./workshopControls";
+import { paintPill, prepareGameTrim, WORKSHOP_INK, workshopLogo } from "./workshopControls";
+import parcelsUrl from "./parcels.png";
+import parcelsData from "./parcels.json";
+import { PARCEL_ATLAS } from "./giftTexture";
+import { prepareBoardTextures, prepareTable } from "./boardView";
+import { playLevel } from "./playLevel";
 import { MENU_ATLAS } from "../ui/menuPopups";
-import { preloadDialogAtlas } from "../ui/dialogButtons";
 
 export class BootScene extends Phaser.Scene {
+  private paintProgress?: (value: number, duration: number) => void;
+
   constructor() {
     super({ key: "Boot", pack: { files: [{ type: "image", key: BACKDROP, url: backdropUrl }] } });
   }
@@ -52,7 +57,8 @@ export class BootScene extends Phaser.Scene {
         targets: meter, value, duration, ease: "Sine.Out", onUpdate: draw,
       });
     };
-    const progress = (value: number) => animate(value * 0.88, 150);
+    this.paintProgress = animate;
+    const progress = (value: number) => animate(value * 0.65, 150);
     const complete = () => {
       this.load.off(Phaser.Loader.Events.PROGRESS, progress);
       if (this.textures.exists("workshop")) {
@@ -61,7 +67,7 @@ export class BootScene extends Phaser.Scene {
         const art = frameFor(this, "sleigh");
         sleigh.setTexture(art.key, art.frame).setScale(71 / sleigh.width);
       }
-      animate(1, 360);
+      animate(0.65, 150);
     };
     this.load.on(Phaser.Loader.Events.PROGRESS, progress);
     this.load.once(Phaser.Loader.Events.COMPLETE, complete);
@@ -72,8 +78,7 @@ export class BootScene extends Phaser.Scene {
     watchScene(this, suspended => { if (suspended) snow.pause(); else snow.resume(); });
     const assets = `${import.meta.env.BASE_URL}assets/`;
     this.load.atlas(MENU_ATLAS, `${assets}menu.png`, `${assets}menu.json`);
-    preloadDialogAtlas(this);
-    this.load.atlas(FURNITURE_ATLAS, `${assets}furniture.png`, `${assets}furniture.json`);
+    this.load.atlas(PARCEL_ATLAS, parcelsUrl, parcelsData);
     if (scenePorts().atlasAvailable) {
       this.load.atlas("workshop", `${assets}workshop.png`, `${assets}workshop.json`);
       this.load.json("workshop-theme", `${assets}theme.json`);
@@ -82,6 +87,38 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     const debugMap = import.meta.env.DEV && new URLSearchParams(window.location.search).get("map") === "1";
-    this.time.delayedCall(510, () => this.scene.start(debugMap ? "LevelMap" : "Menu"));
+    const target = debugMap ? "LevelMap" : "Menu";
+    const current = scenePorts().meta.currentLevel();
+    const jobs: (() => void)[] = [
+      () => {
+        for (const frame of ["tree", "santa", "reindeer", "snowman", "coin", "spark", "snow", "star",
+          "sleigh-0", "sleigh-1", "sack-0", "sack-1", "elf-idle", "elf-pack", "elf-cheer"]) frameFor(this, frame);
+        prepareGameTrim(this);
+      },
+    ];
+    if (current !== null) {
+      for (let id = current; id <= Math.min(current + 1, LAST_LEVEL); id++) {
+        const { level } = playLevel(id);
+        jobs.push(() => prepareTable(this, level), () => prepareBoardTextures(this, level));
+      }
+    }
+    let next = 0;
+    const warm = () => {
+      jobs[next++]();
+      this.paintProgress?.(0.65 + 0.35 * next / jobs.length, 32);
+      if (next < jobs.length) this.time.delayedCall(0, warm);
+      else {
+        // Keep Boot visible while the destination loads its own atlases.
+        const events = this.scene.get(target).sys.events;
+        const done = () => this.scene.stop();
+        events.once(Phaser.Scenes.Events.CREATE, done);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+          events.off(Phaser.Scenes.Events.CREATE, done);
+          this.paintProgress = undefined;
+        });
+        this.scene.launch(target);
+      }
+    };
+    this.time.delayedCall(0, warm);
   }
 }

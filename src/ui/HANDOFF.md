@@ -27,7 +27,7 @@ Main Menu uses `menuPopups.ts` for the profile, priced shop and wheel with the m
 
 The main menu opens `showDailyReward` with a Meta state getter and guarded claim, rollover and close callbacks. The popup uses the economy schedule for the seven day cards and refreshes the countdown while open. Menu applies the claim, updates the wallet and plays the reward feedback.
 
-Decision #21 uses `dialogButtons.ts` for modal buttons. Pass an explicit `tone` when visual intent differs from the default positive primary and neutral secondary actions. `primary` still sets initial keyboard focus. Boot queues the dialog atlas only when both public files are present. WebGL uses atlas nine-slices at half scale with 32/32/32/40 texture-pixel slice margins. Canvas and missing button frames use drawn backgrounds. Corner and mascot frames appear when available.
+Decision #21 uses `dialogButtons.ts` for modal buttons. Pass an explicit `tone` when visual intent differs from the default positive primary and neutral secondary actions. `primary` still sets initial keyboard focus. Menu and the debug map queue the dialog atlas only when both public files are present and the atlas is uncached. WebGL uses atlas nine-slices at half scale with 32/32/32/40 texture-pixel slice margins. Canvas and missing button frames use drawn backgrounds. Corner and mascot frames appear when available.
 
 ```ts
 modal = ui.showAdConfirm(this, "time", () => {

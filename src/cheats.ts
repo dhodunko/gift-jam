@@ -1,10 +1,13 @@
 // Debug cheat panel for testers. Plain DOM overlay: edits the save record and reloads,
-// so it never touches scene state and stays independent of Phaser.
+// and can sample rendered frames when the FPS HUD is enabled.
 // Open: add ?cheats=1 to the URL once (remembered), or tap the top-left corner 5 times quickly.
+import type Phaser from "phaser";
 import economy from "./meta/economy.json";
 import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
 
 const FLAG_KEY = "gift-jam/cheats";
+let cheatsEnabled = false;
+let stopHud: (() => void) | undefined;
 const FIRST = economy.campaign.firstLevel;
 const LAST = economy.campaign.lastLevel;
 const POINTS_PER_CLEAR = economy.firstClear.decorationPoints;
@@ -73,7 +76,56 @@ function button(label: string, onClick: () => void): HTMLButtonElement {
   return b;
 }
 
-function buildPanel(): HTMLDivElement {
+export function startLevelTiming(id: number): (() => void) | undefined {
+  if (!cheatsEnabled) return;
+  const name = `[Gift Jam] Level ${id}: init → first render`;
+  const start = performance.now();
+  return () => console.info(`${name}: ${(performance.now() - start).toFixed(1)} ms`);
+}
+
+function showPerfHud(game: Phaser.Game): () => void {
+  const hud = document.createElement("output");
+  hud.style.cssText = "position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);z-index:9998;background:#281810e8;color:#fff7e6;padding:3px 6px;font:11px monospace;pointer-events:none";
+  hud.textContent = "FPS/мс кадру";
+  document.body.append(hud);
+
+  const samples = new Float64Array(120);
+  let index = 0;
+  let count = 0;
+  let sum = 0;
+  let previous = 0;
+  let painted = 0;
+  const reset = () => {
+    previous = painted = sum = count = index = 0;
+    samples.fill(0);
+  };
+  const sample = (_renderer: unknown, now: number) => {
+    if (previous) {
+      const frame = now - previous;
+      sum += frame - samples[index];
+      samples[index] = frame;
+      index = (index + 1) % samples.length;
+      count = Math.min(samples.length, count + 1);
+      if (now - painted >= 250) {
+        let worst = 0;
+        for (let i = 0; i < count; i++) worst = Math.max(worst, samples[i]);
+        const text = `${(1000 * count / sum).toFixed(0)} FPS · ${worst.toFixed(1)} мс макс.`;
+        if (hud.textContent !== text) hud.textContent = text;
+        painted = now;
+      }
+    }
+    previous = now;
+  };
+  game.events.on("postrender", sample);
+  document.addEventListener("visibilitychange", reset);
+  return () => {
+    game.events.off("postrender", sample);
+    document.removeEventListener("visibilitychange", reset);
+    hud.remove();
+  };
+}
+
+function buildPanel(game: Phaser.Game): HTMLDivElement {
   const panel = document.createElement("div");
   panel.style.cssText = "position:fixed;inset:auto 8px 8px 8px;z-index:9999;background:rgba(40,24,16,.94);color:#fff7e6;border-radius:14px;padding:12px;font:14px system-ui;display:none;max-height:80dvh;overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.4)";
   const save = readSave();
@@ -124,26 +176,37 @@ function buildPanel(): HTMLDivElement {
   reset.style.background = "#9b3b32";
   const close = button("Закрити", () => { panel.style.display = "none"; });
   close.style.background = "#6b5644";
-  grid.append(reset, close);
+  const perf = button("FPS/мс кадру", () => {
+    if (stopHud) {
+      stopHud();
+      stopHud = undefined;
+    } else stopHud = showPerfHud(game);
+    perf.setAttribute("aria-pressed", String(Boolean(stopHud)));
+  });
+  perf.setAttribute("aria-pressed", String(Boolean(stopHud)));
+  grid.append(perf, reset, close);
   panel.append(head, grid);
   return panel;
 }
 
-export function installCheats(): void {
+export function installCheats(game: Phaser.Game): void {
   const s = store();
   const params = new URLSearchParams(location.search);
   if (params.get("cheats") === "1") s?.setItem(FLAG_KEY, "1");
   if (params.get("cheats") === "0") s?.removeItem(FLAG_KEY);
 
+  cheatsEnabled = params.get("cheats") === "1" || s?.getItem(FLAG_KEY) === "1";
+
   let panel: HTMLDivElement | null = null;
   const open = (): void => {
+    cheatsEnabled = true;
     panel?.remove();
-    panel = buildPanel();
+    panel = buildPanel(game);
     document.body.append(panel);
     panel.style.display = "block";
   };
 
-  if (s?.getItem(FLAG_KEY) === "1") {
+  if (cheatsEnabled) {
     const toggle = document.createElement("button");
     toggle.textContent = "🛠";
     toggle.setAttribute("aria-label", "Чіти");

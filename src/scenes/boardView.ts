@@ -12,8 +12,8 @@ const RECEIVERS = ["sleigh-0", "sleigh-1", "sack-0", "sack-1"] as const;
 
 interface Belt {
   image: Phaser.GameObjects.Image;
-  plate?: Phaser.GameObjects.Graphics;
-  track?: Phaser.GameObjects.Graphics;
+  plate?: Phaser.GameObjects.Rectangle;
+  track?: Phaser.GameObjects.Container;
   elf: Phaser.GameObjects.Image;
   receiver: Phaser.GameObjects.Image;
   sleigh: boolean;
@@ -83,13 +83,138 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
   return key;
 }
 
+// Tables are much larger than the shared props. Keep recent and upcoming grids
+// warm without retaining a canvas and GPU upload for every campaign layout.
+const tableCache = new WeakMap<Phaser.Textures.TextureManager, Set<string>>();
+
+function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height: number): string {
+  const density = Math.ceil(scene.cameras.main.zoom);
+  const key = `workshop-table-${density}-${grid.join("/")}`;
+  let recent = tableCache.get(scene.textures);
+  if (!recent) tableCache.set(scene.textures, recent = new Set());
+  recent.delete(key);
+  recent.add(key);
+  if (scene.textures.exists(key)) return key;
+  if (recent.size > 3) {
+    const oldest = recent.keys().next().value!;
+    recent.delete(oldest);
+    scene.textures.remove(oldest);
+  }
+  const texture = scene.textures.createCanvas(key, (width + 16) * density, (height + 16) * density)!;
+  const tile = imageFrame(scene, "tile");
+  const hole = imageFrame(scene, "hole");
+  const ctx = texture.context;
+  ctx.scale(density, density);
+  ctx.translate(8, 8);
+  // Paint each molding layer across all cells before the next. Adjacent edges
+  // disappear under the tiles while islands and concave corners keep their rim.
+  for (const [padding, fill] of [[8, "#754631"], [6, "#bd8658"], [3, "#ffe1a6"]] as const) {
+    ctx.fillStyle = fill;
+    grid.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === " ") continue;
+        ctx.beginPath();
+        ctx.roundRect(x * CELL - padding, y * CELL - padding, CELL + 2 * padding, CELL + 2 * padding, padding);
+        ctx.fill();
+      }
+    });
+  }
+  grid.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === "." || row[x] === "#") {
+        drawFrame(texture.context, row[x] === "." ? tile : hole, x * CELL, y * CELL, CELL, CELL);
+      }
+    }
+  });
+  texture.refresh();
+  return key;
+}
+
+export function prepareTable(scene: Phaser.Scene, level: LevelData): void {
+  tableTexture(scene, level.grid, boardWidth(level.grid) * CELL, level.grid.length * CELL);
+}
+
+const HIGHLIGHT_PADDING = 3;
+
+function selectionTexture(scene: Phaser.Scene, gift: GiftDef, shadow: boolean): string {
+  const density = Math.ceil(scene.cameras.main.zoom);
+  const footprint = gift.cells?.map(({ x, y }) => `${x},${y}`).sort().join("_") ?? "solid";
+  const key = `parcel-${shadow ? "shadow" : "outline"}-${density}-${gift.w}x${gift.h}-${footprint}`;
+  if (scene.textures.exists(key)) return key;
+  const art = new Phaser.GameObjects.Graphics(scene);
+  art.scaleCanvas(density, density).translateCanvas(HIGHLIGHT_PADDING, HIGHLIGHT_PADDING);
+  art.lineStyle(4, 0xffe7ad).fillStyle(0x3a2022, 0.48);
+  if (gift.cells && hasJoinedWrap(gift)) {
+    const outline = giftOutline(gift.cells, CELL);
+    if (shadow) art.fillPoints(outline, true);
+    else art.strokePoints(outline, true, true);
+  } else if (gift.cells) {
+    for (const { x, y } of gift.cells) {
+      if (shadow) art.fillRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
+      else art.strokeRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
+    }
+  } else if (shadow) art.fillRoundedRect(0, 0, gift.w * CELL - 6, gift.h * CELL - 6, 8);
+  else art.strokeRoundedRect(0, 0, gift.w * CELL - 6, gift.h * CELL - 6, 8);
+  // Joined artwork can extend farther than the rectangular parcel's inset.
+  art.generateTexture(key, gift.w * CELL * density, gift.h * CELL * density);
+  art.destroy();
+  return key;
+}
+
+function prepareGift(scene: Phaser.Scene, gift: GiftDef): void {
+  giftTexture(scene, gift, CELL);
+  selectionTexture(scene, gift, false);
+  selectionTexture(scene, gift, true);
+}
+
+export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): void {
+  boardGeometry(level);
+  for (const exit of level.exits) beltTexture(scene, exit.color, exit.width, exit.side);
+  for (const gift of level.gifts) prepareGift(scene, gift);
+  for (const { gift } of level.spawns ?? []) prepareGift(scene, gift);
+}
+
+const geometryByLevel = new WeakMap<LevelData, ReturnType<typeof deriveBoardGeometry>>();
+
+function boardGeometry(level: LevelData) {
+  let geometry = geometryByLevel.get(level);
+  if (!geometry) {
+    geometry = deriveBoardGeometry(level);
+    geometryByLevel.set(level, geometry);
+  }
+  return geometry;
+}
+
+function deriveBoardGeometry(level: LevelData) {
+  const width = boardWidth(level.grid) * CELL;
+  const sideCount = [Side.Left, Side.Right].filter(side => level.exits.some(exit => exit.side === side)).length;
+  const compactSides = width / CELL * MIN_GRAB + sideCount * (MIN_GRAB + 4) >
+    WIDTH - 32;
+  const docks = level.exits.flatMap(exit => {
+    const face = exitFace(level.grid, exit);
+    if (face === undefined) return [];
+    const direction = outward[exit.side];
+    const along = (exit.offset + exit.width / 2) * CELL;
+    const across = (face + 0.5) * CELL;
+    const depth = direction.x && compactSides ? CELL / 2 : CELL;
+    const x = direction.x ? across + direction.x * (CELL + depth) / 2 : along;
+    const y = direction.y ? across + direction.y * CELL : along;
+    const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
+    const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
+    return [{ exit, direction, x, y, depth, receiverFrame, w: direction.x ? depth : exit.width * CELL,
+      h: direction.y ? CELL : exit.width * CELL }];
+  });
+  return { compactSides, docks };
+}
+
 export class BoardView {
   readonly layer: Phaser.GameObjects.Container;
   readonly gifts = new Map<number, Phaser.GameObjects.Image>();
+  private readonly parcels: Phaser.GameObjects.Image[] = [];
   readonly belts = new Map<number, Belt>();
   private selection: Phaser.GameObjects.Graphics;
-  private giftOutline: Phaser.GameObjects.Graphics;
-  private giftShadow: Phaser.GameObjects.Graphics;
+  private giftOutline: Phaser.GameObjects.Image;
+  private giftShadow: Phaser.GameObjects.Image;
   private glow?: Phaser.FX.Glow;
   private selected?: Phaser.GameObjects.Image;
   private readonly width: number;
@@ -106,49 +231,35 @@ export class BoardView {
     this.right = this.width + 8;
     this.bottom = this.height + 8;
     this.layer = scene.add.container();
-    this.cacheTable(level.grid);
-    const sideCount = [Side.Left, Side.Right].filter(side => level.exits.some(exit => exit.side === side)).length;
-    this.compactSides = this.width / CELL * MIN_GRAB + sideCount * (MIN_GRAB + 4) >
-      WIDTH - 32;
-    const docks = level.exits.flatMap(exit => {
-      const face = exitFace(level.grid, exit);
-      if (face === undefined) return [];
-      const direction = outward[exit.side];
-      const along = (exit.offset + exit.width / 2) * CELL;
-      const across = (face + 0.5) * CELL;
-      const depth = direction.x && this.compactSides ? CELL / 2 : CELL;
-      const x = direction.x ? across + direction.x * (CELL + depth) / 2 : along;
-      const y = direction.y ? across + direction.y * CELL : along;
-      return [{ exit, direction, x, y, depth, w: direction.x ? depth : exit.width * CELL,
-        h: direction.y ? CELL : exit.width * CELL }];
-    });
+    const table = tableTexture(scene, level.grid, this.width, this.height);
+    this.layer.add(scene.add.image(-8, -8, table).setOrigin(0).setScale(1 / Math.ceil(scene.cameras.main.zoom)));
+    const { compactSides, docks } = boardGeometry(level);
+    this.compactSides = compactSides;
     for (const dock of docks) {
       const { direction, exit, depth } = dock;
       let { x, y } = dock;
-      let plate: Phaser.GameObjects.Graphics | undefined;
-      let track: Phaser.GameObjects.Graphics | undefined;
+      let plate: Belt["plate"];
+      let track: Belt["track"];
       // Two perpendicular exits can meet in the same missing corner cell.
       // Extend both tracks through a shared mounting plate to separate their heads.
       if (docks.some(other => other !== dock && Math.abs(other.x - x) < (other.w + dock.w) / 2
         && Math.abs(other.y - y) < (other.h + dock.h) / 2)) {
-        plate = scene.add.graphics();
-        track = scene.add.graphics();
+        plate = scene.add.rectangle(x, y, dock.w, dock.h, 0xb78152);
+        const trackWidth = direction.x ? depth : 7;
+        const trackHeight = direction.y ? CELL : 7;
+        track = scene.add.container(x, y, [
+          scene.add.rectangle(0, 0, trackWidth, trackHeight, 0x795234),
+          scene.add.rectangle(0, 0, direction.x ? trackWidth : 3, direction.y ? trackHeight : 3,
+            Phaser.Display.Color.HexStringToColor(palette(scene).giftColors[exit.color]).color),
+        ]);
         this.layer.addAt(plate, 1);
         this.layer.add(track);
-        plate.fillStyle(0xb78152).fillRect(x - dock.w / 2, y - dock.h / 2, dock.w, dock.h);
-        const dx = direction.x * depth / 2;
-        const dy = direction.y * CELL / 2;
-        track.lineStyle(7, 0x795234).lineBetween(x - dx, y - dy, x + dx, y + dy);
-        track.lineStyle(3, Phaser.Display.Color.HexStringToColor(palette(scene).giftColors[exit.color]).color)
-          .lineBetween(x - dx, y - dy, x + dx, y + dy);
         x += direction.x * depth;
         y += direction.y * CELL;
       }
       const image = scene.add.image(x, y, beltTexture(scene, exit.color, exit.width, exit.side))
         .setDisplaySize(exit.width * CELL, depth).setAngle(exit.side * 90);
-      // LevelData has no separate seed. Include the exit ID so ordering doesn't affect the choice.
-      const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
-      const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
+      const { receiverFrame } = dock;
       const sleigh = receiverFrame.startsWith("sleigh");
       const horizontalEdge = direction.y !== 0;
       const halfW = (horizontalEdge ? exit.width * CELL : depth) / 2;
@@ -170,8 +281,8 @@ export class BoardView {
       for (const part of [image, receiver]) part.setData({ boardX: part.x, boardY: part.y });
     }
     this.selection = scene.add.graphics();
-    this.giftOutline = scene.add.graphics();
-    this.giftShadow = scene.add.graphics();
+    this.giftOutline = scene.add.image(0, 0, "__WHITE").setOrigin(0).setVisible(false);
+    this.giftShadow = scene.add.image(0, 0, "__WHITE").setOrigin(0).setVisible(false);
     this.layer.add([this.selection, this.giftShadow, this.giftOutline]);
     this.layout();
   }
@@ -227,9 +338,13 @@ export class BoardView {
 
   private inGrabArea(gift: GiftDef, col: number, row: number, padding: number): boolean {
     if (col < -padding || col >= gift.w + padding || row < -padding || row >= gift.h + padding) return false;
-    return !gift.cells || gift.cells.some(cell =>
-      col >= cell.x - padding && col < cell.x + 1 + padding &&
-      row >= cell.y - padding && row < cell.y + 1 + padding);
+    const cells = gift.cells;
+    if (!cells) return true;
+    for (let i = 0; i < cells.length; i++) {
+      const { x, y } = cells[i];
+      if (col >= x - padding && col < x + 1 + padding && row >= y - padding && row < y + 1 + padding) return true;
+    }
+    return false;
   }
 
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
@@ -248,8 +363,10 @@ export class BoardView {
       if (!this.inGrabArea(gift, (boardX - image.x + 3) / CELL, (boardY - image.y + 3) / CELL, padding)) return false;
       let closest = Infinity;
       let winner: number | undefined;
-      for (const [id, parcel] of this.gifts) {
+      for (let i = 0; i < this.parcels.length; i++) {
+        const parcel = this.parcels[i];
         const shape: GiftDef = parcel.getData("gift");
+        const id = shape.id;
         const col = (boardX - parcel.x + 3) / CELL;
         const row = (boardY - parcel.y + 3) / CELL;
         if (this.inGrabArea(shape, col, row, 0)) return id === gift.id;
@@ -267,6 +384,10 @@ export class BoardView {
     this.layer.bringToTop(this.selection);
     this.layer.bringToTop(this.giftOutline);
     this.gifts.set(gift.id, image);
+    this.parcels.push(image);
+    image.once(Phaser.GameObjects.Events.DESTROY, () => {
+      this.parcels.splice(this.parcels.indexOf(image), 1);
+    });
     return image;
   }
 
@@ -275,8 +396,8 @@ export class BoardView {
     this.glow = undefined;
     this.selected = undefined;
     this.selection.clear();
-    this.giftOutline.clear();
-    this.giftShadow.clear();
+    this.giftOutline.setVisible(false);
+    this.giftShadow.setVisible(false);
     if (!gift) return;
     const selected = this.gifts.get(gift.id);
     if (!selected) return;
@@ -284,21 +405,8 @@ export class BoardView {
     this.layer.bringToTop(this.giftShadow);
     this.layer.bringToTop(selected);
     this.layer.bringToTop(this.giftOutline);
-    this.giftOutline.lineStyle(4, 0xffe7ad, 1);
-    this.giftShadow.fillStyle(0x3a2022, 0.48);
-    if (gift.cells && hasJoinedWrap(gift)) {
-      const outline = giftOutline(gift.cells, CELL);
-      this.giftOutline.strokePoints(outline, true, true);
-      this.giftShadow.fillPoints(outline, true);
-    } else if (gift.cells) {
-      for (const { x, y } of gift.cells) {
-        this.giftOutline.strokeRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
-        this.giftShadow.fillRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
-      }
-    } else {
-      this.giftOutline.strokeRoundedRect(0, 0, selected.width * GIFT_SCALE, selected.height * GIFT_SCALE, 8);
-      this.giftShadow.fillRoundedRect(0, 0, selected.width * GIFT_SCALE, selected.height * GIFT_SCALE, 8);
-    }
+    this.giftOutline.setTexture(selectionTexture(this.scene, gift, false)).setVisible(true);
+    this.giftShadow.setTexture(selectionTexture(this.scene, gift, true)).setVisible(true);
     this.moveSelection(selected.x, selected.y);
     this.selection.lineStyle(4, 0xffe7ad, 1);
     for (const { image, color, side } of this.belts.values()) {
@@ -317,8 +425,10 @@ export class BoardView {
   moveSelection(x: number, y: number): void {
     this.selected?.setPosition(x, y);
     const scale = (this.selected?.scaleX ?? GIFT_SCALE) / GIFT_SCALE;
-    this.giftOutline.setPosition(x, y).setScale(scale);
-    this.giftShadow.setPosition(x + 3, y + 6).setScale(scale);
+    const padding = HIGHLIGHT_PADDING * scale;
+    const rasterScale = scale / Math.ceil(this.scene.cameras.main.zoom);
+    this.giftOutline.setPosition(x - padding, y - padding).setScale(rasterScale);
+    this.giftShadow.setPosition(x + 3 - padding, y + 6 - padding).setScale(rasterScale);
   }
 
   retireColor(completed: GiftColor, snow: Phaser.GameObjects.Particles.ParticleEmitter): void {
@@ -379,40 +489,5 @@ export class BoardView {
   pose(belt: Belt, pose: "idle" | "pack" | "cheer"): void {
     const { key, frame } = frameFor(this.scene, `elf-${pose}`);
     belt.elf.setTexture(key, frame).setDisplaySize(CELL * 0.86, CELL * 1.08);
-  }
-
-  private cacheTable(grid: string[]): void {
-    const key = "workshop-table-current";
-    const density = Math.ceil(this.scene.cameras.main.zoom);
-    const texture = this.scene.textures.createCanvas(key, (this.width + 16) * density, (this.height + 16) * density)!;
-    const tile = imageFrame(this.scene, "tile");
-    const hole = imageFrame(this.scene, "hole");
-    const ctx = texture.context;
-    ctx.scale(density, density);
-    ctx.translate(8, 8);
-    // Paint each molding layer across all cells before the next. Adjacent edges
-    // disappear under the tiles while islands and concave corners keep their rim.
-    for (const [padding, fill] of [[8, "#754631"], [6, "#bd8658"], [3, "#ffe1a6"]] as const) {
-      ctx.fillStyle = fill;
-      grid.forEach((row, y) => {
-        for (let x = 0; x < row.length; x++) {
-          if (row[x] === " ") continue;
-          ctx.beginPath();
-          ctx.roundRect(x * CELL - padding, y * CELL - padding, CELL + 2 * padding, CELL + 2 * padding, padding);
-          ctx.fill();
-        }
-      });
-    }
-    grid.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        if (row[x] === "." || row[x] === "#") {
-          drawFrame(texture.context, row[x] === "." ? tile : hole, x * CELL, y * CELL, CELL, CELL);
-        }
-      }
-    });
-    texture.refresh();
-    const table = this.scene.add.image(-8, -8, key).setOrigin(0).setScale(1 / density);
-    this.layer.add(table);
-    table.once(Phaser.GameObjects.Events.DESTROY, () => this.scene.textures.remove(key));
   }
 }

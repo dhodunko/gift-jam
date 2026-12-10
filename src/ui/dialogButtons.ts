@@ -22,6 +22,7 @@ export function dialogButtonFrame(tone?: DialogButtonTone, primary = false) {
 }
 
 export function preloadDialogAtlas(scene: Phaser.Scene) {
+  if (scene.textures.exists(ATLAS)) return;
   // Vite expands keys without importing the public files or probing missing URLs.
   const files = Object.keys(import.meta.glob(["/public/assets/dialog.png", "/public/assets/dialog.json"]));
   if (files.length === 2) {
