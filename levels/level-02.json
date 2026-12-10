@@ -4,7 +4,6 @@
   "grid": [
     "....",
     "....",
-    "....",
     "...."
   ],
   "gifts": [
@@ -41,17 +40,19 @@
       "width": 1
     }
   ],
-  "timeLimit": 35,
+  "timeLimit": 40,
   "solution": [
     {
       "giftId": 1,
       "dx": -1,
-      "dy": 0
+      "dy": 0,
+      "steps": 2
     },
     {
       "giftId": 2,
       "dx": 0,
-      "dy": 1
+      "dy": 1,
+      "steps": 3
     }
   ]
 }

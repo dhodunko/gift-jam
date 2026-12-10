@@ -30,7 +30,11 @@ import level28 from "../../levels/level-28.json";
 import level29 from "../../levels/level-29.json";
 import level30 from "../../levels/level-30.json";
 
-const campaign: readonly LevelData[] = [
+interface CampaignLevel extends LevelData {
+  twist?: Pick<LevelData, "goals" | "spawns" | "solution"> & { timeLimit: number };
+}
+
+const campaign: readonly CampaignLevel[] = [
   level01, level02, level03, level04, level05, level06,
   level07, level08, level09, level10, level11, level12,
   level13, level14, level15, level16, level17, level18,
@@ -44,21 +48,19 @@ export function getLevel(id: number, enableTwist = false): LevelData {
   }
 
   const source = campaign[id - 1];
+  const variant = enableTwist && source.twist ? source.twist : source;
   const level: LevelData = {
     id: source.id,
     name: source.name,
     grid: source.grid.slice(),
     gifts: source.gifts.map((gift) => ({ ...gift })),
     exits: source.exits.map((exit) => ({ ...exit })),
-    timeLimit: source.timeLimit,
+    timeLimit: variant.timeLimit,
   };
 
-  if (enableTwist && (source.goals || source.spawns)) {
-    if (source.goals) level.goals = source.goals.map((goal) => ({ ...goal }));
-    if (source.spawns) level.spawns = source.spawns.map(({ gift }) => ({ gift: { ...gift } }));
-  } else if (source.solution) {
-    level.solution = source.solution.map((move) => ({ ...move }));
-  }
+  if (variant.goals) level.goals = variant.goals.map((goal) => ({ ...goal }));
+  if (variant.spawns) level.spawns = variant.spawns.map(({ gift }) => ({ gift: { ...gift } }));
+  if (variant.solution) level.solution = variant.solution.map((move) => ({ ...move }));
 
   return level;
 }

@@ -2,33 +2,32 @@
   "id": 20,
   "name": "Довга зміна",
   "grid": [
-    " ... ",
-    ".....",
-    ".....",
-    ".....",
-    " ... "
+    "....",
+    ".#..",
+    "....",
+    "... "
   ],
   "gifts": [
     {
       "id": 1,
       "color": 0,
-      "x": 0,
+      "x": 1,
       "y": 2,
-      "w": 1,
+      "w": 2,
       "h": 1
     },
     {
       "id": 2,
       "color": 1,
-      "x": 1,
+      "x": 0,
       "y": 2,
       "w": 1,
-      "h": 1
+      "h": 2
     },
     {
       "id": 3,
       "color": 2,
-      "x": 2,
+      "x": 0,
       "y": 0,
       "w": 1,
       "h": 1
@@ -36,8 +35,8 @@
     {
       "id": 4,
       "color": 3,
-      "x": 0,
-      "y": 1,
+      "x": 3,
+      "y": 0,
       "w": 1,
       "h": 1
     }
@@ -46,63 +45,87 @@
     {
       "id": 1,
       "color": 0,
-      "side": 1,
+      "side": 0,
       "offset": 2,
-      "width": 1
+      "width": 2
     },
     {
       "id": 2,
       "color": 1,
-      "side": 0,
-      "offset": 4,
-      "width": 1
+      "side": 3,
+      "offset": 0,
+      "width": 2
     },
     {
       "id": 3,
       "color": 2,
-      "side": 1,
-      "offset": 0,
+      "side": 3,
+      "offset": 3,
       "width": 1
     },
     {
       "id": 4,
       "color": 3,
-      "side": 1,
-      "offset": 3,
+      "side": 0,
+      "offset": 1,
       "width": 1
     }
   ],
-  "timeLimit": 93,
+  "timeLimit": 91,
   "solution": [
-    {
-      "giftId": 2,
-      "dx": 1,
-      "dy": 0
-    },
-    {
-      "giftId": 2,
-      "dx": 0,
-      "dy": -1
-    },
     {
       "giftId": 1,
       "dx": 1,
-      "dy": 0
+      "dy": 0,
+      "steps": 1
+    },
+    {
+      "giftId": 4,
+      "dx": -1,
+      "dy": 0,
+      "steps": 2
+    },
+    {
+      "giftId": 1,
+      "dx": 0,
+      "dy": -1,
+      "steps": 3
     },
     {
       "giftId": 4,
       "dx": 0,
-      "dy": 1
-    },
-    {
-      "giftId": 4,
-      "dx": 1,
-      "dy": 0
+      "dy": -1,
+      "steps": 1
     },
     {
       "giftId": 3,
       "dx": 1,
-      "dy": 0
+      "dy": 0,
+      "steps": 2
+    },
+    {
+      "giftId": 2,
+      "dx": 0,
+      "dy": -1,
+      "steps": 2
+    },
+    {
+      "giftId": 2,
+      "dx": -1,
+      "dy": 0,
+      "steps": 1
+    },
+    {
+      "giftId": 3,
+      "dx": 0,
+      "dy": 1,
+      "steps": 3
+    },
+    {
+      "giftId": 3,
+      "dx": -1,
+      "dy": 0,
+      "steps": 3
     }
   ]
 }
