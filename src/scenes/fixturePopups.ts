@@ -41,10 +41,10 @@ export const fixturePopups: PopupFunctions = {
     { caption: "Далі", run: next },
     ...(canDouble ? [{ caption: "Подвоїти нагороду", run: double }] : []),
   ]),
-  showLose: (s, canReward, retry, reward, exit) => panel(s, "Час вичерпано", "Ельфи ще чекають на подарунки", [
+  showLose: (s, canReward, retry, reward, exit, stock) => panel(s, "Час вичерпано", "Ельфи ще чекають на подарунки", [
     { caption: "Спробувати ще", run: retry },
-    ...(canReward ? [{ caption: "+30 с за рекламу", run: reward }] : []),
-    { caption: "До мапи", run: exit },
+    ...(stock ? [{ caption: "+30 с із запасу", run: stock }] : canReward ? [{ caption: "+30 с за рекламу", run: reward }] : []),
+    { caption: "До меню", run: exit },
   ]),
   showPause: (s, resume, restart, menu) => panel(s, "Пауза", "Майстерня зачекає", [
     { caption: "Продовжити", run: resume }, { caption: "Почати знову", run: restart }, { caption: "До меню", run: menu },

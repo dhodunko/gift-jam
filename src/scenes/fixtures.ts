@@ -1,9 +1,8 @@
-import economy from "../meta/economy.json";
+import { createMeta } from "../meta";
 import { GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
-import type { Game, GameState, LevelData, MoveResult, SaveData } from "../shared/types";
+import type { Game, GameState, LevelData, MoveResult } from "../shared/types";
 import { fixturePopups } from "./fixturePopups";
-import { LAST_LEVEL, TIME_COST } from "./geometry";
-import type { Meta, ScenePorts } from "./ports";
+import type { ScenePorts } from "./ports";
 
 function getLevel(id: number): LevelData {
   return {
@@ -88,99 +87,12 @@ function createGame(level: LevelData): Game {
   };
 }
 
-function sessionMeta(): Meta {
-  const save: SaveData = {
-    version: 1, unlockedLevel: 1, stars: Array<number>(LAST_LEVEL + 1).fill(0), coins: 200,
-    noAds: false, starterPackBought: false, settings: { music: true, sfx: true }, firstClearRewarded: [],
-  };
-  const items = [
-    { id: "coinsSmall", label: "Жменя монет", coins: 100 },
-    { id: "coinsLarge", label: "Мішок монет", coins: 300 },
-    { id: "starter", label: "Стартовий набір", coins: 500 },
-    { id: "noAds", label: "Без реклами", coins: 0 },
-  ];
-  let active = 0;
-  let cleared = false;
-  let timeClaimed = false;
-  let doublePending = false;
-  let rewarded = false;
-  const { firstLevel, levelGap, intervalMs } = economy.interstitial;
-  let interstitial = { level: -Infinity, at: -Infinity };
-  let interstitialPrompt = { level: -Infinity, at: -Infinity };
-  const canAd: Meta["canAd"] = (placement, id, now) => {
-    if (id !== active) return false;
-    if (placement === "time") return !cleared && !timeClaimed;
-    if (placement === "double") return doublePending;
-    return placement === "interstitial" && cleared && !rewarded && !save.noAds
-      && id >= firstLevel && id < LAST_LEVEL && id - interstitial.level >= levelGap && now - interstitial.at >= intervalMs;
-  };
-
-  return {
-    state: () => ({
-      ...save, settings: { ...save.settings }, stars: save.stars.slice(),
-      firstClearRewarded: save.firstClearRewarded.slice(),
-    }),
-    catalog: () => items.map(item => ({ ...item })),
-    beginAttempt(id) {
-      active = id;
-      cleared = timeClaimed = doublePending = rewarded = false;
-    },
-    clear(id) {
-      if (id !== active || cleared) return { coins: 0, stars: 0, canDouble: false };
-      cleared = true;
-      save.unlockedLevel = Math.max(save.unlockedLevel, Math.min(id + 1, LAST_LEVEL));
-      if (save.stars[id]) return { coins: 0, stars: 0, canDouble: false };
-      save.stars[id] = 1;
-      save.firstClearRewarded.push(id);
-      save.coins += 50;
-      doublePending = true;
-      return { coins: 50, stars: 1, canDouble: true };
-    },
-    setSettings(music, sfx) { save.settings = { music, sfx }; },
-    buyTime() {
-      if (!active || cleared || save.coins < TIME_COST) return false;
-      save.coins -= TIME_COST;
-      return true;
-    },
-    purchase(id, confirmed, done) {
-      const item = items.find(entry => entry.id === id);
-      if (!confirmed || !item || (id === "starter" && save.starterPackBought) || (id === "noAds" && save.noAds)) {
-        done(false);
-        return;
-      }
-      save.coins += item.coins;
-      if (id === "starter") save.starterPackBought = true;
-      if (id === "noAds") save.noAds = true;
-      done(true);
-    },
-    canAd,
-    offerInterstitial(id, now) {
-      if (!canAd("interstitial", id, now)
-        || id - interstitialPrompt.level < levelGap || now - interstitialPrompt.at < intervalMs) return false;
-      interstitialPrompt = { level: id, at: now };
-      return true;
-    },
-    beginInterstitial(id, now) {
-      if (!canAd("interstitial", id, now)) return false;
-      interstitial = { level: id, at: now };
-      return true;
-    },
-    finishAd(placement, id, now, completed, done) {
-      if (!completed || placement === "interstitial" || !canAd(placement, id, now)) {
-        done(false);
-        return;
-      }
-      rewarded = true;
-      if (placement === "time") timeClaimed = true;
-      if (placement === "double") {
-        doublePending = false;
-        save.coins += 50;
-      }
-      done(true);
-    },
-  };
-}
+const records = new Map<string, string>();
 
 export const fixturePorts: ScenePorts = {
-  createGame, getLevel, meta: sessionMeta(), ui: fixturePopups, atlasAvailable: false,
+  createGame, getLevel, ui: fixturePopups, atlasAvailable: false,
+  meta: createMeta({
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => { records.set(key, value); },
+  }),
 };

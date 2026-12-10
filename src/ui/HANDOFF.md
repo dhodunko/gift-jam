@@ -5,9 +5,9 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 | Function | Caller inputs and actions |
 | --- | --- |
 | `showWin` | Earned coins, double eligibility, next, and double |
-| `showLose` | Rewarded time eligibility, retry, reward, and map exit |
+| `showLose` | Rewarded time eligibility, retry, reward, menu exit, and an optional stored-time action |
 | `showPause` | Resume, restart, and menu |
-| `showSettings` | Current music and SFX flags, immediate change callback, and back |
+| `showSettings` | Current music and SFX flags, immediate change callback, back, and an optional reduce-motion flag |
 | `showShop` | Balance, Meta catalog, owned item IDs, selected ID callback, and back |
 | `showAdConfirm` | Placement (`time`, `double`, or `interstitial`), accept, and cancel |
 | `showFakeAd` | Completion callback receiving `true` after three visible seconds or `false` on early close |
@@ -21,6 +21,8 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 Keep one active modal per scene. Each action closes its modal before it invokes the callback. Settings toggles stay open, redraw immediately, and pass both flags to the callback. `Popup.close()` and scene shutdown both tear down silently. The tutorial hint accepts no input. The modal backdrop intercepts Phaser pointer events, and keyboard users can move focus with Tab and activate with Enter or Space.
 
 Keep the owning scene and its clock running while gameplay is paused. Gate board commands and gameplay ticks in Scenes and clear active drags when opening a modal. The ad uses a scene timer that pauses on tab hide and window blur. Apply grants in Scenes through Meta and Core, validate callbacks against the current attempt, and reopen the previous popup with fresh state after an ad or purchase. Pass `meta.catalog()` directly to the shop. Build the owned ID list from `meta.state().starterPackBought` (`starter`) and `meta.state().noAds` (`noAds`). The art is optional for UI. If the `workshop` atlas is loaded, the balance and celebration badges can use its `coin` and `star` frames.
+
+Main Menu uses `menuPopups.ts` for the profile, priced shop and wheel with the menu atlas. Menu owns the Meta transaction callbacks. Meta grants the wheel reward when the spin is accepted. The wheel calls its finish callback after the animation or during teardown so Menu can release the spin lock.
 
 ```ts
 modal = ui.showAdConfirm(this, "time", () => {

@@ -20,10 +20,10 @@ export function color(hex: string): number {
 }
 
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, size: number,
-                      ink = "#fff3db", align: "left" | "center" = "center"): Phaser.GameObjects.Text {
+                      ink = "#fff3db", align: "left" | "center" = "center", resolution = 1): Phaser.GameObjects.Text {
   return scene.add.text(x, y, text, {
     fontFamily: "Trebuchet MS, Arial, sans-serif", fontSize: size, fontStyle: "bold",
-    color: ink, align,
+    color: ink, align, resolution,
   }).setOrigin(align === "left" ? 0 : 0.5, 0.5);
 }
 
@@ -63,7 +63,7 @@ export function button(
   return text;
 }
 
-export function keyboardButtons(scene: Phaser.Scene, buttons: Phaser.GameObjects.Text[], enabled: () => boolean): () => void {
+export function keyboardButtons(scene: Phaser.Scene, buttons: Phaser.GameObjects.GameObject[], enabled: () => boolean): () => void {
   let focused = -1;
   const keydown = (event: KeyboardEvent) => {
     if (!scene.input.enabled || !enabled() || !buttons.length) return;

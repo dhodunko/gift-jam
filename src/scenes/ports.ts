@@ -1,6 +1,5 @@
 import type { Game, LevelData } from "../shared/types";
-import type { Meta } from "../meta";
-export type { Meta, ClearReward } from "../meta";
+import type { MenuMeta } from "../meta";
 export type { Popup } from "../ui";
 
 export type PopupFunctions = typeof import("../ui");
@@ -8,7 +7,7 @@ export type PopupFunctions = typeof import("../ui");
 export interface ScenePorts {
   createGame(level: LevelData): Game;
   getLevel(id: number): LevelData;
-  meta: Meta;
+  meta: MenuMeta;
   ui: PopupFunctions;
   atlasAvailable: boolean;
 }
