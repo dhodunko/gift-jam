@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="96" viewBox="0 0 224 96" role="img" aria-label="Gift Jam">
+  <defs>
+    <linearGradient id="plaque" x2="0" y2="1">
+      <stop stop-color="var(--paper, cornsilk)"/>
+      <stop offset="1" stop-color="var(--background, peachpuff)"/>
+    </linearGradient>
+  </defs>
+  <path d="M13 31q4-8 15-9l65-3h38l65 3q11 1 15 9 8 20 1 41-4 11-16 13H28q-12-2-16-13-7-21 1-41z" fill="var(--wood-deep, sienna)" stroke="var(--ink, saddlebrown)" stroke-width="2"/>
+  <path d="M13 27q4-8 15-9l65-3h38l65 3q11 1 15 9 8 20 1 41-4 11-16 13H28q-12-2-16-13-7-21 1-41z" fill="url(#plaque)" stroke="var(--wood-deep, sienna)" stroke-width="2.8"/>
+  <path d="M30 22q-11 1-14 10m190 0q-3-9-14-10M30 75h164" fill="none" stroke="var(--paper, cornsilk)" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M102 20q-19-2-19-11 0-5 7-4 10 1 22 14 12-13 22-14 7-1 7 4 0 9-19 11l9 7-9 1-10-7-10 7-9-1z" fill="var(--red, indianred)" stroke="var(--wood-deep, sienna)" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M109 18Q91 6 90 10q-1 4 19 8zm6 0q18-12 19-8 1 4-19 8z" fill="var(--blush, lightcoral)"/>
+  <rect x="108" y="16" width="8" height="6" rx="2" fill="var(--gold-light, moccasin)" stroke="var(--wood-deep, sienna)" stroke-width="1.1"/>
+  <path d="M45 43q-4-5-11-5-12 0-12 14t12 14q7 0 11-4V53H35m19-5v18m12 0V45q0-9 8-8m-12 12h11m9-8v19q0 7 8 5M78 49h12m23-11h17v19q0 9-9 9-6 0-9-5m27-11q4-3 9-3 7 0 7 7v12m0-10q-17-3-17 5 0 5 6 5 7 0 11-5m10-13v18m0-13q3-6 9-6 6 0 6 7v12m0-13q4-6 10-6 6 0 6 7v12" fill="none" stroke="var(--button, firebrick)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="54" cy="40" r="2.9" fill="var(--button, firebrick)"/>
+  <path d="M104 55q-1 4-5 5 4 1 5 5 1-4 5-5-4-1-5-5zM202 36q-1 4-5 5 4 1 5 5 1-4 5-5-4-1-5-5z" fill="var(--gold, goldenrod)"/>
+</svg>

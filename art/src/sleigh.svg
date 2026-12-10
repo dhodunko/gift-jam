@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="96" viewBox="0 0 144 96">
+  <ellipse cx="73" cy="90" rx="65" ry="4" fill="var(--ink, saddlebrown)" opacity=".22"/>
+  <path d="m32 64-7 21m79-21 5 21" fill="none" stroke="var(--wood-deep, sienna)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M8 82q3 6 13 6h100q17 0 17-13 0-6-5-8" fill="none" stroke="var(--wood-deep, sienna)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M8 82q3 6 13 6h100q17 0 17-13 0-6-5-8" fill="none" stroke="var(--gold-light, moccasin)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M18 32q18-4 34 9l50 8-5 15H23z" fill="var(--ink, saddlebrown)"/>
+  <g stroke="var(--ink, saddlebrown)" stroke-width="1.9">
+    <rect x="22" y="24" width="32" height="29" rx="5" fill="var(--pine, seagreen)" transform="rotate(-12 38 40)"/>
+    <rect x="49" y="15" width="36" height="40" rx="5" fill="var(--blue, steelblue)" transform="rotate(9 67 35)"/>
+    <rect x="78" y="29" width="31" height="27" rx="5" fill="var(--gold, goldenrod)" transform="rotate(-5 94 43)"/>
+  </g>
+  <g fill="none" stroke="var(--paper, cornsilk)" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m35 26 5 23m-14-14 23-4m17-14-4 35M52 23l31 5m11 1 2 24m-15-15 25-2"/>
+    <path d="M66 17q-11-4-8-8 4-4 8 8 5-10 10-7 4 4-10 7zm-31 9q-9-1-8-5 2-3 8 5 3-8 7-7 3 3-7 7zm59 3q-9-2-8-5 2-3 8 5 3-8 7-7 3 3-7 7z"/>
+  </g>
+  <path d="M13 46q10-5 22 0 26 10 54 10 16 0 22-18 4-10 13-9 10 1 9 9l-8 21q-7 17-31 17H42q-23 0-29-30z" fill="var(--red, indianred)" stroke="var(--wood-deep, sienna)" stroke-width="2.7" stroke-linejoin="round"/>
+  <path d="M14 46q10-5 22 0 26 10 52 10 16 0 23-18 5-11 13-9" fill="none" stroke="var(--gold-light, moccasin)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M26 65q10 6 26 6h42q10 0 16-5" fill="none" stroke="var(--blush, lightcoral)" stroke-width="2" stroke-linecap="round"/>
+  <path d="m72 58 1.9 4.8 5.1.2-4 3.2 1.4 4.8-4.4-2.8-4.4 2.8 1.4-4.8-4-3.2 5.1-.2z" fill="var(--gold-light, moccasin)"/>
+</svg>

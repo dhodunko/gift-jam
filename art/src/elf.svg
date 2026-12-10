@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="80" viewBox="0 0 64 80" data-pose="idle">
+  <style>
+    [data-action] { display: none; }
+    [data-pose="idle"] [data-action="idle"],
+    [data-pose="pack"] [data-action="pack"],
+    [data-pose="cheer"] [data-action="cheer"] { display: inline; }
+  </style>
+  <ellipse cx="32" cy="75" rx="25" ry="3" fill="var(--ink, saddlebrown)" opacity=".26"/>
+  <path d="M17 67h12v8H13q-4 0-4-3 0-4 8-5zm30 0H35v8h16q4 0 4-3 0-4-8-5z" fill="var(--ink, saddlebrown)"/>
+  <path d="M13 67v-5q0-12 13-15h12q13 3 13 15v5z" fill="var(--pine, seagreen)" stroke="var(--ink, saddlebrown)" stroke-width="2"/>
+  <path d="M21 47l11 10 11-10-3 14H24z" fill="var(--paper, cornsilk)"/>
+  <g stroke="var(--wood-deep, sienna)" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M17 32 5 31l6 12 9 2m27-13 12-1-6 12-9 2" fill="var(--skin, peachpuff)"/>
+    <path d="M13 33q0-13 19-13t19 13v6q-1 14-19 14T13 39z" fill="var(--skin, peachpuff)"/>
+  </g>
+  <path d="M13 31Q14 11 32 10l18-6-7 12 9 15z" fill="var(--pine, seagreen)" stroke="var(--pine-deep, darkgreen)" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M19 21q4-7 18-8" fill="none" stroke="var(--pine-light, palegreen)" stroke-width="2" stroke-linecap="round"/>
+  <path d="M12 33q0-6 20-6t20 6v3q-20-6-40 0z" fill="var(--paper, cornsilk)" stroke="var(--wood-deep, sienna)" stroke-width="1.4"/>
+  <circle cx="51" cy="5" r="4" fill="var(--gold-light, moccasin)" stroke="var(--wood-deep, sienna)" stroke-width="1.3"/>
+  <circle cx="20" cy="42" r="3" fill="var(--blush, lightcoral)"/>
+  <circle cx="44" cy="42" r="3" fill="var(--blush, lightcoral)"/>
+  <path d="M23 38h.1m17.8 0h.1" stroke="var(--ink, saddlebrown)" stroke-width="2.8" stroke-linecap="round"/>
+  <g data-action="idle">
+    <path d="M28 44q4 4 8 0" fill="none" stroke="var(--ink, saddlebrown)" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M13 59q6 4 10 3m28-3q-6 4-10 3" fill="none" stroke="var(--skin, peachpuff)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M14 70h36" stroke="var(--ink, saddlebrown)" stroke-width="2.5"/>
+    <rect x="29" y="66" width="6" height="6" rx="1" fill="var(--gold, goldenrod)"/>
+  </g>
+  <g data-action="pack">
+    <path d="M29 44q3 3 6 0" fill="none" stroke="var(--ink, saddlebrown)" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="18" y="55" width="28" height="18" rx="3" fill="var(--red, indianred)" stroke="var(--wood-deep, sienna)" stroke-width="1.8"/>
+    <path d="M32 56v16M19 61h26m-13-5q-10-2-8-5 3-2 8 5 5-7 8-5 2 3-8 5z" fill="none" stroke="var(--paper, cornsilk)" stroke-width="2"/>
+    <circle cx="16" cy="63" r="3.5" fill="var(--skin, peachpuff)"/>
+    <circle cx="48" cy="63" r="3.5" fill="var(--skin, peachpuff)"/>
+  </g>
+  <g data-action="cheer">
+    <path d="M16 60Q8 55 7 46m41 14q8-5 9-14" fill="none" stroke="var(--pine, seagreen)" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="7" cy="46" r="4" fill="var(--skin, peachpuff)"/>
+    <circle cx="57" cy="46" r="4" fill="var(--skin, peachpuff)"/>
+    <path d="M27 43h10q-1 7-5 7t-5-7z" fill="var(--ink, saddlebrown)"/>
+    <path d="M14 70h36" stroke="var(--ink, saddlebrown)" stroke-width="2.5"/>
+    <rect x="29" y="66" width="6" height="6" rx="1" fill="var(--gold, goldenrod)"/>
+  </g>
+</svg>
