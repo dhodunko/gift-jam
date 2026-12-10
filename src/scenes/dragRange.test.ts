@@ -20,20 +20,56 @@ describe("smooth drag", () => {
     expect(drag).toMatchObject({ x: 1, y: 1.45, blocked: true });
     drag.aim(4, 2);
     expect(drag).toMatchObject({ x: 1, y: 2 });
-    drag.aim(3.9, 2);
-    expect(drag).toMatchObject({ x: 3.9, y: 2, blocked: false });
+    drag.aim(4.1, 2);
+    expect(drag).toMatchObject({ y: 2, blocked: false });
+    expect(drag.x).toBeCloseTo(1.1);
+  });
+
+  it("slides along a gift and pulls away on the first reverse sample despite overshoot", () => {
+    const drag = setup([".....", ".....", "....."], parcel, [], [
+      { ...parcel, id: 2, x: 2, h: 2 },
+    ]);
+    drag.aim(3, 0.2);
+    drag.aim(4, 0.85);
+    expect(drag).toMatchObject({ x: 1, y: 0.85, blocked: true });
+    drag.aim(3.99, 0.93);
+    expect(drag).toMatchObject({ y: 0.93, blocked: false });
+    expect(drag.x).toBeCloseTo(0.99);
+    drag.aim(3.98, 0.93);
+    expect(drag.x).toBeCloseTo(0.98);
+  });
+
+  it("pulls away immediately after overshooting the board edge", () => {
+    const drag = setup(["..", "..", ".."]);
+    drag.aim(-2, 0.25);
+    expect(drag).toMatchObject({ x: 0, y: 0.25, blocked: true });
+    drag.aim(-1.99, 0.8);
+    expect(drag).toMatchObject({ y: 0.8, blocked: false });
+    expect(drag.x).toBeCloseTo(0.01);
   });
 
   it.each(["#", " "])("does not tunnel diagonally past a %j or between corner-touching cells", tile => {
     const drag = setup([`.${tile}.`, "...", "..."]);
     drag.aim(2, 1.8);
-    expect(drag).toMatchObject({ x: 0, y: 1.8 });
-    // With the pointer already below the gap, it can cross the open row.
+    // Only the part of the sample below the corner can move horizontally.
+    const partialX = 2 * (1 - 1 / 1.8);
+    expect(drag.x).toBeCloseTo(partialX);
+    expect(drag.y).toBe(1.8);
     drag.aim(2, 1.9);
-    expect(drag).toMatchObject({ x: 2, y: 1.9 });
+    expect(drag.x).toBeCloseTo(partialX);
+    expect(drag.y).toBe(1.9);
     const corners = setup([`.${tile}`, `${tile}.`]);
     corners.aim(1, 1);
     expect(corners).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("slides around an inside corner along the dominant component", () => {
+    const drag = setup(["..", ".#"]);
+    drag.aim(0.3, 0.6);
+    expect(drag).toMatchObject({ x: 0, y: 0.6, blocked: true });
+    drag.aim(0.5, -0.2);
+    expect(drag).toMatchObject({ y: 0, blocked: true });
+    expect(drag.x).toBeCloseTo(0.05);
   });
 
   it("keeps a wide gift out of a one-cell opening on a diagonal sweep", () => {
@@ -51,15 +87,18 @@ describe("smooth drag", () => {
     drag.aim(0.7, 0);
     expect(drag).toMatchObject({ x: 0, y: 0 });
     drag.aim(0.7, 2);
-    drag.aim(1, 2);
+    expect(drag).toMatchObject({ x: 0, y: 2 });
+    drag.aim(1.7, 2);
     expect(drag).toMatchObject({ x: 1, y: 2, blocked: false });
-    drag.aim(2.4, 2);
+    drag.aim(3.4, 2);
     expect(drag).toMatchObject({ x: 2, y: 2, blocked: true });
+    drag.aim(3.39, 2);
+    expect(drag.x).toBeCloseTo(1.99);
     const movingPlus = setup(["..#..", ".....", ".....", "....."], { ...plus, x: 0 });
     movingPlus.aim(0.4, 0);
     expect(movingPlus.x).toBe(0);
-    movingPlus.aim(0, 0.4);
-    expect(movingPlus.y).toBe(0.4);
+    movingPlus.aim(0.4, 0.4);
+    expect(movingPlus).toMatchObject({ x: 0, y: 0.4 });
   });
 
   it.each([Axis.Horizontal, Axis.Vertical])("keeps axis %s locked during fractional movement", axis => {
@@ -121,6 +160,15 @@ describe("smooth drag", () => {
     const drag = setup(["..."], parcel, [belt]);
     expect(drag.aim(2.6, -0.2)).toBe(true);
     expect(drag).toMatchObject({ x: 2.6, y: 0, exit: belt });
+  });
+
+  it("reverses immediately after pressing against the side wall of a partial exit", () => {
+    const drag = setup(["...", "..."], parcel, [belt]);
+    drag.aim(2.2, -0.3);
+    drag.aim(2.2, -0.4);
+    drag.aim(2.2, -0.39);
+    expect(drag.x).toBe(2.2);
+    expect(drag.y).toBeCloseTo(0.01);
   });
 
   it("allows fractional lanes through a wide recessed exit and resumes board movement beside it", () => {

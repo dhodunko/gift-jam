@@ -4,6 +4,7 @@ import { DragRange } from "./dragRange";
 
 const EXIT_MARGIN = 0.6;
 const LATERAL_TOLERANCE = 0.5;
+const GRID_EPSILON = 1e-9;
 
 interface ExitLane {
   exit: ExitDef;
@@ -27,12 +28,18 @@ export class SmoothDrag {
   private outside?: ExitLane;
   private aimedX: number;
   private aimedY: number;
+  private pointerX: number;
+  private pointerY: number;
+  private offsetX = 0;
+  private offsetY = 0;
+  private exitAimX: number;
+  private exitAimY: number;
 
   constructor(placements: readonly ReachablePlacement[], private readonly axis = Axis.Any) {
     this.range = new DragRange(placements);
     this.start = placements[0];
-    this.x = this.aimedX = this.start.x;
-    this.y = this.aimedY = this.start.y;
+    this.x = this.pointerX = this.aimedX = this.exitAimX = this.start.x;
+    this.y = this.pointerY = this.aimedY = this.exitAimY = this.start.y;
     for (const anchor of placements) {
       for (const exit of anchor.exits) {
         const horizontal = exit.side === Side.Right || exit.side === Side.Left;
@@ -55,9 +62,13 @@ export class SmoothDrag {
   aim(x: number, y: number): boolean {
     if (this.axis === Axis.Vertical) x = this.start.x;
     if (this.axis === Axis.Horizontal) y = this.start.y;
-    const dx = x - this.aimedX;
-    const dy = y - this.aimedY;
+    const dx = x - this.pointerX;
+    const dy = y - this.pointerY;
     if (dx === 0 && dy === 0) return false;
+    this.pointerX = x;
+    this.pointerY = y;
+    x += this.offsetX;
+    y += this.offsetY;
     this.aimedX = x;
     this.aimedY = y;
     const lane = this.outside;
@@ -69,12 +80,21 @@ export class SmoothDrag {
       // Move back to the edge before sweeping on the board, whichever way the exit faces.
       if (lane?.horizontal) this.x = lane.face;
       if (lane && !lane.horizontal) this.y = lane.face;
-      this.outside = undefined;
-      this.x = this.sweep(this.x, x, this.y, true);
-      this.y = this.sweep(this.y, y, this.x, false);
-      this.enterExit(x, y);
+      const fromX = this.x;
+      const fromY = this.y;
+      // A sideways retreat from a conveyor rejoins the board along its mouth.
+      if (lane?.horizontal && dx === 0) this.sweep(this.x, y);
+      if (lane && !lane.horizontal && dy === 0) this.sweep(x, this.y);
+      this.sweep(x, y);
+      // Remember outward intent at this face for the conveyor's lateral alignment.
+      if (dx || fromX !== this.x || lane) this.exitAimX = x;
+      if (dy || fromY !== this.y || lane) this.exitAimY = y;
+      this.outside = this.enterExit(x, y);
     }
-    this.blocked = this.x !== x || this.y !== y;
+    // Rebase clipped travel, including contact with a wall at a conveyor mouth.
+    if (this.x !== x) this.offsetX = this.x - this.pointerX;
+    if (this.y !== y) this.offsetY = this.y - this.pointerY;
+    this.blocked = this.x !== this.aimedX || this.y !== this.aimedY;
     const crossing = this.outside;
     return crossing !== undefined && (crossing.horizontal ? dx : dy) * crossing.sign > 0
       && this.exit !== undefined;
@@ -112,42 +132,60 @@ export class SmoothDrag {
     return anchor?.exits.some(exit => exit.id === id) ?? false;
   }
 
-  private sweep(from: number, to: number, fixed: number, horizontal: boolean): number {
-    if (from === to) return from;
-    const sign = to > from ? 1 : -1;
-    const low = Math.floor(fixed);
-    const high = Math.ceil(fixed);
-    let next = sign > 0 ? Math.floor(from) + 1 : Math.ceil(from) - 1;
-    // At a fractional offset the cells touched by each footprint cell are exactly
-    // the union of that cell at the surrounding integer anchors. Both ends of
-    // each crossed interval must fit, including on both sides of a fractional lane.
-    for (;;) {
-      const a = this.range.along(horizontal, next, low);
-      const b = this.range.along(horizontal, next, high);
-      if (!a || !b) break;
-      if ((to - next) * sign <= 0) return to;
-      from = next;
-      next += sign;
+  private sweep(targetX: number, targetY: number): void {
+    const vx = targetX - this.x;
+    const vy = targetY - this.y;
+    const stepX = Math.sign(vx);
+    const stepY = Math.sign(vy);
+    let remaining = 1;
+    let clippedX = false;
+    let clippedY = false;
+    while (remaining > 0) {
+      let moveX = stepX !== 0 && this.range.fits(this.x, this.y, stepX, 0);
+      let moveY = stepY !== 0 && this.range.fits(this.x, this.y, 0, stepY);
+      if (moveX && moveY && !this.range.fits(this.x, this.y, stepX, stepY)) {
+        // Both tangents fit at this corner, but their combination would overlap.
+        moveX = Math.abs(vx) >= Math.abs(vy);
+        moveY = !moveX;
+      }
+      clippedX ||= stepX !== 0 && !moveX;
+      clippedY ||= stepY !== 0 && !moveY;
+      if (!moveX && !moveY) return;
+
+      const nextX = stepX > 0 ? Math.floor(this.x) + 1 : Math.ceil(this.x) - 1;
+      const nextY = stepY > 0 ? Math.floor(this.y) + 1 : Math.ceil(this.y) - 1;
+      const timeX = moveX ? (nextX - this.x) / vx : Infinity;
+      const timeY = moveY ? (nextY - this.y) / vy : Infinity;
+      const time = Math.min(timeX, timeY, remaining);
+      // Recheck contact at the next grid line, keeping the other axis's velocity.
+      if (moveX) this.x = advance(this.x, vx, time, timeX, nextX);
+      if (moveY) this.y = advance(this.y, vy, time, timeY, nextY);
+      remaining -= time;
     }
-    return from;
+    if (!clippedX) this.x = targetX;
+    if (!clippedY) this.y = targetY;
   }
 
-  private enterExit(x: number, y: number): void {
+  private enterExit(x: number, y: number): ExitLane | undefined {
     for (const lane of this.exits) {
       const along = lane.horizontal ? this.x : this.y;
-      const target = lane.horizontal ? x : y;
+      const target = lane.horizontal ? this.exitAimX : this.exitAimY;
       if (along !== lane.face || (target - along) * lane.sign <= 0) continue;
       const aimedLateral = lane.horizontal ? y : x;
       const currentLateral = lane.horizontal ? this.y : this.x;
       if (!this.isAligned(lane, aimedLateral) || !this.isAligned(lane, currentLateral)) continue;
-      this.outside = lane;
-      if (lane.horizontal) this.x = target;
-      else this.y = target;
-      return;
+      if (lane.horizontal) this.x = this.aimedX = target;
+      else this.y = this.aimedY = target;
+      return lane;
     }
   }
 
   private isAligned(lane: ExitLane, lateral: number): boolean {
     return lateral > lane.min - LATERAL_TOLERANCE && lateral < lane.max + LATERAL_TOLERANCE;
   }
+}
+
+function advance(position: number, velocity: number, time: number, boundaryTime: number, boundary: number): number {
+  const next = position + velocity * time;
+  return time === boundaryTime || Math.abs(next - boundary) < GRID_EPSILON ? boundary : next;
 }
