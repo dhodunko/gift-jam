@@ -2,7 +2,7 @@
 // so it never touches scene state and stays independent of Phaser.
 // Open: add ?cheats=1 to the URL once (remembered), or tap the top-left corner 5 times quickly.
 import economy from "./meta/economy.json";
-import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY } from "./meta/storage";
+import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
 
 const FLAG_KEY = "gift-jam/cheats";
 const FIRST = economy.campaign.firstLevel;
@@ -99,6 +99,18 @@ function buildPanel(): HTMLDivElement {
     button("Життя = 0", () => edit(s => { s.lives = 0; })),
     button("+5 запасів +30 с", () => edit(s => { s.timeStock = Number(s.timeStock ?? 0) + 5; })),
     button("Скинути колесо", () => edit(s => { s.wheel = { day: null, spinsUsed: 0 }; })),
+    button("Щоденна: скинути", () => edit(s => { delete s.dailyReward; })),
+    button("Віха: +15 рівнів", () => edit(s => {
+      const { stars } = normalizeSave(s);
+      let remaining = economy.demoBalance.milestones.span;
+      for (let id = FIRST; id <= LAST && remaining > 0; id++) {
+        if (stars[id] !== 0) continue;
+        stars[id] = economy.firstClear.stars;
+        remaining--;
+      }
+      s.stars = stars;
+    })),
+    button("Віха: скинути", () => edit(s => { delete s.milestonesClaimed; })),
     button("Без реклами вкл/викл", () => edit(s => { s.noAds = s.noAds !== true; })),
     button("Скинути паузу реклами", () => {
       store()?.removeItem(INTERSTITIAL_KEY); store()?.removeItem(INTERSTITIAL_PROMPT_KEY); location.reload();

@@ -16,6 +16,8 @@ export interface MetaSaveData extends SaveData {
   settings: SaveData["settings"] & { reduceMotion: boolean };
   profile: { name: string; avatarIndex: number };
   wheel: { day: number | null; spinsUsed: number };
+  dailyReward: { lastClaimDay: number | null; day: number };
+  milestonesClaimed: number;
 }
 
 type StoredSave = Omit<MetaSaveData, "decorationPoints"> & { earnedDecorationPoints: number };
@@ -123,7 +125,13 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   const wheel = asRecord(data.wheel);
   const day = count(wheel.day, -1);
   const avatarIndex = count(profile.avatarIndex, menu.profile.defaultAvatarIndex);
-  const { lives, decoration } = economy.demoBalance;
+  const { lives, decoration, dailyReward, milestones } = economy.demoBalance;
+  const savedDaily = asRecord(data.dailyReward);
+  const streakDay = count(savedDaily.day, 0);
+  const savedClaimDay = savedDaily.lastClaimDay;
+  const lastClaimDay = typeof savedClaimDay === "number" && Number.isInteger(savedClaimDay)
+    && savedClaimDay >= -1 && savedClaimDay <= 100_000_000
+    && streakDay >= 1 && streakDay <= dailyReward.length ? savedClaimDay : null;
   const legacyPoints = count(data.decorationPoints, -1);
   const savedPoints = count(data.earnedDecorationPoints, -1);
   const decorationPoints = legacyPoints >= 0 ? legacyPoints
@@ -157,6 +165,8 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
       avatarIndex: isAvatarIndex(avatarIndex) ? avatarIndex : menu.profile.defaultAvatarIndex,
     },
     wheel: { day: day < 0 ? null : day, spinsUsed: day < 0 ? 0 : count(wheel.spinsUsed, 0) },
+    dailyReward: { lastClaimDay, day: lastClaimDay === null ? 0 : streakDay },
+    milestonesClaimed: Math.min(Math.floor(firstClearRewarded.length / milestones.span), count(data.milestonesClaimed, 0)),
   };
 }
 

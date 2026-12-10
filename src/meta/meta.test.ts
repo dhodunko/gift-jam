@@ -50,6 +50,8 @@ describe("save", () => {
       timeStock: 0,
       profile: { name: "Гравець", avatarIndex: 0 },
       wheel: { day: null, spinsUsed: 0 },
+      dailyReward: { lastClaimDay: null, day: 0 },
+      milestonesClaimed: 0,
     });
 
     expect(complete(meta, 1)).toEqual(FIRST_REWARD);
@@ -681,6 +683,112 @@ describe("menu progression", () => {
     expect(play.finalizeLoss(fourth)).toBe(true);
     expect(play.useTimeStock(play.beginAttempt(3)!)).toBe(0);
     expect(createMeta(store).state().timeStock).toBe(0);
+  });
+});
+
+describe("daily rewards", () => {
+  it("claims all seven configured rewards on consecutive local dates, then cycles to day 1", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, lives: 1 }) });
+    const rewards = [
+      { coins: 100, lives: 0, timeStock: 0 },
+      { coins: 0, lives: 1, timeStock: 0 },
+      { coins: 150, lives: 0, timeStock: 0 },
+      { coins: 0, lives: 0, timeStock: 1 },
+      { coins: 250, lives: 0, timeStock: 0 },
+      { coins: 0, lives: 2, timeStock: 0 },
+      { coins: 500, lives: 0, timeStock: 2 },
+    ];
+    // Includes the spring DST change when run in America/New_York.
+    for (const [i, reward] of rewards.entries()) {
+      const now = new Date(2026, 2, 5 + i, 23, 59).getTime();
+      const nextClaimAt = new Date(2026, 2, 6 + i).getTime();
+      const meta = createMeta(store, () => now);
+      expect(meta.getDailyReward()).toEqual({ day: i + 1, canClaim: true, nextClaimAt: null, reward });
+      expect(meta.claimDailyReward()).toEqual(reward);
+      expect(meta.claimDailyReward()).toBeNull();
+      const reloaded = createMeta(store, () => nextClaimAt - 1);
+      expect(reloaded.getDailyReward()).toEqual({ day: i + 1, canClaim: false, nextClaimAt, reward });
+      expect(reloaded.claimDailyReward()).toBeNull();
+    }
+    const meta = createMeta(store, () => new Date(2026, 2, 12).getTime());
+    expect(meta.state()).toMatchObject({ coins: 1200, lives: 4, timeStock: 3 });
+    expect(meta.getDailyReward()).toMatchObject({ day: 1, canClaim: true });
+    expect(meta.claimDailyReward()).toEqual(rewards[0]);
+  });
+
+  it("resets after a missed local day and blocks claims when the clock moves back", () => {
+    let now = new Date(2026, 11, 30, 23, 59).getTime();
+    const meta = createMeta(memoryStore(), () => now);
+    expect(meta.claimDailyReward()).toMatchObject({ coins: 100 });
+    now = new Date(2026, 11, 31).getTime();
+    expect(meta.getDailyReward()).toMatchObject({ day: 2, canClaim: true });
+    expect(meta.claimDailyReward()).toMatchObject({ lives: 1 });
+    expect(meta.state().lives).toBe(5);
+    now = new Date(2026, 11, 30).getTime();
+    expect(meta.claimDailyReward()).toBeNull();
+    now = new Date(2027, 0, 2).getTime();
+    expect(meta.getDailyReward()).toMatchObject({ day: 1, canClaim: true });
+    expect(meta.claimDailyReward()).toMatchObject({ coins: 100 });
+    expect(meta.state().coins).toBe(400);
+  });
+});
+
+describe("level milestones", () => {
+  const reward = { coins: 0, lives: 1, timeStock: 2 };
+
+  it("counts distinct clears and persists one claim at each threshold", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, lives: 2 }) });
+    let meta = createMeta(store);
+    for (let id = 1; id <= 14; id++) complete(meta, id);
+    complete(meta, 14);
+    expect(meta.getMilestoneProgress()).toEqual({
+      cleared: 14, nextMilestone: 15, into: 14, span: 15, claimable: false, claimedCount: 0,
+    });
+    expect(meta.claimMilestone()).toBeNull();
+    complete(meta, 15);
+    expect(meta.getMilestoneProgress()).toMatchObject({ cleared: 15, into: 15, claimable: true });
+    expect(meta.claimMilestone()).toEqual(reward);
+    expect(meta.claimMilestone()).toBeNull();
+    meta = createMeta(store);
+    expect(meta.claimMilestone()).toBeNull();
+    expect(meta.state()).toMatchObject({ lives: 3, timeStock: 2 });
+    expect(meta.getMilestoneProgress()).toEqual({
+      cleared: 15, nextMilestone: 30, into: 0, span: 15, claimable: false, claimedCount: 1,
+    });
+    for (let id = 16; id <= 30; id++) complete(meta, id);
+    expect(meta.getMilestoneProgress()).toMatchObject({ cleared: 30, into: 15, claimable: true });
+    expect(meta.claimMilestone()).toEqual(reward);
+    meta = createMeta(store);
+    expect(meta.getMilestoneProgress()).toEqual({
+      cleared: 30, nextMilestone: null, into: 0, span: 15, claimable: false, claimedCount: 2,
+    });
+    expect(meta.claimMilestone()).toBeNull();
+    expect(meta.state()).toMatchObject({ lives: 4, timeStock: 4 });
+  });
+
+  it("recovers milestone eligibility when saved claim counts exceed distinct clears", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+      version: 1, firstClearRewarded: Array.from({ length: 14 }, (_, index) => index + 1),
+      milestonesClaimed: 2,
+    }) });
+    const meta = createMeta(store);
+    expect(meta.getMilestoneProgress()).toMatchObject({ claimedCount: 0, nextMilestone: 15 });
+    complete(meta, 15);
+    expect(meta.claimMilestone()).toEqual(reward);
+    expect(createMeta(store).claimMilestone()).toBeNull();
+  });
+
+  it("migrates a completed v1 campaign with both rewards still available", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+      version: 1, coins: 75, stars: [0, ...Array(30).fill(1)], earnedDecorationPoints: 30,
+    }) });
+    const meta = createMeta(store);
+    expect(meta.getDailyReward()).toMatchObject({ day: 1, canClaim: true });
+    expect(meta.getMilestoneProgress()).toMatchObject({ cleared: 30, nextMilestone: 15, claimable: true });
+    expect(meta.claimMilestone()).toEqual(reward);
+    expect(meta.getMilestoneProgress()).toMatchObject({ nextMilestone: 30, claimable: true });
+    expect(meta.claimMilestone()).toEqual(reward);
+    expect(createMeta(store).state()).toMatchObject({ coins: 75, timeStock: 4, gameCompleted: true });
   });
 });
 
