@@ -1,0 +1,13 @@
+{
+  "campaign": { "firstLevel": 1, "lastLevel": 30 },
+  "initial": { "coins": 200, "music": true, "sfx": true },
+  "firstClear": { "coins": 50, "stars": 1 },
+  "time": { "cost": 100, "seconds": 30 },
+  "interstitial": { "firstLevel": 6, "levelGap": 3, "intervalMs": 180000 },
+  "shop": [
+    { "id": "coinsSmall", "label": "Малий пакунок монет", "coins": 100 },
+    { "id": "coinsLarge", "label": "Великий пакунок монет", "coins": 300 },
+    { "id": "starter", "label": "Стартовий набір", "coins": 500 },
+    { "id": "noAds", "label": "Без міжрівневої реклами", "coins": 0 }
+  ]
+}
