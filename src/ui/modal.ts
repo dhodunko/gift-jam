@@ -240,7 +240,9 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   scene.events.once(Phaser.Scenes.Events.DESTROY, close);
 
   let panelHeight = 32 + title.height + 16 + 24;
-  const footer = options.footer ? popupText(scene, options.footer, innerWidth, 14).setColor("#745c4e") : undefined;
+  const footer = options.footer
+    ? fitText(popupText(scene, options.footer, innerWidth, 14), innerWidth, 12).setColor("#745c4e")
+    : undefined;
   if (footer) panelHeight += footer.height + 14;
   if (body) panelHeight += body.height + 16;
   if (badge) panelHeight += 56 + 16;

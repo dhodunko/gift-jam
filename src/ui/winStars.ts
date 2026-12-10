@@ -31,7 +31,7 @@ export function drawWinStars(root: Phaser.GameObjects.Container, top: number, st
   const [sparkKey, sparkFrame] = scene.textures.exists(WORKSHOP_ATLAS) && scene.textures.get(WORKSHOP_ATLAS).has("spark")
     ? [WORKSHOP_ATLAS, "spark"] : star;
   const timers: Phaser.Time.TimerEvent[] = [];
-  const targets: Phaser.GameObjects.Image[] = [];
+  const targets: Phaser.GameObjects.GameObject[] = [];
   const y = top + 29;
 
   for (let index = 0; index < 3; index++) {
@@ -40,6 +40,13 @@ export function drawWinStars(root: Phaser.GameObjects.Container, top: number, st
     root.add(slot);
     if (index >= stars) continue;
 
+    const ring = index === 2 && !reduceMotion
+      ? scene.add.circle(x, y, 15).setStrokeStyle(2, 0xe9ad50).setScale(0.7).setAlpha(0)
+      : undefined;
+    if (ring) {
+      root.add(ring);
+      targets.push(ring);
+    }
     const fill = scene.add.image(x, y, ...star).setDisplaySize(SIZE, SIZE);
     root.add(fill);
     if (reduceMotion) continue;
@@ -55,6 +62,10 @@ export function drawWinStars(root: Phaser.GameObjects.Container, top: number, st
     timers.push(scene.time.delayedCall(index * STAGGER_MS, () => {
       fill.setVisible(true);
       audio.play("decoration_accent", chimes[index]);
+      if (ring) {
+        ring.setAlpha(0.8);
+        scene.tweens.add({ targets: ring, scale: 2.15, alpha: 0, duration: 260, ease: "Cubic.Out" });
+      }
       scene.tweens.add({ targets: fill, scale, duration: 280, ease: "Back.Out" });
       glints.forEach((glint, glintIndex) => {
         glint.setAlpha(1);
