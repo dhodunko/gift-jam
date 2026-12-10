@@ -7,6 +7,7 @@ import { frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
 import { paintPill, WORKSHOP_INK, workshopLogo } from "./workshopControls";
 import { MENU_ATLAS } from "../ui/menuPopups";
+import { preloadDialogAtlas } from "../ui/dialogButtons";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -70,6 +71,7 @@ export class BootScene extends Phaser.Scene {
     watchScene(this, suspended => { if (suspended) snow.pause(); else snow.resume(); });
     const assets = `${import.meta.env.BASE_URL}assets/`;
     this.load.atlas(MENU_ATLAS, `${assets}menu.png`, `${assets}menu.json`);
+    preloadDialogAtlas(this);
     if (scenePorts().atlasAvailable) {
       this.load.atlas("workshop", `${assets}workshop.png`, `${assets}workshop.json`);
       this.load.json("workshop-theme", `${assets}theme.json`);

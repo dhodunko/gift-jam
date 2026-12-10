@@ -50,9 +50,9 @@ export function showMenuShop(
           item.coins ? `+${item.coins} монет · Демо` : "Демопокупка";
         const status = item.purchased ? "Придбано" : full ? "Життя повні" :
           item.costCoins !== null && item.costCoins > coins ? `${price} · Бракує монет` : price;
-        return { label: `${item.label}\n${status}`, run: item.purchased || full ? undefined : () => select(item) };
+        return { label: `${item.label}\n${status}`, run: item.purchased || full ? undefined : () => select(item), tone: "positive" as const };
       }),
-      { label: "Закрити", run: close, primary: true },
+      { label: "Закрити", run: close, primary: true, tone: "negative" },
     ],
   });
 }
@@ -138,7 +138,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           });
         }
       } },
-      { label: "Закрити", run: options.close },
+      { label: "Закрити", run: options.close, tone: "negative" },
     ],
   });
   popup.cleanup.push(() => {
