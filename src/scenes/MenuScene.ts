@@ -6,6 +6,7 @@ import economy from "../meta/economy.json";
 import { showDailyReward } from "../ui/dailyRewardPopup";
 import { avatarFrame, MENU_ATLAS, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
 import { showModal } from "../ui/modal";
+import { ScrollArea } from "../ui/scroll";
 import { preloadDialogAtlas } from "../ui/dialogButtons";
 import { HEIGHT, WIDTH } from "./geometry";
 import { prepareBoardTextures, prepareTable } from "./boardView";
@@ -14,11 +15,11 @@ import { addMenuTree, FURNITURE_ATLAS, menuArt } from "./menuTree";
 import { scenePorts } from "./ports";
 import { keyboardButtons, label } from "./presentation";
 import { DialogFlow, watchScene } from "./sceneFlow";
-import { paintPill, WORKSHOP_INK } from "./workshopControls";
+import { WORKSHOP_INK } from "./workshopControls";
 
 interface MenuEntry {
   clear?: { decorationPoints: number };
-  leaderboardPage?: number;
+  leaderboard?: boolean;
   offerLives?: boolean;
 }
 
@@ -32,7 +33,6 @@ const DIFFICULTIES = {
   hard: { frame: "play_orange", chip: 0x87451f },
   very_hard: { frame: "play_red", chip: 0x7c2934 },
 };
-const PAGE_SIZE = 8;
 const NEXT_DECORATION = ["santa_with_gifts", "mrs_claus", "garland_lights", "star"];
 const PLAY_X = 195;
 const PLAY_Y = 688;
@@ -80,7 +80,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(entry: MenuEntry = {}): void {
     const { meta, ui } = scenePorts();
-    const { music, sfx } = meta.state().settings;
+    const { music, sfx, reduceMotion: savedReduceMotion } = meta.state().settings;
     audio.setSettings(music, sfx);
     audio.setMusic("menu_loop");
     const text = (x: number, y: number, value: string, size: number, ink = WORKSHOP_INK) =>
@@ -133,12 +133,11 @@ export class MenuScene extends Phaser.Scene {
       };
     };
     const restart = (data: MenuEntry) => { leaving = true; this.scene.restart(data); };
-    const openLeaderboard = () => restart({ leaderboardPage: 0 });
+    const openLeaderboard = () => restart({ leaderboard: true });
 
     art("background", 0, 0).setDepth(-2);
-    const boardPage = entry.leaderboardPage;
-    if (boardPage !== undefined) {
-      this.drawLeaderboard(boardPage, text, control, page => restart({ leaderboardPage: page }));
+    if (entry.leaderboard) {
+      this.drawLeaderboard(text, savedReduceMotion);
       this.drawNav(true, text, control, () => restart({}));
       watchScene(this, () => {});
     } else {
@@ -203,7 +202,7 @@ export class MenuScene extends Phaser.Scene {
       const coinCount = text(109, 33, "", 17);
       const lifeCount = text(215, 33, "", 17);
       const points = text(312, 33, "", 17);
-      control(33, 33, 66, 66, () => dialogs.show(once => showProfile(this, meta.profile(), once(() => {}))));
+      control(33, 33, 66, 66, () => dialogs.show(once => showProfile(this, meta.profile(), once(() => {}), reduceMotion)));
       control(138, 33, 66, 66, () => shop("coins"));
       control(235, 33, 66, 66, () => offer("lives"));
       control(357, 33, 66, 66, () => settings());
@@ -331,7 +330,7 @@ export class MenuScene extends Phaser.Scene {
         refreshHud?.();
         updateRewardBadges();
         showReward({ ...reward, lives: meta.state().lives - previousLives }, false);
-      }), once(daily), once(() => {})));
+      }), once(daily), once(() => {}), reduceMotion));
       tile(SIDE_INSET, TILE_TOP, "shop", () => shop());
       tile(SIDE_INSET, TILE_TOP + TILE_STEP, "no_ads", () => offer("noAds"));
       tile(SIDE_INSET, TILE_TOP + 2 * TILE_STEP, "trophy", openLeaderboard);
@@ -656,15 +655,8 @@ export class MenuScene extends Phaser.Scene {
     control(leaderboard ? 195 : 65, 795, 120, 68, switchTab);
   }
 
-  private drawLeaderboard(
-    page: number,
-    text: MenuText,
-    control: MenuControl,
-    showPage: (page: number) => void,
-  ): void {
+  private drawLeaderboard(text: MenuText, reduceMotion: boolean): void {
     const { rows } = scenePorts().meta.leaderboard();
-    const pages = Math.ceil(rows.length / PAGE_SIZE);
-    const visible = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
     const player = rows.find(row => row.isPlayer);
     const panel = this.add.graphics();
     panel.fillStyle(0x4d2d23, 0.7).fillRoundedRect(13, 47, 364, 677, 23);
@@ -674,27 +666,40 @@ export class MenuScene extends Phaser.Scene {
     text(44, 147, "№", 14, "#ffe3b3");
     fitText(text(173, 147, t("profile.player"), 14, "#ffe3b3"), 14, 170);
     fitText(text(319, 147, t("profile.stars"), 14, "#ffe3b3"), 14, 85);
-    const drawRow = (row: typeof rows[number], y: number) => {
-      panel.fillStyle(row.isPlayer ? 0x285d46 : 0xffedce).fillRoundedRect(25, y - 24, 340, 48, 12);
-      if (row.isPlayer) panel.lineStyle(2, 0xf5cf76).strokeRoundedRect(25, y - 24, 340, 48, 12);
+    const host = this.add.container(0, 0);
+    const list = this.add.container(0, 0);
+    const cards = this.add.graphics();
+    host.add(list);
+    list.add(cards);
+    const drawRow = (row: typeof rows[number], y: number, parent: Phaser.GameObjects.Container, face: Phaser.GameObjects.Graphics) => {
+      face.fillStyle(row.isPlayer ? 0x285d46 : 0xffedce).fillRoundedRect(25, y - 24, 340, 48, 12);
+      if (row.isPlayer) face.lineStyle(2, 0xf5cf76).strokeRoundedRect(25, y - 24, 340, 48, 12);
       const ink = row.isPlayer ? "#fff4d7" : WORKSHOP_INK;
-      text(44, y, String(row.rank), 16, ink);
-      menuArt(this, "avatar_frame", 62, y - 17).setDisplaySize(33, 34);
-      menuArt(this, avatarFrame(row.avatarIndex), 62, y - 17).setDisplaySize(33, 34);
       const name = text(105, y, row.name, 16, ink).setOrigin(0, 0.5);
       fitText(name, 16, 178);
-      menuArt(this, "star", 294, y - 10).setDisplaySize(20, 20);
-      text(334, y, String(row.stars), 17, ink);
+      parent.add([
+        text(44, y, String(row.rank), 16, ink),
+        menuArt(this, "avatar_frame", 62, y - 17).setDisplaySize(33, 34),
+        menuArt(this, avatarFrame(row.avatarIndex), 62, y - 17).setDisplaySize(33, 34),
+        name,
+        menuArt(this, "star", 294, y - 10).setDisplaySize(20, 20),
+        text(334, y, String(row.stars), 17, ink),
+      ]);
     };
-    visible.forEach((row, index) => drawRow(row, 182 + index * 54));
-    if (player && !visible.includes(player)) drawRow(player, 624);
-    text(195, 685, `${page + 1} / ${pages}`, 16, "#fff4d7");
-    for (const [x, step, arrow] of [[74, -1, "‹"], [316, 1, "›"]] as const) {
-      const next = page + step;
-      if (next < 0 || next >= pages) continue;
-      paintPill(panel, x, 685, 56, 52);
-      text(x, 683, arrow, 30);
-      control(x, 685, 56, 54, () => showPage(next));
-    }
+    rows.forEach((row, index) => drawRow(row, 24 + index * 54, list, cards));
+    if (player) drawRow(player, 686, host, panel);
+    const viewportHeight = 495;
+    const scroll = new ScrollArea(this, list, host, {
+      x: 195, y: 158, width: 342, height: viewportHeight, contentHeight: Math.max(0, rows.length * 54 - 6),
+      reduceMotion: () => reduceMotion, thumbGap: 2,
+    });
+    const keyboard = this.input.keyboard;
+    const scrollKey = (event: KeyboardEvent) => {
+      if (!this.input.enabled || (event.key !== "PageUp" && event.key !== "PageDown")) return;
+      event.preventDefault();
+      scroll.scrollBy(event.key === "PageUp" ? -viewportHeight : viewportHeight);
+    };
+    keyboard?.on("keydown", scrollKey);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => keyboard?.off("keydown", scrollKey));
   }
 }
