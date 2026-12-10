@@ -24,6 +24,7 @@ interface Action {
 interface ModalOptions {
   title: string;
   body?: string;
+  footer?: string;
   badge?: { text: string; icon?: "coin" | "star" };
   actions: Action[];
 }
@@ -178,6 +179,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   }
 
   const keydown = (event: KeyboardEvent) => {
+    if (!scene.input.enabled) return;
     if (event.key === "Tab") {
       event.preventDefault();
       const shift = event.shiftKey ? -1 : 1;
@@ -194,6 +196,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   scene.events.once(Phaser.Scenes.Events.DESTROY, close);
 
   let panelHeight = 32 + title.height + 16 + 24;
+  const footer = options.footer ? popupText(scene, options.footer, innerWidth, 12).setColor("#745c4e") : undefined;
+  if (footer) panelHeight += footer.height + 14;
   if (body) panelHeight += body.height + 16;
   if (badge) panelHeight += 56 + 16;
   panelHeight += buttons.reduce((total, button) => total + button.height, 0) + (buttons.length - 1) * BUTTON_GAP;
@@ -227,6 +231,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     paintButton(index);
     y += button.height + BUTTON_GAP;
   });
+  if (footer) root.add(footer.setY(y + 4));
 
   return {
     close, finish, cleanup,
@@ -236,15 +241,15 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
 }
 
 export function showHint(scene: Phaser.Scene, hint: string): Popup {
-  const { width, height } = scene.scale.gameSize;
+  const { width } = scene.scale.gameSize;
   const hintWidth = Math.min(width - 32, 342);
-  const root = scene.add.container(width / 2, height - 22).setDepth(POPUP_DEPTH - 1).setScrollFactor(0);
+  const root = scene.add.container(width / 2, 148).setDepth(POPUP_DEPTH - 1).setScrollFactor(0);
   const label = popupText(scene, hint, hintWidth - 28, 16, true);
   const panelHeight = label.height + 24;
   const panel = scene.add.graphics()
-    .fillStyle(PAPER).fillRoundedRect(-hintWidth / 2, -panelHeight, hintWidth, panelHeight, 13)
-    .lineStyle(2, 0xc18045).strokeRoundedRect(-hintWidth / 2, -panelHeight, hintWidth, panelHeight, 13);
-  root.add([panel, label.setY(-panelHeight + 12)]);
+    .fillStyle(PAPER).fillRoundedRect(-hintWidth / 2, 0, hintWidth, panelHeight, 13)
+    .lineStyle(2, 0xc18045).strokeRoundedRect(-hintWidth / 2, 0, hintWidth, panelHeight, 13);
+  root.add([panel, label.setY(12)]);
 
   const close = () => {
     scene.events.off(Phaser.Scenes.Events.SHUTDOWN, close);

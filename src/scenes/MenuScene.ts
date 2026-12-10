@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { WIDTH } from "./geometry";
+import { HEIGHT, WIDTH } from "./geometry";
 import { scenePorts } from "./ports";
 import { backdrop, button, keyboardButtons, label, sprite } from "./presentation";
 import { DialogFlow, watchScene } from "./sceneFlow";
@@ -12,6 +12,7 @@ export class MenuScene extends Phaser.Scene {
     const dialogs = new DialogFlow();
     let leaving = false;
     backdrop(this);
+    label(this, WIDTH - 20, HEIGHT - 22, `build ${__BUILD__}`, 12, "#d5bc9e").setOrigin(1);
     const hasLogo = this.textures.exists("workshop") && this.textures.get("workshop").has("logo");
     if (hasLogo) {
       const logo = sprite(this, "logo", WIDTH / 2, 214);

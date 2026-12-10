@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { WIDTH, HEIGHT } from "./geometry";
 import { scenePorts } from "./ports";
 import { backdrop, label } from "./presentation";
+import { watchScene } from "./sceneFlow";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -9,6 +10,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    watchScene(this, () => {});
     backdrop(this);
     label(this, WIDTH / 2, 346, "Gift Jam", 58);
     label(this, WIDTH / 2, 408, "Готуємо майстерню…", 19);
