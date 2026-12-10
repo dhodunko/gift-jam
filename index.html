@@ -31,13 +31,57 @@
     /* End safe-area viewport */
 
     @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-      body { background: linear-gradient(#263c38, #172623); }
       #game canvas { box-shadow: 0 0 0 1px #8c694c, 0 0 24px #111b19; }
     }
+
+    /* Decision #30 B2 — static page decoration behind the game. */
+    #page-credit { display: none; }
+
+    @media (min-width: 768px) {
+      body {
+        isolation: isolate;
+        background: none;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -2;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse at center, transparent 46%, #111b1926 100%),
+          radial-gradient(ellipse at 12% 18%, #e9b78138, transparent 58%),
+          radial-gradient(ellipse at 78% 8%, #2f6b4f80, transparent 60%),
+          radial-gradient(ellipse at 94% 83%, #a0323f54, transparent 55%),
+          radial-gradient(ellipse at 22% 88%, #f3d9b11c, transparent 52%),
+          linear-gradient(#263c38, #172623);
+      }
+    }
+
+    @media (min-width: 768px) and (min-height: 32rem) and (min-aspect-ratio: 1/1) and (hover: hover) and (pointer: fine) {
+      /* A square or wider viewport leaves room beside the portrait canvas. */
+      #page-credit {
+        display: block;
+        position: fixed;
+        left: max(1rem, env(safe-area-inset-left, 0px));
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+        z-index: -1;
+        pointer-events: none;
+        color: #af9f8e;
+        font: 0.75rem / 1.25 system-ui, sans-serif;
+      }
+    }
+
+    @media (min-width: 768px) and (prefers-reduced-transparency: reduce) {
+      body::before { background: #172623; }
+    }
+    /* End Decision #30 B2. */
   </style>
 </head>
 <body>
   <div id="safe-viewport"><div id="game"></div></div>
   <script type="module" src="/src/main.ts"></script>
+  <footer id="page-credit" lang="en">Gift Jam · Jingle Devs</footer>
 </body>
 </html>
