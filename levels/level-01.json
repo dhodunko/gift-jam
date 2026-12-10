@@ -3,7 +3,6 @@
   "name": "Перший подарунок",
   "grid": [
     "....",
-    "....",
     "...."
   ],
   "gifts": [
@@ -37,15 +36,11 @@
   "solution": [
     {
       "giftId": 1,
-      "dx": 1,
-      "dy": 0,
-      "steps": 3
+      "deliver": true
     },
     {
       "giftId": 2,
-      "dx": 1,
-      "dy": 0,
-      "steps": 4
+      "deliver": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { Board } from "./board";
-import type { PuzzleState } from "./board";
+import type { PuzzleState, ReachablePlacement } from "./board";
 import { GameStatus } from "../shared/types";
 import type { LevelData, Move } from "../shared/types";
 
@@ -9,20 +9,46 @@ interface SearchNode {
   move: Move | null;
 }
 
-const directions = [
-  { dx: -1, dy: 0 },
-  { dx: 1, dy: 0 },
-  { dx: 0, dy: -1 },
-  { dx: 0, dy: 1 },
-];
+interface Action {
+  giftIndex: number;
+  anchor: ReachablePlacement;
+  exitId: number;
+  move: Move;
+}
 
 function stateKey(state: PuzzleState): string {
   let key = `${state.queueCursor}|${state.remaining.join(",")}`;
-  // Initial gift order and queue order are fixed for the lifetime of a search.
   for (const gift of state.gifts) {
     if (!gift.delivered) key += `|${gift.id},${gift.x},${gift.y}`;
   }
   return key;
+}
+
+function actions(board: Board, state: PuzzleState): Action[] {
+  const deliveries: Action[] = [];
+  const parking: Action[] = [];
+  const indices = state.gifts.map((_, index) => index).sort((a, b) => state.gifts[a].id - state.gifts[b].id);
+  for (const giftIndex of indices) {
+    const gift = state.gifts[giftIndex];
+    if (gift.delivered) continue;
+    const placements = board.reachable(state, gift.id);
+    const exitAnchor = placements.find(anchor => anchor.exits.length > 0);
+    if (exitAnchor) {
+      const exitId = exitAnchor.exits[0].id;
+      deliveries.push({ giftIndex, anchor: exitAnchor, exitId, move: { giftId: gift.id, deliver: true } });
+      // With no pending spawns, a required delivery commutes ahead of every other action:
+      // it opens space, and any later move of this gift can be removed from the route.
+      if (state.queueCursor === board.queueLength && state.remaining[gift.color] >=
+          state.gifts.filter(other => !other.delivered && other.color === gift.color).length) {
+        return [deliveries[deliveries.length - 1]];
+      }
+    }
+    for (let i = 1; i < placements.length; i++) {
+      const anchor = placements[i];
+      parking.push({ giftIndex, anchor, exitId: -1, move: { giftId: gift.id, to: { x: anchor.x, y: anchor.y } } });
+    }
+  }
+  return deliveries.concat(parking);
 }
 
 export function solve(level: LevelData, maxNodes: number): Move[] | null {
@@ -35,31 +61,21 @@ export function solve(level: LevelData, maxNodes: number): Move[] | null {
   const limit = Math.floor(maxNodes);
   for (let index = 0; index < nodes.length && index < limit; index++) {
     const { state } = nodes[index];
-    const gifts = state.gifts.filter(gift => !gift.delivered).sort((a, b) => a.id - b.id);
-    for (const gift of gifts) {
-      for (const direction of directions) {
-        for (let steps = 1; ; steps++) {
-          const move = { giftId: gift.id, ...direction, steps };
-          const { state: next, result } = board.apply(state, move);
-          const delivered = result.exitId !== -1;
-          const distance = Math.abs(result.to.x - gift.x) + Math.abs(result.to.y - gift.y);
-          if (result.blocked || (!delivered && distance < steps)) break;
-          if (next.status === GameStatus.Won) {
-            const path: Move[] = [move];
-            for (let parent = index; parent !== -1; parent = nodes[parent].parent) {
-              const prior = nodes[parent].move;
-              if (prior) path.push(prior);
-            }
-            return path.reverse();
-          }
-
-          const key = stateKey(next);
-          if (!visited[key]) {
-            visited[key] = true;
-            nodes.push({ state: next, parent: index, move });
-          }
-          if (delivered) break;
+    for (const { giftIndex, anchor, exitId, move } of actions(board, state)) {
+      const { state: next } = board.applyPlacement(state, giftIndex, anchor, exitId);
+      if (next.status === GameStatus.Won) {
+        const path: Move[] = [move];
+        for (let parent = index; parent !== -1; parent = nodes[parent].parent) {
+          const prior = nodes[parent].move;
+          if (prior) path.push(prior);
         }
+        return path.reverse();
+      }
+
+      const key = stateKey(next);
+      if (!visited[key]) {
+        visited[key] = true;
+        nodes.push({ state: next, parent: index, move });
       }
     }
   }

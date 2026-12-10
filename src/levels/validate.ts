@@ -9,6 +9,15 @@ function isColor(color: number): boolean {
   return Number.isInteger(color) && Boolean(COLOR_SYMBOL[color]);
 }
 
+function occupiedCells({ x, y, w, h, cells }: GiftDef): { x: number; y: number }[] {
+  if (cells) return cells.map(cell => ({ x: x + cell.x, y: y + cell.y }));
+  const occupied = [];
+  for (let row = y; row < y + h; row++) {
+    for (let col = x; col < x + w; col++) occupied.push({ x: col, y: row });
+  }
+  return occupied;
+}
+
 function validateGift(grid: string[], gift: GiftDef, errors: string[]): boolean {
   const { id, x, y, w, h, color, axis } = gift;
   if (!isColor(color)) errors.push(`Gift ${id} has an invalid colour`);
@@ -20,12 +29,19 @@ function validateGift(grid: string[], gift: GiftDef, errors: string[]): boolean 
     errors.push(`Gift ${id} has an invalid footprint`);
     return false;
   }
-  for (let row = y; row < y + h; row++) {
-    for (let col = x; col < x + w; col++) {
-      if (grid[row][col] !== ".") {
-        errors.push(`Gift ${id} overlaps terrain at (${col}, ${row})`);
-        return false;
-      }
+  const cells = occupiedCells(gift);
+  if (gift.cells && (new Set(cells.map(cell => `${cell.x},${cell.y}`)).size !== cells.length ||
+      cells.some(cell => !Number.isInteger(cell.x) || !Number.isInteger(cell.y) ||
+        cell.x < x || cell.x >= x + w || cell.y < y || cell.y >= y + h) ||
+      !cells.some(cell => cell.x === x) || !cells.some(cell => cell.x === x + w - 1) ||
+      !cells.some(cell => cell.y === y) || !cells.some(cell => cell.y === y + h - 1))) {
+    errors.push(`Gift ${id} has an invalid footprint`);
+    return false;
+  }
+  for (const cell of cells) {
+    if (grid[cell.y][cell.x] !== ".") {
+      errors.push(`Gift ${id} overlaps terrain at (${cell.x}, ${cell.y})`);
+      return false;
     }
   }
   return true;
@@ -90,12 +106,10 @@ export function validateLevel(level: LevelData): string[] {
 
   for (const gift of gifts) {
     if (!validateGift(grid, gift, errors)) continue;
-    for (let row = gift.y; row < gift.y + gift.h; row++) {
-      for (let col = gift.x; col < gift.x + gift.w; col++) {
-        const cell = row * grid[0].length + col;
-        if (occupied.has(cell)) errors.push(`Gift ${gift.id} overlaps another gift at (${col}, ${row})`);
-        occupied.add(cell);
-      }
+    for (const { x, y } of occupiedCells(gift)) {
+      const cell = y * grid[0].length + x;
+      if (occupied.has(cell)) errors.push(`Gift ${gift.id} overlaps another gift at (${x}, ${y})`);
+      occupied.add(cell);
     }
   }
   // Queued footprints may reuse initial and earlier queued cells as they are freed.

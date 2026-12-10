@@ -1,15 +1,16 @@
-import { Board } from "./board";
+import { Board, copyGift } from "./board";
 import type { PuzzleState } from "./board";
 import { GameEvent, GameStatus } from "../shared/types";
 import type { Game, GameState, LevelData, Move, MoveResult } from "../shared/types";
 
+export { Board } from "./board";
 export { solve } from "./solver";
 
 function snapshot(state: PuzzleState): GameState {
   return {
     levelId: state.levelId,
     status: state.status,
-    gifts: state.gifts.map(gift => ({ ...gift })),
+    gifts: state.gifts.map(gift => ({ ...copyGift(gift), delivered: gift.delivered })),
     timeLeft: state.timeLeft,
     remaining: state.remaining.slice(),
     moves: state.moves,
@@ -80,7 +81,7 @@ class CoreGame implements Game {
         ...result,
         from: { ...result.from },
         to: { ...result.to },
-        spawned: result.spawned.map(gift => ({ ...gift })),
+        spawned: result.spawned.map(copyGift),
       });
     }
   }

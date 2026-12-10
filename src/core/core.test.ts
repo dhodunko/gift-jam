@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Axis, GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
 import type { ExitDef, GameState, GiftDef, LevelData, MoveResult } from "../shared/types";
-import { createGame, solve } from "./index";
+import { Board, createGame, solve } from "./index";
 
 const { Red, Blue, Green, Gold } = GiftColor;
 
@@ -20,6 +20,65 @@ function level(overrides: Partial<LevelData> = {}): LevelData {
 const right = { giftId: 1, dx: 1, dy: 0 };
 const left = { giftId: 1, dx: -1, dy: 0 };
 const down = { giftId: 1, dx: 0, dy: 1 };
+
+describe("free-path commands", () => {
+  it("lists placements around corners and stays at the reached anchor for one move", () => {
+    const input = level({ grid: [".#.", "..."] });
+    const board = new Board(input);
+    expect(board.reachable(board.initial, 1).map(({ x, y }) => [x, y]))
+      .toEqual([[0, 0], [0, 1], [1, 1], [2, 1], [2, 0]]);
+    const game = createGame(input);
+    expect(game.apply({ giftId: 1, to: { x: 2, y: 0 } })).toMatchObject({ exitId: -1, blocked: false });
+    expect(game.apply({ giftId: 1, to: { x: 2, y: 0 } }).blocked).toBe(true);
+    expect(game.state().moves).toBe(1);
+  });
+
+  it("finds a matching exit around a corner or uses the requested anchor and side", () => {
+    const input = level({ grid: [".#.", "..."], exits: [exit(), exit({ id: 8, side: Side.Top, offset: 2 })] });
+    const game = createGame(input);
+    expect(game.apply({ giftId: 1, deliver: true, to: { x: 0, y: 0 } }).blocked).toBe(true);
+    expect(game.apply({ giftId: 1, deliver: true, to: { x: 2, y: 0 }, dx: 0, dy: -1 }).exitId).toBe(8);
+    expect(createGame(input).apply({ giftId: 1, deliver: true, dx: 1, dy: 1 }).blocked).toBe(true);
+    expect(createGame(input).apply({ giftId: 1, deliver: true }).exitId).toBe(7);
+    expect(game.state()).toMatchObject({ moves: 1, status: GameStatus.Won });
+  });
+
+  it.each([
+    { grid: [".#.", "..."], gifts: [gift(1, { axis: Axis.Horizontal })] },
+    { grid: [". .", ". ."] },
+    { grid: ["...", "..."], gifts: [gift(), gift(2, { x: 1, h: 2 })] },
+    { grid: [".#.", "..."], gifts: [gift(1, { h: 2 })] },
+  ])("rejects an unreachable anchor and a matching but unreachable exit", (overrides) => {
+    const game = createGame(level(overrides));
+    expect(game.apply({ giftId: 1, to: { x: 2, y: 0 } }).blocked).toBe(true);
+    expect(game.apply({ giftId: 1, deliver: true }).blocked).toBe(true);
+    expect(game.state().moves).toBe(0);
+  });
+
+  it("requires room for the whole shaped gift to pass through its exit", () => {
+    const elbow = gift(1, { w: 2, h: 2, cells: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }] });
+    const input = level({ grid: ["..", ".."], gifts: [elbow, gift(2, { x: 1 })], exits: [exit({ width: 2 })] });
+    const game = createGame(input);
+    expect(game.apply({ giftId: 1, deliver: true }).blocked).toBe(true);
+    expect(game.apply(right).blocked).toBe(true);
+    expect(game.apply({ giftId: 2, deliver: true }).blocked).toBe(false);
+    expect(game.apply({ giftId: 1, deliver: true }).exitId).toBe(7);
+  });
+
+  it("fits L and plus footprints by occupied cells and detaches those cells in snapshots", () => {
+    const elbow = [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
+    const input = level({ grid: [".....", "....."], gifts: [
+      gift(1, { w: 2, h: 2, cells: elbow }), gift(2, { x: 3, color: Blue }),
+    ] });
+    const game = createGame(input);
+    game.state().gifts[0].cells![0].x = 99;
+    expect(game.apply({ giftId: 1, to: { x: 2, y: 0 } }).blocked).toBe(false);
+    expect(game.apply({ giftId: 1, to: { x: 3, y: 0 } }).blocked).toBe(true);
+    const plus = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }];
+    const cross = createGame(level({ grid: ["#....", ".....", "....#"], gifts: [gift(1, { w: 3, h: 3, cells: plus })] }));
+    expect(cross.apply({ giftId: 1, to: { x: 2, y: 0 } }).blocked).toBe(false);
+  });
+});
 
 describe("free movement", () => {
   it("stops exactly at the requested cell, even when more cells are open", () => {
@@ -276,31 +335,30 @@ describe("solver", () => {
     expect(solve(input, 0)).toBeNull();
     expect(solve(input, 1)).toBeNull();
     const path = solve(input, 2);
-    expect(path).toEqual([{ ...right, steps: 1 }, { ...right, giftId: 2, steps: 1 }]);
+    expect(path).toEqual([{ giftId: 1, deliver: true }, { giftId: 2, deliver: true }]);
     expect(solve(input, 100)).toEqual(path);
     const game = createGame(input);
     for (const move of path ?? []) expect(game.apply(move).blocked).toBe(false);
     expect(game.state().status).toBe(GameStatus.Won);
   });
 
-  it("breaks ties by ascending gift id and left before right", () => {
+  it("breaks gift ties by ascending ID", () => {
     const input = level({ grid: ["....", "...."], gifts: [gift(4, { y: 1 }), gift(1)],
       exits: [exit({ width: 2 }), exit({ id: 8, side: Side.Left, width: 2 })],
     });
-    expect(solve(input, 20)).toEqual([{ ...left, steps: 1 }, { ...left, giftId: 4, steps: 1 }]);
+    expect(solve(input, 20)).toEqual([{ giftId: 1, deliver: true }, { giftId: 4, deliver: true }]);
   });
 
-  it("finds a shortest route that needs a mid-board stop", () => {
-    const input = level({ grid: ["....", "...."], gifts: [gift(1, { y: 1 })],
-      exits: [exit({ side: Side.Top, offset: 1 })],
+  it("finds a shortest route that needs a gift parked before either can deliver", () => {
+    const input = level({ grid: ["..", ".."], gifts: [gift(), gift(2, { x: 1, color: Blue })],
+      exits: [exit(), exit({ id: 8, side: Side.Left, color: Blue })],
     });
-    const game = createGame(input);
-    expect(game.apply(right).to.x).toBe(3);
     const path = solve(input, 20);
-    expect(path).toEqual([{ ...right, steps: 1 }, { ...down, dy: -1, steps: 2 }]);
+    expect(path).toHaveLength(3);
+    expect(path?.[0].to?.y).toBe(1);
     const replay = createGame(input);
     for (const move of path ?? []) expect(replay.apply(move).blocked).toBe(false);
-    expect(replay.state()).toMatchObject({ status: GameStatus.Won, moves: 2 });
+    expect(replay.state()).toMatchObject({ status: GameStatus.Won, moves: 3 });
   });
 
   it("handles an already-won start and exhausts an impossible board with cycles", () => {

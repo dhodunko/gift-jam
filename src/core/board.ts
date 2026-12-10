@@ -3,6 +3,19 @@ import type {
   Cell, ExitDef, GameState, GiftDef, GiftState, LevelData, Move, MoveResult,
 } from "../shared/types";
 
+const directions = [
+  { x: -1, y: 0, side: Side.Left }, { x: 1, y: 0, side: Side.Right },
+  { x: 0, y: -1, side: Side.Top }, { x: 0, y: 1, side: Side.Bottom },
+];
+
+export interface ReachablePlacement extends Cell {
+  exits: ExitDef[];
+}
+
+export function copyGift(gift: GiftDef): GiftDef {
+  return gift.cells ? { ...gift, cells: gift.cells.map(cell => ({ ...cell })) } : { ...gift };
+}
+
 interface ExitFace extends ExitDef {
   line: number;
 }
@@ -20,14 +33,15 @@ export class Board {
   private readonly grid: string[];
   private readonly exits: ExitFace[] = [];
   private readonly queue: GiftDef[];
+  private readonly columns: number;
   readonly initial: PuzzleState;
 
   constructor(level: LevelData) {
     this.grid = level.grid.slice();
-    this.queue = (level.spawns ?? []).map(({ gift }) => ({ ...gift }));
-    const columns = this.grid.reduce((max, row) => Math.max(max, row.length), 0);
+    this.queue = (level.spawns ?? []).map(({ gift }) => copyGift(gift));
+    this.columns = this.grid.reduce((max, row) => Math.max(max, row.length), 0);
     for (const exit of level.exits) {
-      const face = this.resolveExit(exit, columns);
+      const face = this.resolveExit(exit, this.columns);
       if (face) this.exits.push(face);
     }
 
@@ -40,13 +54,69 @@ export class Board {
     this.initial = {
       levelId: level.id,
       status: remaining.every(count => count === 0) ? GameStatus.Won : GameStatus.Playing,
-      gifts: level.gifts.map(gift => ({ ...gift, delivered: false })),
+      gifts: level.gifts.map(gift => ({ ...copyGift(gift), delivered: false })),
       timeLeft: level.timeLimit,
       remaining,
       moves: 0,
       queueCursor: 0,
     };
   }
+
+  /** Whole-cell placements, including the start, in deterministic BFS order. */
+  reachable(state: GameState, giftId: number): ReachablePlacement[] {
+    const index = state.gifts.findIndex(gift => gift.id === giftId);
+    const gift = state.gifts[index];
+    if (state.status !== GameStatus.Playing || !gift || gift.delivered) return [];
+
+    const occupancy = new Uint8Array(this.grid.length * this.columns);
+    for (let row = 0; row < this.grid.length; row++) {
+      for (let column = 0; column < this.columns; column++) {
+        if (this.grid[row][column] !== ".") occupancy[row * this.columns + column] = 1;
+      }
+    }
+    for (let i = 0; i < state.gifts.length; i++) {
+      const other = state.gifts[i];
+      if (i === index || other.delivered) continue;
+      for (let y = 0; y < other.h; y++) {
+        for (let x = 0; x < other.w; x++) {
+          if (occupies(other, x, y)) occupancy[(other.y + y) * this.columns + other.x + x] = 1;
+        }
+      }
+    }
+
+    const allowed = directions.filter(direction => direction.x ? gift.axis !== Axis.Vertical : gift.axis !== Axis.Horizontal);
+    const seen = new Uint8Array(occupancy.length);
+    const placements: ReachablePlacement[] = [{ x: gift.x, y: gift.y, exits: [] }];
+    seen[gift.y * this.columns + gift.x] = 1;
+    for (let head = 0; head < placements.length; head++) {
+      const anchor = placements[head];
+      for (const direction of allowed) {
+        const exit = this.matchExit(gift, anchor, direction, state.gifts);
+        if (exit) {
+          const { id, side, color, offset, width } = exit;
+          anchor.exits.push({ id, side, color, offset, width });
+        }
+        const x = anchor.x + direction.x;
+        const y = anchor.y + direction.y;
+        const key = y * this.columns + x;
+        if (x < 0 || y < 0 || x + gift.w > this.columns || y + gift.h > this.grid.length || seen[key]) continue;
+        seen[key] = 1;
+        let free = true;
+        for (let row = 0; row < gift.h && free; row++) {
+          for (let col = 0; col < gift.w; col++) {
+            if (occupancy[(y + row) * this.columns + x + col] && occupies(gift, col, row)) {
+              free = false;
+              break;
+            }
+          }
+        }
+        if (free) placements.push({ x, y, exits: [] });
+      }
+    }
+    return placements;
+  }
+
+  get queueLength(): number { return this.queue.length; }
 
   apply(state: PuzzleState, move: Move): Transition {
     const giftIndex = state.gifts.findIndex(gift => gift.id === move.giftId);
@@ -57,20 +127,50 @@ export class Board {
     };
     if (state.status !== GameStatus.Playing || !gift || gift.delivered) return { state, result };
 
-    const { dx, dy } = move;
+    if (move.to || move.deliver) {
+      const { dx = 0, dy = 0 } = move;
+      const direction = directions.find(direction => direction.x === dx && direction.y === dy);
+      if (move.deliver && (move.dx !== undefined || move.dy !== undefined) && !direction) return { state, result };
+      for (const anchor of this.reachable(state, gift.id)) {
+        if (move.to && (anchor.x !== move.to.x || anchor.y !== move.to.y)) continue;
+        const exit = move.deliver ? anchor.exits.find(exit => !direction || exit.side === direction.side) : undefined;
+        if (move.deliver && !exit) continue;
+        result.to.x = anchor.x;
+        result.to.y = anchor.y;
+        if (exit) result.exitId = exit.id;
+        break;
+      }
+    } else {
+      this.legacyMove(state, move, gift, giftIndex, result);
+    }
+
+    return this.finish(state, giftIndex, result);
+  }
+
+  /** Apply a placement already checked by reachable during solver expansion. */
+  applyPlacement(state: PuzzleState, giftIndex: number, anchor: Cell, exitId: number): Transition {
+    const gift = state.gifts[giftIndex];
+    return this.finish(state, giftIndex, {
+      giftId: gift.id, from: { x: gift.x, y: gift.y }, to: { x: anchor.x, y: anchor.y },
+      exitId, blocked: true, spawned: [],
+    });
+  }
+
+  private legacyMove(state: PuzzleState, move: Move, gift: GiftState, giftIndex: number, result: MoveResult): void {
+    const { dx = 0, dy = 0 } = move;
     const horizontal = Math.abs(dx) === 1 && dy === 0;
     const vertical = Math.abs(dy) === 1 && dx === 0;
     if ((!horizontal && !vertical) || (horizontal && gift.axis === Axis.Vertical) ||
-        (vertical && gift.axis === Axis.Horizontal)) return { state, result };
+        (vertical && gift.axis === Axis.Horizontal)) return;
     if (move.steps !== undefined && (!Number.isInteger(move.steps) || move.steps < 1)) {
-      return { state, result };
+      return;
     }
 
-    const side = horizontal ? (dx < 0 ? Side.Left : Side.Right) : (dy < 0 ? Side.Top : Side.Bottom);
+    const direction = directions.find(direction => direction.x === dx && direction.y === dy)!;
     const to = result.to;
     const steps = move.steps ?? Infinity;
     for (let travelled = 0; travelled < steps; travelled++) {
-      const exit = this.matchExit(gift, to, side);
+      const exit = this.matchExit(gift, to, direction, state.gifts);
       if (exit) {
         result.exitId = exit.id;
         break;
@@ -79,7 +179,11 @@ export class Board {
       to.x += dx;
       to.y += dy;
     }
+  }
 
+  private finish(state: PuzzleState, giftIndex: number, result: MoveResult): Transition {
+    const gift = state.gifts[giftIndex];
+    const { from, to } = result;
     const delivered = result.exitId !== -1;
     if (!delivered && to.x === from.x && to.y === from.y) return { state, result };
     result.blocked = false;
@@ -96,7 +200,7 @@ export class Board {
         const queued = this.queue[next.queueCursor];
         if (!this.fits(queued, queued.x, queued.y, next.gifts, -1)) break;
         next.gifts.push({ ...queued, delivered: false });
-        result.spawned.push({ ...queued });
+        result.spawned.push(copyGift(queued));
         next.queueCursor++;
       }
     }
@@ -129,15 +233,33 @@ export class Board {
     return { ...exit, line };
   }
 
-  private matchExit(gift: GiftDef, anchor: Cell, side: Side): ExitFace | undefined {
+  private matchExit(gift: GiftDef, anchor: Cell, direction: typeof directions[number], gifts: GiftState[]): ExitFace | undefined {
+    const { side } = direction;
     const horizontal = side === Side.Left || side === Side.Right;
     const start = horizontal ? anchor.y : anchor.x;
     const end = start + (horizontal ? gift.h : gift.w);
     let line = horizontal ? anchor.x : anchor.y;
     if (side === Side.Right) line += gift.w - 1;
     if (side === Side.Bottom) line += gift.h - 1;
-    return this.exits.find(exit => exit.side === side && exit.line === line &&
+    const exit = this.exits.find(exit => exit.side === side && exit.line === line &&
       exit.color === gift.color && start >= exit.offset && end <= exit.offset + exit.width);
+    if (!exit || !gift.cells) return exit;
+    // An obstacle in the open corner of a shaped gift can still obstruct departure.
+    for (const cell of gift.cells) {
+      let x = cell.x + direction.x;
+      let y = cell.y + direction.y;
+      while (x >= 0 && y >= 0 && x < gift.w && y < gift.h) {
+        const column = anchor.x + x;
+        const row = anchor.y + y;
+        if (this.grid[row]?.[column] !== "." || gifts.some(other =>
+          other.id !== gift.id && !other.delivered &&
+          column >= other.x && column < other.x + other.w && row >= other.y && row < other.y + other.h &&
+          occupies(other, column - other.x, row - other.y))) return;
+        x += direction.x;
+        y += direction.y;
+      }
+    }
+    return exit;
   }
 
   private fits(gift: GiftDef, x: number, y: number, gifts: GiftState[], movingIndex: number): boolean {
@@ -145,14 +267,22 @@ export class Board {
     const bottom = y + gift.h;
     for (let row = y; row < bottom; row++) {
       for (let column = x; column < right; column++) {
-        if (this.grid[row]?.[column] !== ".") return false;
+        if (occupies(gift, column - x, row - y) && this.grid[row]?.[column] !== ".") return false;
       }
     }
     for (let index = 0; index < gifts.length; index++) {
       const other = gifts[index];
       if (index === movingIndex || other.delivered) continue;
-      if (x < other.x + other.w && right > other.x && y < other.y + other.h && bottom > other.y) return false;
+      for (let row = Math.max(y, other.y); row < Math.min(bottom, other.y + other.h); row++) {
+        for (let col = Math.max(x, other.x); col < Math.min(right, other.x + other.w); col++) {
+          if (occupies(gift, col - x, row - y) && occupies(other, col - other.x, row - other.y)) return false;
+        }
+      }
     }
     return true;
   }
+}
+
+function occupies(gift: GiftDef, x: number, y: number): boolean {
+  return !gift.cells || gift.cells.some(cell => cell.x === x && cell.y === y);
 }

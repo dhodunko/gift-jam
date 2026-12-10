@@ -2,23 +2,22 @@
   "id": 3,
   "name": "Звільни дорогу",
   "grid": [
-    "....",
-    "....",
-    "...."
+    "...",
+    "..."
   ],
   "gifts": [
     {
       "id": 1,
-      "color": 0,
-      "x": 0,
-      "y": 1,
+      "color": 3,
+      "x": 1,
+      "y": 0,
       "w": 1,
       "h": 1
     },
     {
       "id": 2,
-      "color": 1,
-      "x": 2,
+      "color": 4,
+      "x": 1,
       "y": 1,
       "w": 1,
       "h": 1
@@ -27,38 +26,35 @@
   "exits": [
     {
       "id": 1,
-      "color": 0,
-      "side": 1,
+      "color": 3,
+      "side": 2,
       "offset": 1,
       "width": 1
     },
     {
       "id": 2,
-      "color": 1,
-      "side": 3,
-      "offset": 0,
+      "color": 4,
+      "side": 0,
+      "offset": 1,
       "width": 1
     }
   ],
   "timeLimit": 40,
   "solution": [
     {
-      "giftId": 2,
-      "dx": 0,
-      "dy": -1,
-      "steps": 1
+      "giftId": 1,
+      "to": {
+        "x": 0,
+        "y": 0
+      }
     },
     {
       "giftId": 2,
-      "dx": -1,
-      "dy": 0,
-      "steps": 3
+      "deliver": true
     },
     {
       "giftId": 1,
-      "dx": 1,
-      "dy": 0,
-      "steps": 4
+      "deliver": true
     }
   ]
 }

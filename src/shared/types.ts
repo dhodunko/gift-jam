@@ -11,7 +11,7 @@ export enum Side { Top = 0, Right = 1, Bottom = 2, Left = 3 }
 
 export interface Cell { x: number; y: number; }
 
-/** A rectangular gift. (x, y) is its top-left cell. */
+/** A gift anchored at the top-left of its bounding box. */
 export interface GiftDef {
   id: number;
   color: GiftColor;
@@ -19,6 +19,8 @@ export interface GiftDef {
   y: number;
   w: number;
   h: number;
+  /** Occupied cell offsets within w × h. Omit for a solid rectangle. */
+  cells?: Cell[];
   /** Optional: gift may move only along one axis. */
   axis?: Axis;
 }
@@ -51,14 +53,22 @@ export interface LevelData {
   solution?: Move[];
 }
 
-/** One player command: drag a gift in a direction; it slides until it hits something or exits. */
 /**
- * dx, dy are -1, 0 or 1; exactly one of them is non-zero.
- * steps: how many cells the player dragged (Decision #12, free movement). The gift moves up to
- * `steps` cells and stops earlier at an obstacle. If it reaches the outer edge at a matching exit
- * with steps left, it is delivered. Omitted = legacy slide until the first obstacle.
+ * One drag. `to` is a reachable whole-cell anchor on the board.
+ * With `deliver`, use a matching exit at `to` or any reachable anchor if `to` is omitted.
+ * On delivery, a signed unit dx/dy can select an exit side.
+ * Legacy commands use a signed unit dx/dy and optional positive whole-cell steps.
+ * They stop early at obstacles and require a step past a matching exit to deliver.
+ * Omit steps for the legacy slide until blocked or delivered.
  */
-export interface Move { giftId: number; dx: number; dy: number; steps?: number; }
+export interface Move {
+  giftId: number;
+  dx?: number;
+  dy?: number;
+  steps?: number;
+  to?: Cell;
+  deliver?: boolean;
+}
 
 export enum GameStatus { Playing = 0, Won = 1, Lost = 2, Paused = 3 }
 

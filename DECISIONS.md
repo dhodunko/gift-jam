@@ -1,7 +1,7 @@
 # DECISIONS (accepted by all three in #hackathon-team5)
 
 - Team: Jingle Devs. Game: Gift Jam. Theme: Santa's winter workshop; other seasons = LiveOps.
-- Mechanic (updated by #12): gifts move along one axis and stop where the player releases (free movement, no auto-slide); exits are Santa's conveyors on the board
+- Mechanic (updated by #13): gifts follow free four-neighbour paths and stop where released; exits are Santa's conveyors on the board
   edge, each with a colour and a width; a gift leaves only through its colour and if not wider than the exit.
   No repainting, no colour mixing, no extra rule.
 - Board is not always a square: cut corners, holes, L/plus shapes, or two separate parts (gifts cannot cross the gap).
@@ -13,5 +13,8 @@
 - #10: level goals panel (icons + counts) and queued gifts appearing in freed cells, only on some levels from 13, one hidden layer.
 - #11: next to each conveyor's elf stands Santa's sleigh or Santa's sack (random festive colour/shape); when a colour is done the sleigh drives off / sack disappears, the elf leaves, the conveyor vanishes with an effect.
 - #12: free movement — a dragged gift stops under the finger (whole cells), blocked by obstacles; delivered when dragged out through its matching exit. Levels rebalanced for this.
+- #13 (accepted 3/3): one drag may turn through any reachable placement of the full gift footprint.
+  Axis locks still apply. A drag counts once if it changes the anchor or crosses a matching exit.
+  The campaign uses blocked routes and parking spaces to make free-path drags a traffic puzzle.
 - Open: meta tree decoration now or as an update.
 - Portrait only: landscape shows a rotate-phone overlay.
