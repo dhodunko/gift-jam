@@ -16,6 +16,7 @@ import { scenePorts } from "./ports";
 import { keyboardButtons, label } from "./presentation";
 import { DialogFlow, watchScene } from "./sceneFlow";
 import { WORKSHOP_INK } from "./workshopControls";
+import { showLoadingPanel } from "./loadingPanel";
 
 interface MenuEntry {
   clear?: { decorationPoints: number };
@@ -70,12 +71,14 @@ export class MenuScene extends Phaser.Scene {
       prepareTable(this, level);
       prepareBoardTextures(this, level);
     }
-    if (this.textures.exists(FURNITURE_ATLAS)) return;
-    const { stage, points } = scenePorts().meta.decoration();
-    const preview = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get("decor")) : 0;
-    if (Math.max(stage, preview || 0) >= treeStage || points >= treeStage * pointsPerStage) {
-      this.load.atlas(FURNITURE_ATLAS, `${assets}furniture.png`, `${assets}furniture.json`);
+    if (!this.textures.exists(FURNITURE_ATLAS)) {
+      const { stage, points } = scenePorts().meta.decoration();
+      const preview = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get("decor")) : 0;
+      if (Math.max(stage, preview || 0) >= treeStage || points >= treeStage * pointsPerStage) {
+        this.load.atlas(FURNITURE_ATLAS, `${assets}furniture.png`, `${assets}furniture.json`);
+      }
     }
+    if (!this.scene.isActive("Boot")) showLoadingPanel(this);
   }
 
   create(entry: MenuEntry = {}): void {

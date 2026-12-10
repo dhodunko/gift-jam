@@ -24,16 +24,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    const parent = this.scale.parent;
-    if (parent instanceof HTMLElement) {
-      parent.style.margin = "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
-      parent.style.width = "calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right))";
-      parent.style.height = "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))";
-      this.scale.getParentBounds();
-      this.scale.refresh();
-    }
     const snow = addWorkshopBackground(this);
-    const logo = workshopLogo(this, WIDTH / 2, 287, 290);
+    workshopLogo(this, WIDTH / 2, 287, 290);
     const track = this.add.graphics();
     paintPill(track, WIDTH / 2, 463, 266, 24);
     const fill = this.add.graphics();
@@ -64,12 +56,6 @@ export class BootScene extends Phaser.Scene {
     const progress = (value: number) => animate(value * 0.65, 150);
     const complete = () => {
       this.load.off(Phaser.Loader.Events.PROGRESS, progress);
-      if (this.textures.exists(WORKSHOP_ATLAS)) {
-        logo.destroy();
-        workshopLogo(this, WIDTH / 2, 287, 290);
-        const art = frameFor(this, "sleigh");
-        sleigh.setTexture(art.key, art.frame).setScale(71 / sleigh.width);
-      }
       animate(0.65, 150);
     };
     this.load.on(Phaser.Loader.Events.PROGRESS, progress);

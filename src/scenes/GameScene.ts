@@ -23,6 +23,7 @@ import { addWorkshopBackdrop, addWorkshopSnow, addWorkshopTree, LEVEL_BACKDROPS 
 import { gameTrimTexture, workshopButton } from "./workshopControls";
 import { DialogFlow, watchScene } from "./sceneFlow";
 import { isLastSecondWin } from "./lastSecondWin";
+import { showLoadingPanel } from "./loadingPanel";
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 type Text = Phaser.GameObjects.Text;
@@ -113,6 +114,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists(key) && availableBackdrops.includes(`/public/assets/${key}.png`)) {
       this.load.image(key, `${import.meta.env.BASE_URL}assets/${key}.png`);
     }
+    showLoadingPanel(this);
   }
 
   create(): void {
@@ -146,6 +148,8 @@ export class GameScene extends Phaser.Scene {
     const timerRelief = sprite(this, "star", timerWarning.x, timerWarning.y).setDisplaySize(14, 14).setVisible(false);
     const board = new BoardView(this, level, this.background, reduceMotion, boosterBoardBottom(save.boostersUnlocked));
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
+    addWorkshopTree(this);
+    sprite(this, mascot, 345, 85).setDisplaySize(69, 69).setDepth(-1);
     const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
     this.add.image(coinX - 58, 750, gameTrimTexture(this, "wallet", this.background)).setOrigin(0).setScale(1 / density);
     sprite(this, "coin", coinX - 28, 774).setDisplaySize(26, 26);
@@ -246,19 +250,14 @@ export class GameScene extends Phaser.Scene {
       this.finishTiming?.();
       this.finishTiming = undefined;
       this.time.delayedCall(0, () => {
-        const tree = addWorkshopTree(this);
-        const character = sprite(this, mascot, 345, 85).setDisplaySize(69, 69);
-        // Put delayed decoration behind dialogs and the reward flash.
-        character.setDepth(-1);
         attempt.snowfall = addWorkshopSnow(this, attempt.boostersEnabled ? PARTICLES.boosterAmbient : PARTICLES.ambient, this.background);
         if (!reduceMotion) this.tweens.add({
-          targets: [tree.setAlpha(0), character.setAlpha(0), attempt.snowfall.setAlpha(0)],
+          targets: attempt.snowfall.setAlpha(0),
           alpha: 1, duration: 110, ease: "Sine.Out",
         });
       });
     };
     this.events.once(Phaser.Scenes.Events.RENDER, afterFirstRender);
-    if (!reduceMotion) this.cameras.main.fadeIn(120, 233, 183, 129);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.off(Phaser.Scenes.Events.RENDER, afterFirstRender);
       this.finishTiming = undefined;
