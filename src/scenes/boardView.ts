@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
-import { Side, type Cell, type ExitDef, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
+import { Side, type Cell, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
 import { HEIGHT, WIDTH, boardWidth, exitFace, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
@@ -90,10 +90,8 @@ export class BoardView {
   private selection: Phaser.GameObjects.Graphics;
   private giftOutline: Phaser.GameObjects.Graphics;
   private giftShadow: Phaser.GameObjects.Graphics;
-  private dropOutline: Phaser.GameObjects.Graphics;
   private glow?: Phaser.FX.Glow;
   private selected?: Phaser.GameObjects.Image;
-  private selectedGift?: GiftDef;
   private readonly width: number;
   private readonly height: number;
   private readonly compactSides: boolean;
@@ -174,8 +172,7 @@ export class BoardView {
     this.selection = scene.add.graphics();
     this.giftOutline = scene.add.graphics();
     this.giftShadow = scene.add.graphics();
-    this.dropOutline = scene.add.graphics();
-    this.layer.add([this.selection, this.giftShadow, this.giftOutline, this.dropOutline]);
+    this.layer.add([this.selection, this.giftShadow, this.giftOutline]);
     this.layout();
   }
 
@@ -277,20 +274,16 @@ export class BoardView {
     if (this.glow && this.selected?.preFX) this.selected.preFX.remove(this.glow);
     this.glow = undefined;
     this.selected = undefined;
-    this.selectedGift = undefined;
     this.selection.clear();
     this.giftOutline.clear();
     this.giftShadow.clear();
-    this.dropOutline.clear();
     if (!gift) return;
     const selected = this.gifts.get(gift.id);
     if (!selected) return;
     this.selected = selected;
-    this.selectedGift = gift;
     this.layer.bringToTop(this.giftShadow);
     this.layer.bringToTop(selected);
     this.layer.bringToTop(this.giftOutline);
-    this.layer.bringToTop(this.dropOutline);
     this.giftOutline.lineStyle(4, 0xffe7ad, 1);
     this.giftShadow.fillStyle(0x3a2022, 0.48);
     if (gift.cells && hasJoinedWrap(gift)) {
@@ -318,55 +311,6 @@ export class BoardView {
     if (this.scene.game.renderer.type === Phaser.WEBGL && selected.preFX) {
       selected.preFX.setPadding(8);
       this.glow = selected.preFX.addGlow(0xffdf99, 2, 0, false);
-    }
-  }
-
-  previewDrop(target: Cell, exit?: ExitDef): void {
-    const gift = this.selectedGift;
-    if (!gift) return;
-    const outline = this.dropOutline.clear();
-    const width = 2 / this.layer.scaleX;
-    const dash = (x1: number, y1: number, x2: number, y2: number) => {
-      const length = Math.hypot(x2 - x1, y2 - y1);
-      for (let start = 0; start < length; start += 5 * width) {
-        const end = Math.min(length, start + 3 * width);
-        outline.lineStyle(width + 2, 0x482621)
-          .lineBetween(x1 + (x2 - x1) * start / length, y1 + (y2 - y1) * start / length,
-            x1 + (x2 - x1) * end / length, y1 + (y2 - y1) * end / length);
-        outline.lineStyle(width, 0xfff4db)
-          .lineBetween(x1 + (x2 - x1) * start / length, y1 + (y2 - y1) * start / length,
-            x1 + (x2 - x1) * end / length, y1 + (y2 - y1) * end / length);
-      }
-    };
-    const box = (left: number, top: number, right: number, bottom: number) => {
-      dash(left, top, right, top);
-      dash(right, top, right, bottom);
-      dash(right, bottom, left, bottom);
-      dash(left, bottom, left, top);
-    };
-    const belt = exit && this.belts.get(exit.id);
-    if (belt && exit) {
-      const image = belt.image;
-      const vertical = exit.side === Side.Left || exit.side === Side.Right;
-      const halfW = (vertical ? image.displayHeight : image.displayWidth) / 2;
-      const halfH = (vertical ? image.displayWidth : image.displayHeight) / 2;
-      box(image.x - halfW, image.y - halfH, image.x + halfW, image.y + halfH);
-      return;
-    }
-    const x = target.x * CELL;
-    const y = target.y * CELL;
-    const cells = gift.cells;
-    if (!cells) {
-      box(x, y, x + gift.w * CELL, y + gift.h * CELL);
-      return;
-    }
-    for (const cell of cells) {
-      const left = x + cell.x * CELL;
-      const top = y + cell.y * CELL;
-      if (!cells.some(other => other.x === cell.x && other.y === cell.y - 1)) dash(left, top, left + CELL, top);
-      if (!cells.some(other => other.x === cell.x + 1 && other.y === cell.y)) dash(left + CELL, top, left + CELL, top + CELL);
-      if (!cells.some(other => other.x === cell.x && other.y === cell.y + 1)) dash(left + CELL, top + CELL, left, top + CELL);
-      if (!cells.some(other => other.x === cell.x - 1 && other.y === cell.y)) dash(left, top + CELL, left, top);
     }
   }
 

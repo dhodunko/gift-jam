@@ -302,7 +302,6 @@ export class GameScene extends Phaser.Scene {
       attempt.board.highlight(current);
       this.tweens.killTweensOf(image);
       image.setScale(1.025 * GIFT_SCALE);
-      attempt.board.previewDrop(placements[0]);
     });
   }
 
@@ -331,7 +330,6 @@ export class GameScene extends Phaser.Scene {
     const { start } = motion;
     const scale = attempt.board.layer.scaleX * CELL;
     const previous = motion.snap();
-    const previousExit = motion.exit;
     const wasBlocked = motion.blocked;
     // Convert backbuffer deltas to board cells without letting the camera bump move the drag.
     const { zoomX, zoomY } = this.cameras.main;
@@ -339,8 +337,6 @@ export class GameScene extends Phaser.Scene {
       start.y + (pointer.y - drag.pointerY) / (scale * zoomY));
     attempt.board.moveSelection(drag.startX + (motion.x - start.x) * CELL, drag.startY + (motion.y - start.y) * CELL);
     const target = motion.snap();
-    const exit = motion.exit;
-    if (previous !== target || previousExit !== exit) attempt.board.previewDrop(target, exit);
     if (previous !== target) audio.play("cell_tick");
     if (motion.blocked && !wasBlocked) {
       attempt.bumpRequested = true;

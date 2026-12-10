@@ -138,7 +138,7 @@ describe("smooth drag", () => {
     expect(drag).toMatchObject({ x: 2, y: 1.6, exit: undefined });
   });
 
-  it("rounds the preview on release and falls back to the nearest reachable anchor", () => {
+  it("rounds the drag position on release and falls back to the nearest reachable anchor", () => {
     const drag = setup(["..#..", "....."]);
     drag.aim(0.4, 0.2);
     expect(drag.snap()).toBe(drag.start);
