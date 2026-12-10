@@ -16,3 +16,5 @@ Delivery sparkles, sack snow and victory each reuse a preallocated emitter, with
 - An additional temporary smoke test exercised Boot → Menu → Map → tutorial drag → win → next level, shop confirmation, early-close and completed double reward, paid time, loss and rewarded revival. It used real scene and popup callbacks, Core, Meta and campaign data with simulated Phaser rendering, input and clock services.
 - The production build contains all requested atlas frames and the three boot assets. HTML, JavaScript and boot assets total 1.37 MB before compression.
 - Browser and device verification remains open for touch, rotation, hide/return, Canvas/WebGL appearance, peak draw count and frame rate. Live Pages was outside the offline run.
+
+Boot, Menu and LevelMap share a standalone workshop backdrop and one pooled snow emitter per active scene, capped at 60 flakes. The paged trail shows one earned star per clear. A Node-based Phaser Canvas smoke check exercised loading, menu settings and shop, blur/focus, page navigation, locks, the earned star and level launch. WebGL and phone frame rate still need device verification.
