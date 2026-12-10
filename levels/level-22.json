@@ -70,6 +70,14 @@
       "y": 0,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": 7,
+      "color": 2,
+      "x": 1,
+      "y": 2,
+      "w": 1,
+      "h": 1
     }
   ],
   "exits": [
@@ -77,7 +85,7 @@
       "id": 1,
       "color": 2,
       "side": 2,
-      "offset": 2,
+      "offset": 1,
       "width": 2
     },
     {
@@ -116,7 +124,7 @@
       "width": 1
     }
   ],
-  "timeLimit": 82,
+  "timeLimit": 91,
   "solution": [
     {
       "giftId": 4,
@@ -124,6 +132,10 @@
     },
     {
       "giftId": 6,
+      "deliver": true
+    },
+    {
+      "giftId": 7,
       "deliver": true
     },
     {

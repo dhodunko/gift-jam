@@ -30,7 +30,7 @@
       "color": 1,
       "x": 2,
       "y": 1,
-      "w": 1,
+      "w": 2,
       "h": 1
     },
     {
@@ -105,11 +105,11 @@
   "timeLimit": 91,
   "solution": [
     {
-      "giftId": 3,
+      "giftId": 6,
       "deliver": true
     },
     {
-      "giftId": 6,
+      "giftId": 3,
       "deliver": true
     },
     {

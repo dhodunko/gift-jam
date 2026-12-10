@@ -2,9 +2,9 @@
   "id": 30,
   "name": "Сани вирушають",
   "grid": [
+    "..     ",
     "....   ",
-    "....   ",
-    "....   ",
+    "..     ",
     "    .#.",
     "    .#.",
     "    ..."
@@ -17,7 +17,21 @@
       "y": 1,
       "w": 2,
       "h": 2,
-      "axis": 1
+      "axis": 1,
+      "cells": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 0
+        }
+      ]
     },
     {
       "id": 2,
@@ -64,6 +78,14 @@
       "id": 7,
       "color": 1,
       "x": 5,
+      "y": 5,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 8,
+      "color": 4,
+      "x": 4,
       "y": 5,
       "w": 1,
       "h": 1
@@ -120,7 +142,7 @@
       "width": 1
     }
   ],
-  "timeLimit": 100,
+  "timeLimit": 109,
   "solution": [
     {
       "giftId": 1,
@@ -136,6 +158,10 @@
         "x": 6,
         "y": 5
       }
+    },
+    {
+      "giftId": 8,
+      "deliver": true
     },
     {
       "giftId": 3,
@@ -180,11 +206,11 @@
       },
       {
         "color": 1,
-        "count": 3
+        "count": 4
       },
       {
         "color": 2,
-        "count": 2
+        "count": 1
       },
       {
         "color": 3,
@@ -192,25 +218,24 @@
       },
       {
         "color": 4,
-        "count": 1
+        "count": 2
       }
     ],
     "spawns": [
       {
         "gift": {
-          "id": 8,
+          "id": 9,
           "color": 1,
-          "x": 0,
-          "y": 0,
-          "w": 2,
-          "h": 1,
-          "axis": 2
+          "x": 4,
+          "y": 4,
+          "w": 1,
+          "h": 1
         }
       },
       {
         "gift": {
-          "id": 9,
-          "color": 2,
+          "id": 10,
+          "color": 1,
           "x": 4,
           "y": 4,
           "w": 1,
@@ -218,10 +243,14 @@
         }
       }
     ],
-    "timeLimit": 118,
+    "timeLimit": 127,
     "solution": [
       {
         "giftId": 1,
+        "deliver": true
+      },
+      {
+        "giftId": 2,
         "deliver": true
       },
       {
@@ -232,11 +261,23 @@
         }
       },
       {
+        "giftId": 8,
+        "deliver": true
+      },
+      {
         "giftId": 3,
         "to": {
           "x": 5,
           "y": 5
         }
+      },
+      {
+        "giftId": 9,
+        "deliver": true
+      },
+      {
+        "giftId": 10,
+        "deliver": true
       },
       {
         "giftId": 6,
@@ -254,23 +295,11 @@
         "deliver": true
       },
       {
-        "giftId": 2,
-        "deliver": true
-      },
-      {
         "giftId": 5,
         "deliver": true
       },
       {
         "giftId": 4,
-        "deliver": true
-      },
-      {
-        "giftId": 8,
-        "deliver": true
-      },
-      {
-        "giftId": 9,
         "deliver": true
       },
       {

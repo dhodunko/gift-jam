@@ -26,10 +26,26 @@
     {
       "id": 3,
       "color": 2,
-      "x": 0,
+      "x": 2,
       "y": 0,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": 4,
+      "color": 3,
+      "x": 0,
+      "y": 0,
+      "w": 2,
+      "h": 1
+    },
+    {
+      "id": 5,
+      "color": 1,
+      "x": 2,
+      "y": 1,
+      "w": 1,
+      "h": 2
     }
   ],
   "exits": [
@@ -53,27 +69,35 @@
       "side": 3,
       "offset": 2,
       "width": 1
+    },
+    {
+      "id": 4,
+      "color": 3,
+      "side": 1,
+      "offset": 2,
+      "width": 1
     }
   ],
-  "timeLimit": 46,
+  "timeLimit": 55,
   "solution": [
     {
       "giftId": 2,
       "deliver": true
     },
     {
-      "giftId": 1,
-      "to": {
-        "x": 1,
-        "y": 2
-      }
+      "giftId": 5,
+      "deliver": true
     },
     {
-      "giftId": 3,
+      "giftId": 4,
       "deliver": true
     },
     {
       "giftId": 1,
+      "deliver": true
+    },
+    {
+      "giftId": 3,
       "deliver": true
     }
   ]

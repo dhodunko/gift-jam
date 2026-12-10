@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Axis, COLOR_SYMBOL, GameStatus, Side } from "../shared/types";
 import type { Move } from "../shared/types";
-import { createGame, solve } from "../core";
+import { Board, createGame, solve } from "../core";
 import { getLevel } from "./index";
 import { validateLevel } from "./validate";
 
@@ -34,6 +34,32 @@ describe("campaign content", () => {
     }
   });
 
+  it("fills 70–85% of every playable board with starting gift cells", () => {
+    for (const { id, grid, gifts } of baseLevels) {
+      const playable = grid.join("").split(".").length - 1;
+      const occupied = gifts.reduce((count, gift) => count + (gift.cells?.length ?? gift.w * gift.h), 0);
+      expect(occupied / playable, `level ${id}`).toBeGreaterThanOrEqual(0.70);
+      expect(occupied / playable, `level ${id}`).toBeLessThanOrEqual(0.85);
+    }
+  });
+
+  it.each([1, 2, 3])("teaches straight deliveries on level %i", (id) => {
+    const level = getLevel(id);
+    const game = createGame(level);
+    const directions = {
+      [Side.Top]: { dx: 0, dy: -1 },
+      [Side.Right]: { dx: 1, dy: 0 },
+      [Side.Bottom]: { dx: 0, dy: 1 },
+      [Side.Left]: { dx: -1, dy: 0 },
+    };
+    for (const { giftId } of level.solution!) {
+      const gift = level.gifts.find(gift => gift.id === giftId)!;
+      const exit = level.exits.find(exit => exit.color === gift.color)!;
+      expect(game.apply({ giftId, ...directions[exit.side] }).exitId).toBe(exit.id);
+    }
+    expect(game.state().status).toBe(GameStatus.Won);
+  });
+
   it("introduces mechanics in order and includes a late relief puzzle", () => {
     const tutorial = getLevel(1);
     expect(tutorial.timeLimit).toBe(0);
@@ -41,9 +67,16 @@ describe("campaign content", () => {
     expect(tutorial.exits).toHaveLength(1);
     expect(tutorial.solution).toHaveLength(2);
 
-    expect(baseLevels.slice(0, 5).every(({ gifts }) => gifts.every(({ w, h }) => w === 1 && h === 1))).toBe(true);
-    expect(baseLevels.slice(5, 12).some(({ gifts, exits }) =>
-      gifts.some(({ w, h }) => w > 1 && h > 1) && exits.some(({ width }) => width === 2))).toBe(true);
+    expect(baseLevels.slice(0, 5).every(({ gifts }) => gifts.every(({ cells }) => !cells))).toBe(true);
+    expect(getLevel(6).gifts.some(({ cells }) => cells?.length === 3)).toBe(true);
+    const elbows = baseLevels.slice(5, 12).flatMap(({ gifts }) =>
+      gifts.filter(({ cells }) => cells?.length === 3).map(({ cells }) => cells!));
+    const spineAndBranch = elbows.map(cells => cells.map(({ x, y }) => `${x},${y}`));
+    expect(new Set(spineAndBranch.map(cells => cells.join("_"))).size).toBe(8);
+    expect(new Set(spineAndBranch.map(cells => [...cells].sort().join("_"))).size).toBe(4);
+    expect(baseLevels.slice(0, 12).every(({ gifts }) => gifts.every(({ cells }) => cells?.length !== 5))).toBe(true);
+    expect(getLevel(13).gifts.some(({ cells }) => cells?.length === 5)).toBe(true);
+    expect(getLevel(13, true).spawns?.some(({ gift }) => gift.cells?.length === 5)).toBe(true);
     expect(baseLevels.slice(0, 12).every(({ grid }) => grid.every((row) => /^\.+$/.test(row)))).toBe(true);
     expect(baseLevels.slice(12, 20).some(({ grid }) => grid.some((row) => /\.#\./.test(row)))).toBe(true);
     expect(baseLevels.slice(12, 20).some(({ grid, exits }) =>
@@ -63,9 +96,30 @@ describe("campaign content", () => {
     expect(getLevel(29).solution!.length).toBeLessThan(finale.solution!.length);
   });
 
+  it("can slide a plus over holes in its empty corners but cannot exit through two lanes", () => {
+    const plus = getLevel(13).gifts.find(({ cells }) => cells?.length === 5)!;
+    const level = getLevel(13);
+    level.grid = ["#....", ".....", "....#"];
+    level.gifts = [plus];
+    level.exits = [{ id: 1, side: Side.Top, color: plus.color, offset: 1, width: 2 }];
+
+    const narrow = new Board(level);
+    expect(narrow.reachable(narrow.initial, plus.id)).toEqual([
+      { x: 0, y: 0, exits: [] }, { x: 1, y: 0, exits: [] }, { x: 2, y: 0, exits: [] },
+    ]);
+    expect(createGame(level).apply({ giftId: plus.id, deliver: true }).blocked).toBe(true);
+
+    level.exits[0].width = 3;
+    expect(validateLevel(level)).toEqual([]);
+    const game = createGame(level);
+    expect(game.apply({ giftId: plus.id, to: { x: 1, y: 0 }, dx: 0, dy: -1, deliver: true }).exitId).toBe(1);
+    expect(game.state().status).toBe(GameStatus.Won);
+  });
+
   it("rejects a staggered face, a face behind a wall and a blocked spawn footprint", () => {
     const level = getLevel(1);
     level.grid = [" ..#", "...."];
+    level.gifts = level.gifts.map((gift, x) => ({ ...gift, x, y: 1, w: 1, h: 1 }));
     level.exits = [
       { id: 1, color: 0, side: Side.Top, offset: 0, width: 2 },
       { id: 2, color: 0, side: Side.Top, offset: 3, width: 1 },
@@ -144,7 +198,7 @@ const cases = [
 describe("campaign solver and replay", () => {
   it.each([false, true])("keeps the difficulty bands and local peaks with twists %s", (twist) => {
     const moves = ids.map((id) => getLevel(id, twist).solution!.length);
-    const bands = [[1, 5, 2, 4], [6, 12, 4, 7], [13, 20, 6, 9], [21, 30, 8, 12]];
+    const bands = [[1, 3, 2, 3], [4, 5, 4, 6], [6, 12, 5, 8], [13, 20, 7, 10], [21, 30, 9, 13]];
     for (const [first, last, min, max] of bands) {
       for (const count of moves.slice(first - 1, last)) {
         expect(count).toBeGreaterThanOrEqual(min);
@@ -180,8 +234,8 @@ describe("campaign solver and replay", () => {
       replay(path, "solver");
       replay(stored, "stored solution");
       expect(stored).toHaveLength(path.length);
-      if (id >= 3) expect(path.some(move => move.to && !move.deliver)).toBe(true);
-      const expectedTimer = id === 1 ? 0 : Math.max(id <= 5 ? 40 : 0, 9 * path.length + 10);
+      if (id >= 6) expect(path.some(move => move.to && !move.deliver)).toBe(true);
+      const expectedTimer = id === 1 ? 0 : Math.max(id <= 3 ? 40 : 0, 9 * path.length + 10);
       expect(level.timeLimit).toBe(expectedTimer);
     });
   }

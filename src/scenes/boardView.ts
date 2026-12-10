@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
-import { GIFT_SCALE, giftTexture } from "./giftTexture";
+import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
 import { boardWidth, exitFace, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
 
@@ -30,7 +30,8 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame, 
 
 // Keep the colour badge upright while the belt and its chevrons face the exit.
 function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side: Side): string {
-  const frame = imageFrame(scene, `belt-${color}-${width}`);
+  const artWidth = Math.min(width, 2);
+  const frame = imageFrame(scene, `belt-${color}-${artWidth}`);
   const key = `${frame.texture.key}-dock-${color}-${width}-${side}`;
   if (scene.textures.exists(key)) return key;
   const w = width * CELL;
@@ -51,7 +52,8 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
   ctx.arc(0, 0, 19, 0, Math.PI * 2);
   ctx.clip();
   // Sample a larger central medallion without enlarging the rails or rollers.
-  drawFrame(ctx, frame, -w * 0.58, -CELL * 0.58, w * 1.16, CELL * 1.16);
+  const badgeWidth = artWidth * CELL;
+  drawFrame(ctx, frame, -badgeWidth * 0.58, -CELL * 0.58, badgeWidth * 1.16, CELL * 1.16);
   ctx.restore();
   ctx.lineCap = ctx.lineJoin = "round";
   for (const x of [13, w - 13]) {
@@ -68,19 +70,6 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
   }
   texture.refresh();
   return key;
-}
-
-function shapedGiftFrame(scene: Phaser.Scene, gift: GiftDef): Phaser.Textures.Frame {
-  if (!gift.cells) return giftTexture(scene, gift, CELL);
-  const key = `shaped-gift-${gift.color}-${gift.axis ?? 0}-${gift.w}x${gift.h}-${gift.cells.map(({ x, y }) => `${x},${y}`).join("_")}`;
-  if (scene.textures.exists(key)) return scene.textures.getFrame(key);
-  const frame = giftTexture(scene, { ...gift, w: 1, h: 1, cells: undefined }, CELL);
-  const texture = scene.textures.createCanvas(key, (gift.w * CELL - 6) / GIFT_SCALE,
-    (gift.h * CELL - 6) / GIFT_SCALE)!;
-  texture.context.scale(1 / GIFT_SCALE, 1 / GIFT_SCALE);
-  for (const { x, y } of gift.cells) drawFrame(texture.context, frame, x * CELL, y * CELL, CELL - 6, CELL - 6);
-  texture.refresh();
-  return scene.textures.getFrame(key);
 }
 
 export class BoardView {
@@ -202,15 +191,15 @@ export class BoardView {
   }
 
   addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
-    const frame = shapedGiftFrame(this.scene, gift);
+    const frame = giftTexture(this.scene, gift, CELL);
     const image = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name)
       .setScale(GIFT_SCALE)
       .setOrigin(0);
     const cells = gift.cells;
     if (cells) {
-      image.setInteractive(new Phaser.Geom.Rectangle(0, 0, image.width, image.height), (_area, x, y) => {
-        const col = Math.floor(x * GIFT_SCALE / CELL);
-        const row = Math.floor(y * GIFT_SCALE / CELL);
+      image.setInteractive(cells, (_area, x, y) => {
+        const col = Math.floor((x * GIFT_SCALE + 3) / CELL);
+        const row = Math.floor((y * GIFT_SCALE + 3) / CELL);
         return cells.some(cell => cell.x === col && cell.y === row);
       }, false);
       image.input!.cursor = "pointer";
@@ -239,14 +228,18 @@ export class BoardView {
     this.layer.bringToTop(this.giftOutline);
     this.giftOutline.lineStyle(4, 0xffe7ad, 1);
     this.giftShadow.fillStyle(0x3a2022, 0.48);
-    if (gift.cells) {
+    if (gift.cells && hasJoinedWrap(gift)) {
+      const outline = giftOutline(gift.cells, CELL);
+      this.giftOutline.strokePoints(outline, true, true);
+      this.giftShadow.fillPoints(outline, true);
+    } else if (gift.cells) {
       for (const { x, y } of gift.cells) {
         this.giftOutline.strokeRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
         this.giftShadow.fillRoundedRect(x * CELL, y * CELL, CELL - 6, CELL - 6, 8);
       }
     } else {
-      this.giftOutline.strokeRoundedRect(0, 0, selected.displayWidth, selected.displayHeight, 8);
-      this.giftShadow.fillRoundedRect(0, 0, selected.displayWidth, selected.displayHeight, 8);
+      this.giftOutline.strokeRoundedRect(0, 0, selected.width * GIFT_SCALE, selected.height * GIFT_SCALE, 8);
+      this.giftShadow.fillRoundedRect(0, 0, selected.width * GIFT_SCALE, selected.height * GIFT_SCALE, 8);
     }
     this.moveSelection(selected.x, selected.y);
     this.selection.lineStyle(4, 0xffe7ad, 1);
@@ -265,8 +258,9 @@ export class BoardView {
 
   moveSelection(x: number, y: number): void {
     this.selected?.setPosition(x, y);
-    this.giftOutline.setPosition(x, y);
-    this.giftShadow.setPosition(x + 3, y + 6);
+    const scale = (this.selected?.scaleX ?? GIFT_SCALE) / GIFT_SCALE;
+    this.giftOutline.setPosition(x, y).setScale(scale);
+    this.giftShadow.setPosition(x + 3, y + 6).setScale(scale);
   }
 
   retireColor(completed: GiftColor, snow: Phaser.GameObjects.Particles.ParticleEmitter): void {
