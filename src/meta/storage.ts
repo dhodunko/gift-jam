@@ -1,4 +1,5 @@
 import { isLocale, type Locale } from "../i18n";
+import uk from "../i18n/locales/uk.json";
 import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import menu from "./menu.json";
@@ -169,7 +170,7 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     gameCompleted: stars[lastLevel] > 0,
     timeStock: count(data.timeStock, 0),
     profile: {
-      name: (typeof profile.name === "string" && profile.name.trim()) || menu.profile.defaultName,
+      name: (typeof profile.name === "string" && profile.name.trim()) || uk["profile.player"],
       avatarIndex: isAvatarIndex(avatarIndex) ? avatarIndex : menu.profile.defaultAvatarIndex,
     },
     wheel: { day: day < 0 ? null : day, spinsUsed: day < 0 ? 0 : count(wheel.spinsUsed, 0) },

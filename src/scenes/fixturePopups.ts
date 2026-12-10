@@ -1,4 +1,4 @@
-import { coinAmount, t } from "../i18n";
+import { coinAmount, plural, t } from "../i18n";
 import { fitText } from "../i18n/fitText";
 import type Phaser from "phaser";
 import { HEIGHT, WIDTH } from "./geometry";
@@ -79,8 +79,9 @@ export const fixturePopups: PopupFunctions = {
     })),
     { caption: t("action.back"), run: back },
   ]),
-  showPurchaseConfirm: (s, offer, accept, cancel) =>
-    panel(s, t("purchase.title"), t("purchase.mock", { label: offer }), [
+  showPurchaseConfirm: (s, label, accept, cancel, costCoins = null) =>
+    panel(s, t("purchase.title"), costCoins === null ? t("purchase.mock", { label })
+      : t("purchase.debit", { label, price: plural("amount.coinsAcc", costCoins) }), [
       { caption: t("action.confirm"), run: accept }, { caption: t("action.cancel"), run: cancel },
     ]),
   showTimePurchase: (s, coins, price, accept, cancel) =>

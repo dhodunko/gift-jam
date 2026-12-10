@@ -2,7 +2,7 @@ import en from "./locales/en.json";
 import uk from "./locales/uk.json";
 
 export const LANGUAGES = {
-  uk: "Українська", en: "English", de: "Deutsch", fr: "Français", es: "Español",
+  uk: uk["language.uk"], en: "English", de: "Deutsch", fr: "Français", es: "Español",
   pt: "Português", it: "Italiano", pl: "Polski", tr: "Türkçe", nl: "Nederlands",
 } as const;
 
@@ -78,8 +78,8 @@ export function setLocale(next: string): Promise<boolean> {
   return isLocale(next) ? applyLocale(next, true) : Promise.resolve(false);
 }
 
-export function t(key: string, params: Params = {}): string {
-  for (const catalog of [catalogs[locale], en, uk]) {
+export function t(key: string, params: Params = {}, language = locale): string {
+  for (const catalog of [catalogs[language], en, uk]) {
     if (catalog && Object.prototype.hasOwnProperty.call(catalog, key)) {
       return (catalog as Catalog)[key].replace(/\{(\w+)\}/g, (token, name: string) =>
         Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token);

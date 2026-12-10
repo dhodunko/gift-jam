@@ -7,9 +7,7 @@
     "decoration": {
       "pointsPerStage": 5,
       "treeStage": 4,
-      "maxStage": 8,
-      "treeFinishedLabel": "Ялинка готова! Далі — меблі",
-      "finishedLabel": "Ялинку прикрашено!"
+      "maxStage": 8
     },
     "dailyReward": [
       { "coins": 100, "lives": 0, "timeStock": 0 },

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { coinAmount, formatNumber, getLocale, plural, t } from "../i18n";
 import { audio } from "./audio/AudioBus";
 import { CoinPurchaseResult, type MenuShopItem, type Reward } from "../meta";
 import economy from "../meta/economy.json";
@@ -21,11 +22,10 @@ interface MenuEntry {
   offerLives?: boolean;
 }
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const RESULTS = {
-  [CoinPurchaseResult.Purchased]: "Покупку виконано",
-  [CoinPurchaseResult.InsufficientBalance]: "Недостатньо монет",
-  [CoinPurchaseResult.Full]: "Запас уже повний",
+  [CoinPurchaseResult.Purchased]: "shop.purchased",
+  [CoinPurchaseResult.InsufficientBalance]: "shop.insufficient",
+  [CoinPurchaseResult.Full]: "shop.stockFull",
 };
 const DIFFICULTIES = {
   normal: { frame: "play_green", chip: 0x264b36 },
@@ -49,9 +49,7 @@ const RIGHT_TILE = WIDTH - SIDE_INSET - TILE_WIDTH;
 const MILESTONE_Y = 145;
 const MILESTONE_WIDTH = 220;
 const MILESTONE_STAR_X = PLAY_X + MILESTONE_WIDTH / 2;
-const number = new Intl.NumberFormat("uk-UA");
-const compactNumber = new Intl.NumberFormat("uk-UA", { notation: "compact", maximumFractionDigits: 0 });
-const { pointsPerStage, treeStage, maxStage, treeFinishedLabel, finishedLabel } = economy.demoBalance.decoration;
+const { pointsPerStage, treeStage, maxStage } = economy.demoBalance.decoration;
 type MenuText = (x: number, y: number, value: string, size: number, ink?: string) => Phaser.GameObjects.Text;
 type MenuControl = (x: number, y: number, w: number, h: number, action: () => void) => void;
 
@@ -145,6 +143,9 @@ export class MenuScene extends Phaser.Scene {
       watchScene(this, () => {});
     } else {
       const state = meta.state();
+      const locale = getLocale();
+      const compactNumber = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 0 });
+      const usd = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
       let progress = meta.decoration();
       const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("decor") : null;
       const previewStage = preview !== null && /^\d$/.test(preview) && Number(preview) <= maxStage
@@ -237,22 +238,22 @@ export class MenuScene extends Phaser.Scene {
         const price = item.costCoins;
         if (price !== null && price > meta.state().coins) {
           audio.play("insufficient_coins");
-          done(RESULTS[CoinPurchaseResult.InsufficientBalance]);
+          done(t(RESULTS[CoinPurchaseResult.InsufficientBalance]));
           return;
         }
-        dialogs.show(once => ui.showPurchaseConfirm(this, price === null ? `${item.label} · ${usd.format(item.priceUsdCents! / 100)}` : `${item.label} за ${price} монет`,
+        dialogs.show(once => ui.showPurchaseConfirm(this, price === null ? `${item.label} · ${usd.format(item.priceUsdCents! / 100)}` : item.label,
           once(() => {
             if (item.id === "lives" || item.id === "time") {
               const lives = item.id === "lives";
               const result = lives ? meta.buyLives() : meta.buyTimeStock();
               if (result === CoinPurchaseResult.Purchased) audio.play(lives ? "life_refilled" : "purchase_success");
               if (result === CoinPurchaseResult.InsufficientBalance) audio.play("insufficient_coins");
-              done(RESULTS[result]);
+              done(t(RESULTS[result]));
             } else dialogs.wait<boolean>(finish => meta.purchase(item.id, true, finish), granted => {
               if (granted) audio.play("purchase_success");
-              done(granted ? "Покупку виконано" : "Покупка недоступна");
+              done(t(granted ? "shop.purchased" : "shop.unavailable"));
             });
-          }), once(cancel)));
+          }), once(cancel), price));
       };
       const offer = (id: "lives" | "noAds", message = "") => {
         const item = meta.catalog().find(item => item.id === id);
@@ -264,12 +265,12 @@ export class MenuScene extends Phaser.Scene {
         const price = item.costCoins;
         const short = !full && price !== null && coins < price;
         if (short && !message) audio.play("insufficient_coins");
-        const title = isLife ? "Поповнити життя" : "Без реклами";
+        const title = t(isLife ? "shop.offer.lives" : "menu.noAds");
         const detail = isLife
-          ? `Баланс · ${number.format(coins)} монет\nЖиття · ${lives}/${max}${full ? "" : ` → ${max}/${max}`}`
-          : "Міжрівнева реклама вимкнеться. Реклама за винагороду залишиться доступною.";
-        const status = message || (full ? (isLife ? "Життя повні" : "Придбано") :
-          short ? `Потрібно ${price} монет для поповнення` : "");
+          ? t("menu.livesBalance", { coins: coinAmount(coins), lives, max, refill: full ? "" : ` → ${max}/${max}` })
+          : t("menu.noAdsInfo");
+        const status = message || (full ? t(isLife ? "shop.livesFull" : "shop.owned") :
+          short ? t("menu.livesNeeded", { price: coinAmount(price) }) : "");
         const purchase = () => {
           if (!isLife) {
             buy(item, result => offer(id, result), () => offer(id));
@@ -278,15 +279,17 @@ export class MenuScene extends Phaser.Scene {
           const result = meta.buyLives();
           if (result === CoinPurchaseResult.Purchased) audio.play("life_refilled");
           if (result === CoinPurchaseResult.InsufficientBalance) audio.play("insufficient_coins");
-          offer(id, RESULTS[result]);
+          offer(id, t(RESULTS[result]));
         };
         dialogs.show(once => showModal(this, {
           title, body: status ? `${detail}\n\n${status}` : detail,
           actions: [
-            ...(!full && !short ? [{ label: isLife ? `Поповнити за ${price} монет` : `Придбати · ${usd.format(item.priceUsdCents! / 100)}`,
+            ...(!full && !short ? [{ label: isLife
+              ? t("menu.refillFor", { price: plural("amount.coinsAcc", price!) })
+              : t("menu.buyFor", { price: usd.format(item.priceUsdCents! / 100) }),
               primary: true, run: once(purchase) }] : []),
-            ...(short ? [{ label: "Магазин монет", primary: true, run: once(() => shop("coins")) }] : []),
-            { label: "Закрити", run: once(() => {}) },
+            ...(short ? [{ label: t("menu.coinsShop"), primary: true, run: once(() => shop("coins")) }] : []),
+            { label: t("action.close"), run: once(() => {}) },
           ],
         }));
       };
@@ -355,8 +358,9 @@ export class MenuScene extends Phaser.Scene {
       const milestoneTarget = text(MILESTONE_STAR_X, MILESTONE_Y + 2, "", 12);
       const milestoneCount = text(PLAY_X, MILESTONE_Y - 19, "", 13, "#fff4db")
         .setStroke("#30231f", 3);
-      const milestoneClaim = text(PLAY_X, MILESTONE_Y + 18, "Забрати нагороду", 13, "#ffeb9c")
+      const milestoneClaim = text(PLAY_X, MILESTONE_Y + 18, t("milestone.claim"), 13, "#ffeb9c")
         .setStroke("#30231f", 3);
+      fitText(milestoneClaim, 13, MILESTONE_WIDTH);
       let milestonePulse: Phaser.Tweens.Tween | undefined;
       const enableMilestone = control(202, MILESTONE_Y, 244, 48, () => {
         const previousLives = meta.state().lives;
@@ -379,7 +383,8 @@ export class MenuScene extends Phaser.Scene {
         }
         milestoneCount.setY(complete ? MILESTONE_Y : MILESTONE_Y - 19)
           .setColor(complete ? WORKSHOP_INK : "#fff4db").setStroke("#30231f", complete ? 0 : 3)
-          .setText(complete ? "Усі нагороди зібрано" : `${into}/${span} рівнів`);
+          .setText(complete ? t("milestone.complete") : t("milestone.progress", { cleared: into, target: span }));
+        fitText(milestoneCount, 13, MILESTONE_WIDTH - 12);
         milestoneStar.setVisible(!complete);
         milestoneTarget.setVisible(!complete).setText(nextMilestone === null ? "" : String(nextMilestone));
         milestoneClaim.setVisible(claimable);
@@ -414,12 +419,13 @@ export class MenuScene extends Phaser.Scene {
         rewardFade?.remove();
         rewardFly?.remove();
         rewardGift.setVisible(false);
-        rewardTitle.setText(milestone ? "Нагороду за рівні зібрано!" : "Щоденну нагороду зібрано!");
+        fitText(rewardTitle.setText(t(milestone ? "milestone.collected" : "daily.collected")), 13, 212);
         rewardText.setText([
-          reward.coins ? `+${reward.coins} монет` : "",
-          reward.timeStock ? `+${reward.timeStock}× ⏱${economy.time.seconds}с` : "",
+          reward.coins ? `+${coinAmount(reward.coins)}` : "",
+          reward.timeStock ? t("reward.time", { count: reward.timeStock, duration: t("amount.seconds", { count: economy.time.seconds }) }) : "",
           reward.lives ? `+${reward.lives} ❤` : "",
-        ].filter(Boolean).join(", ") || "Життя повні");
+        ].filter(Boolean).join(", ") || t("shop.livesFull"));
+        fitText(rewardText, 17, 212);
         toast.setAlpha(1).setVisible(true);
         rewardFade = this.tweens.add({
           targets: toast, alpha: 0, delay: 2150, duration: 240, onComplete: () => toast.setVisible(false),
@@ -463,7 +469,7 @@ export class MenuScene extends Phaser.Scene {
       group(0, 210, 40);
       refreshHud = () => {
         const { coins, lives } = meta.state();
-        coinCount.setFontSize(17).setText(number.format(coins));
+        coinCount.setFontSize(17).setText(formatNumber(coins));
         if (coinCount.width > COIN_DIGIT_WIDTH) coinCount.setText(compactNumber.format(coins));
         if (coinCount.width > COIN_DIGIT_WIDTH) {
           coinCount.setFontSize(Math.floor(17 * COIN_DIGIT_WIDTH / coinCount.width));
@@ -471,13 +477,14 @@ export class MenuScene extends Phaser.Scene {
         lifeCount.setText(`${lives}/${meta.maxLives()}`);
         const needsLives = play !== null && lives === 0;
         plate.setAlpha(play === null ? 0.72 : 1).setTexture(MENU_ATLAS, needsLives ? "play_green" : style.frame);
-        playText.setText(play === null ? "Усі рівні пройдено!" :
-          needsLives ? "Поповнити життя" : `Грати · Рівень ${play}`);
+        playText.setText(play === null ? t("menu.complete") :
+          needsLives ? t("shop.offer.lives") : t("menu.play", { level: play }));
         fitText(playText, needsLives ? 24 : 22, PLAY_WIDTH - 10);
         badge.clear().fillStyle(needsLives ? DIFFICULTIES.normal.chip : style.chip)
           .fillRoundedRect(116, 692, 158, 22, 11).setVisible(play !== null);
         difficultyText.setVisible(play !== null).setText(needsLives
-          ? `Немає життів · ${lives}/${meta.maxLives()}` : difficulty ? `${difficulty.symbol}  ${difficulty.label}` : "");
+          ? t("menu.noLives", { lives, max: meta.maxLives() }) : difficulty ? `${difficulty.symbol}  ${difficulty.label}` : "");
+        fitText(difficultyText, 15, 148);
       };
 
       const half = DECOR_SIZE / 2;
@@ -506,10 +513,12 @@ export class MenuScene extends Phaser.Scene {
         points.setText(String(displayedPoints));
         fitText(points, 17, 33);
         const furnitureNext = stage >= treeStage && !complete;
-        if (complete) caption.setText((progress.completedLabel ?? finishedLabel).replace(" ", "\n"));
-        else if (stage === treeStage) caption.setText(treeFinishedLabel.replace(" Далі", "\nДалі"));
-        else if (furnitureNext) caption.setText(ready ? "Поставити!" : "До наступного\nпредмета");
-        else caption.setText(ready ? "Прикрасити!" : "До наступної\nприкраси");
+        if (complete) caption.setText(t("menu.decorFinished"));
+        else if (stage === treeStage && !ready) caption.setText(t("menu.treeFinished"));
+        else if (furnitureNext) {
+          const name = t(`menu.furniture.${stage + 1}`);
+          caption.setText(ready ? `${t("menu.place")}\n${name}` : name);
+        } else caption.setText(t(ready ? "menu.decorate" : "menu.nextDecoration"));
         fitText(caption, 10, DECOR_SIZE - 6);
         const furnitureIcon = `icon_stage_${stage + 1}`;
         if (furnitureNext && this.textures.exists(FURNITURE_ATLAS) && this.textures.get(FURNITURE_ATLAS).has(furnitureIcon)) {
@@ -609,7 +618,7 @@ export class MenuScene extends Phaser.Scene {
       refreshHud();
       this.drawNav(false, text, control, openLeaderboard);
       this.add.graphics().fillStyle(0x4d2d23).fillRoundedRect(137, HEIGHT - 105, 116, 21, 9);
-      text(195, HEIGHT - 94, `Збірка ${__BUILD__}`, 14, "#fff6d9");
+      fitText(text(195, HEIGHT - 94, t("common.build", { build: __BUILD__ }), 14, "#fff6d9"), 14, 108);
       group(0, 124, 60);
       watchScene(this, hidden => {
         suspended = hidden;
@@ -640,10 +649,10 @@ export class MenuScene extends Phaser.Scene {
     if (leaderboard) this.add.circle(195, 784, 17, 0x527050);
     menuArt(this, "home", 179, 768);
     menuArt(this, "teams", 313, 765).setDisplaySize(24, 24).setAlpha(0.7);
-    text(65, 811, "Лідерборд", 15, leaderboard ? "#fff6dc" : WORKSHOP_INK);
-    text(195, 811, "Головна", 15, leaderboard ? WORKSHOP_INK : "#fff6dc");
-    text(325, 800, "Команди", 14, "#695648");
-    text(325, 818, "Незабаром", 14, "#695648");
+    fitText(text(65, 811, t("menu.leaderboard"), 15, leaderboard ? "#fff6dc" : WORKSHOP_INK), 15, 112);
+    fitText(text(195, 811, t("menu.home"), 15, leaderboard ? WORKSHOP_INK : "#fff6dc"), 15, 112);
+    fitText(text(325, 800, t("menu.teams"), 14, "#695648"), 14, 112);
+    fitText(text(325, 818, t("menu.soon"), 14, "#695648"), 14, 112);
     control(leaderboard ? 195 : 65, 795, 120, 68, switchTab);
   }
 
@@ -660,11 +669,11 @@ export class MenuScene extends Phaser.Scene {
     const panel = this.add.graphics();
     panel.fillStyle(0x4d2d23, 0.7).fillRoundedRect(13, 47, 364, 677, 23);
     panel.lineStyle(2, 0xf0c689).strokeRoundedRect(13, 47, 364, 677, 23);
-    text(195, 86, "Лідерборд", 30, "#fff4d7");
-    text(195, 116, "Демонстраційний рейтинг", 14, "#ffe3b3");
+    fitText(text(195, 86, t("menu.leaderboard"), 30, "#fff4d7"), 30, 330);
+    fitText(text(195, 116, t("menu.demoRanking"), 14, "#ffe3b3"), 14, 330);
     text(44, 147, "№", 14, "#ffe3b3");
-    text(173, 147, "Гравець", 14, "#ffe3b3");
-    text(319, 147, "Зірки", 14, "#ffe3b3");
+    fitText(text(173, 147, t("profile.player"), 14, "#ffe3b3"), 14, 170);
+    fitText(text(319, 147, t("profile.stars"), 14, "#ffe3b3"), 14, 85);
     const drawRow = (row: typeof rows[number], y: number) => {
       panel.fillStyle(row.isPlayer ? 0x285d46 : 0xffedce).fillRoundedRect(25, y - 24, 340, 48, 12);
       if (row.isPlayer) panel.lineStyle(2, 0xf5cf76).strokeRoundedRect(25, y - 24, 340, 48, 12);

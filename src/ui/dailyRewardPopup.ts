@@ -1,4 +1,6 @@
 import type Phaser from "phaser";
+import { formatNumber, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import type { DailyReward } from "../meta";
 import economy from "../meta/economy.json";
 import { label } from "../scenes/presentation";
@@ -15,13 +17,16 @@ export function showDailyReward(
   const current = read();
   let countdown: Phaser.GameObjects.Text | undefined;
   const popup = showModal(scene, {
-    title: "Щоденна нагорода",
+    title: t("daily.title"),
     content: {
       height: current.canClaim ? 116 : 160,
       draw(root, top) {
         const cards = scene.add.graphics();
-        const text = (x: number, y: number, value: string, size: number, ink = INK) =>
-          root.add(label(scene, x, y, value, size, ink));
+        const text = (x: number, y: number, value: string, size: number) => {
+          const view = label(scene, x, y, value, size, INK);
+          root.add(view);
+          return view;
+        };
         root.add(cards);
         let left = -148;
         rewards.forEach(({ coins, lives, timeStock }, index) => {
@@ -37,7 +42,7 @@ export function showDailyReward(
             .fillRoundedRect(left, y, width, height, 8)
             .lineStyle(today ? 2 : 1, today ? 0x2f6b47 : 0xc89a63)
             .strokeRoundedRect(left, y, width, height, 8);
-          text(x, y + 14, `День ${day}`, 10);
+          fitText(text(x, y + 12, t("daily.day", { day }), 10), width - 4, 8);
           let row = y + 35;
           const amount = (frame: "coin" | "heart" | "time", value: string) => {
             if (frame === "time") {
@@ -47,12 +52,14 @@ export function showDailyReward(
             } else {
               root.add(scene.add.image(x, row, MENU_ATLAS, frame).setDisplaySize(16, 16));
             }
-            text(x, row + 16, value, 11);
+            fitText(text(x, row + 16, value, 11), width - 4, 8);
             row += 33;
           };
-          if (coins) amount("coin", `+${coins}`);
-          if (lives) amount("heart", `+${lives}`);
-          if (timeStock) amount("time", `+${timeStock}×${economy.time.seconds}с`);
+          if (coins) amount("coin", `+${formatNumber(coins)}`);
+          if (lives) amount("heart", `+${formatNumber(lives)}`);
+          if (timeStock) amount("time", t("reward.time", {
+            count: timeStock, duration: t("amount.seconds", { count: economy.time.seconds }),
+          }));
           if (claimed) {
             cards.fillStyle(0x2f6b47).fillCircle(x, y + height - 12, 8)
               .lineStyle(2, 0xfff3db).lineBetween(x - 4, y + height - 12, x - 1, y + height - 9)
@@ -68,12 +75,12 @@ export function showDailyReward(
       },
     },
     actions: [
-      ...(current.canClaim ? [{ label: "Забрати", tone: "positive" as const, primary: true, run: () => {
+      ...(current.canClaim ? [{ label: t("reward.claim"), tone: "positive" as const, primary: true, run: () => {
         const latest = read();
         if (latest.canClaim && latest.day === current.day) claim();
         else rollover();
       } }] : []),
-      { label: "Закрити", run: close },
+      { label: t("action.close"), run: close },
     ],
   });
   const update = () => {
@@ -83,8 +90,13 @@ export function showDailyReward(
       rollover();
       return;
     }
-    countdown?.setText(latest.nextClaimAt === null ? "Наступна нагорода недоступна" :
-      `Наступна нагорода через ${dailyCountdown(latest.nextClaimAt, Date.now())}`);
+    if (countdown) {
+      const value = latest.nextClaimAt === null ? t("daily.unavailable") :
+        t("daily.countdown", { time: dailyCountdown(latest.nextClaimAt, Date.now()) });
+      if (countdown.text === value) return;
+      countdown.setFontSize(15).setText(value);
+      fitText(countdown, 280, 11);
+    }
   };
   const tick = scene.time.addEvent({ delay: 1000, loop: true, callback: update });
   popup.cleanup.push(() => tick.remove());

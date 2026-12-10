@@ -7,29 +7,28 @@
     "30": "very_hard"
   },
   "difficulty": {
-    "normal": { "label": "Звичайний", "symbol": "•" },
-    "hard": { "label": "Складний", "symbol": "!" },
-    "very_hard": { "label": "Дуже складний", "symbol": "!!" }
+    "normal": { "symbol": "•" },
+    "hard": { "symbol": "!" },
+    "very_hard": { "symbol": "!!" }
   },
-  "profile": { "defaultName": "Гравець", "defaultAvatarIndex": 0, "avatarCount": 3 },
+  "profile": { "defaultAvatarIndex": 0, "avatarCount": 3 },
   "leaderboard": {
-    "label": "Демонстраційний лідерборд",
     "players": [
-      { "name": "Сніжинка", "stars": 30, "levelsCleared": 30, "avatarIndex": 1 },
-      { "name": "Північний Вітер", "stars": 28, "levelsCleared": 28, "avatarIndex": 2 },
-      { "name": "Вогник", "stars": 25, "levelsCleared": 25, "avatarIndex": 0 },
-      { "name": "Мандаринка", "stars": 23, "levelsCleared": 23, "avatarIndex": 1 },
-      { "name": "Срібний Дзвін", "stars": 21, "levelsCleared": 21, "avatarIndex": 2 },
-      { "name": "Рукавичка", "stars": 19, "levelsCleared": 19, "avatarIndex": 0 },
-      { "name": "Зорепад", "stars": 17, "levelsCleared": 17, "avatarIndex": 1 },
-      { "name": "Карамелька", "stars": 15, "levelsCleared": 15, "avatarIndex": 2 },
-      { "name": "Зимова Казка", "stars": 13, "levelsCleared": 13, "avatarIndex": 0 },
-      { "name": "Ялинова Гілка", "stars": 11, "levelsCleared": 11, "avatarIndex": 1 },
-      { "name": "Теплий Шарф", "stars": 9, "levelsCleared": 9, "avatarIndex": 2 },
-      { "name": "Хуртовина", "stars": 7, "levelsCleared": 7, "avatarIndex": 0 },
-      { "name": "Пряник", "stars": 5, "levelsCleared": 5, "avatarIndex": 1 },
-      { "name": "Крижинка", "stars": 3, "levelsCleared": 3, "avatarIndex": 2 },
-      { "name": "Сніговичок", "stars": 1, "levelsCleared": 1, "avatarIndex": 0 }
+      { "id": "snowflake", "stars": 30, "levelsCleared": 30, "avatarIndex": 1 },
+      { "id": "northWind", "stars": 28, "levelsCleared": 28, "avatarIndex": 2 },
+      { "id": "spark", "stars": 25, "levelsCleared": 25, "avatarIndex": 0 },
+      { "id": "tangerine", "stars": 23, "levelsCleared": 23, "avatarIndex": 1 },
+      { "id": "silverBell", "stars": 21, "levelsCleared": 21, "avatarIndex": 2 },
+      { "id": "mitten", "stars": 19, "levelsCleared": 19, "avatarIndex": 0 },
+      { "id": "shootingStar", "stars": 17, "levelsCleared": 17, "avatarIndex": 1 },
+      { "id": "caramel", "stars": 15, "levelsCleared": 15, "avatarIndex": 2 },
+      { "id": "winterTale", "stars": 13, "levelsCleared": 13, "avatarIndex": 0 },
+      { "id": "firBranch", "stars": 11, "levelsCleared": 11, "avatarIndex": 1 },
+      { "id": "warmScarf", "stars": 9, "levelsCleared": 9, "avatarIndex": 2 },
+      { "id": "blizzard", "stars": 7, "levelsCleared": 7, "avatarIndex": 0 },
+      { "id": "gingerbread", "stars": 5, "levelsCleared": 5, "avatarIndex": 1 },
+      { "id": "iceCrystal", "stars": 3, "levelsCleared": 3, "avatarIndex": 2 },
+      { "id": "snowman", "stars": 1, "levelsCleared": 1, "avatarIndex": 0 }
     ]
   }
 }

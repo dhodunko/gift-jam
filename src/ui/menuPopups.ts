@@ -1,4 +1,4 @@
-import { coinAmount, plural, t } from "../i18n";
+import { coinAmount, getLocale, plural, t } from "../i18n";
 import { fitText } from "../i18n/fitText";
 import uk from "../i18n/locales/uk.json";
 import Phaser from "phaser";
@@ -49,18 +49,12 @@ export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close)
   });
 }
 
-// MenuScene still passes display copy for purchase results until its localization pass.
-const legacyShopMessage = new Map([
-  [uk["shop.purchased"], "shop.purchased"], [uk["shop.insufficient"], "shop.insufficient"],
-  [uk["shop.stockFull"], "shop.stockFull"], [uk["shop.unavailable"], "shop.unavailable"],
-]);
-
 export function showMenuShop(
   scene: Phaser.Scene, coins: number, lives: number, maxLives: number, stock: number,
   items: MenuShopItem[], message: string, reduceMotion: boolean,
   select: (item: MenuShopItem) => void, back: Close,
 ): Popup {
-  const prices = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const prices = new Intl.NumberFormat(getLocale(), { style: "currency", currency: "USD" });
   const camera = scene.cameras.main;
   const offset = cameraScrollAtRest(scene);
   const x = WIDTH / 2 - offset.x;
@@ -90,7 +84,7 @@ export function showMenuShop(
   fitText(line(root, -156, panelTop + 18, t("shop.title"), 28, 230), 230, 20);
   const balance = line(root, -156, panelTop + 59,
     t("shop.summary", { coins: coinAmount(coins), lives, max: maxLives, stock }), 16, 310);
-  const status = line(root, -156, balance.y + balance.height + 6, message ? t(legacyShopMessage.get(message) ?? message) : t("shop.mock"), 14, 310);
+  const status = line(root, -156, balance.y + balance.height + 6, message || t("shop.mock"), 14, 310);
   const top = status.y + status.height + 9;
   const viewportHeight = panelTop + panelHeight - 15 - top;
   const viewport = scene.add.zone(0, top + viewportHeight / 2, listWidth, viewportHeight)
