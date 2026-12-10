@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" viewBox="143 134 104 104" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<radialGradient id="halo">
+<stop stop-color="#fff6ae" stop-opacity=".95"/>
+<stop offset=".44" stop-color="#ffc868" stop-opacity=".55"/>
+<stop offset="1" stop-color="#ffcf79" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<circle cx="195" cy="186" r="51" fill="url(#halo)" stroke="none" stroke-width="1"/>
+<g transform="translate(163 178) scale(4)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#ffe8aa" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(221 165) scale(3)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#ffe8aa" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(230 191) scale(5)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#ffe8aa" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(171 208) scale(3)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#ffe8aa" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(187 151) scale(3)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#ffe8aa" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(211 212) scale(2)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#ffe8aa" stroke="none" stroke-width="1" />
+</g>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="140" viewBox="140 47 110 70" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="paper" x2="0" y2="1" gradientUnits="objectBoundingBox">
+<stop offset="0.000" stop-color="#fff4d8"/>
+<stop offset="1.000" stop-color="#f3d29f"/>
+</linearGradient>
+</defs>
+<g id="logo-plaque" transform="translate(25 50) scale(.6)">
+<path d="M231 0v40" fill="none" stroke="#694533" stroke-width="3" />
+<path d="M232 0v40" fill="none" stroke="#deb17a" stroke-width="1" />
+<path d="M335 0v40" fill="none" stroke="#694533" stroke-width="3" />
+<path d="M336 0v40" fill="none" stroke="#deb17a" stroke-width="1" />
+<rect x="195" y="38" width="177" height="64" rx="17" fill="#704632" stroke="none" stroke-width="1"/>
+<rect x="195" y="34" width="177" height="64" rx="17" fill="url(#paper)" stroke="#56333a" stroke-width="2"/>
+<rect x="200" y="39" width="167" height="54" rx="13" fill="none" stroke="#c78d59" stroke-width="1"/>
+<text x="283" y="78" text-anchor="middle" font-family="Georgia, Palatino, serif" font-size="34" font-weight="700" fill="#a43845">Gift Jam</text>
+<g transform="translate(210 64) scale(4)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#c18648" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(357 64) scale(4)">
+<path d="M0 -1 Q.12 -.15 .75 0 Q.12 .15 0 1 Q-.12 .15 -.75 0 Q-.12 -.15 0 -1Z" fill="#c18648" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(232 99) scale(0.72)">
+<path d="M0 0 Q20 4 43 -3" fill="none" stroke="#516346" stroke-width="1.5" />
+<g transform="translate(0 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(8 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(16 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(24 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(32 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+</g>
+<g transform="translate(336 99) scale(-.72 .72)">
+<g transform="translate(0 0) scale(1)">
+<path d="M0 0 Q20 4 43 -3" fill="none" stroke="#516346" stroke-width="1.5" />
+<g transform="translate(0 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(8 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(16 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(24 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+<g transform="translate(32 0)">
+<path d="M0 1 Q1 -9 10 -8 Q11 -2 0 1Z M4 2 Q12 1 16 8 Q9 10 4 2Z" fill="#56835b" stroke="#365e47" stroke-width="0.75" />
+</g>
+</g>
+</g>
+<circle cx="281" cy="100" r="3" fill="#b94d50" stroke="none" stroke-width="1"/>
+<circle cx="288" cy="100" r="2.5" fill="#a8464b" stroke="none" stroke-width="1"/>
+</g>
+</svg>

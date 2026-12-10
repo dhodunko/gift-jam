@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="104" viewBox="169 159 52 52" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="coin" x2="0" y2="1" gradientUnits="objectBoundingBox">
+<stop offset="0.000" stop-color="#ffe39a"/>
+<stop offset="1.000" stop-color="#e29a41"/>
+</linearGradient>
+</defs>
+<path d="M195.00 161.00 L201.76 176.70 L218.78 178.27 L205.94 189.55 L209.69 206.23 L195.00 197.50 L180.31 206.23 L184.06 189.55 L171.22 178.27 L188.24 176.70Z" fill="url(#coin)" stroke="#995f39" stroke-width="1.6" />
+<path d="M195.00 171.00 L199.06 180.42 L209.27 181.36 L201.56 188.13 L203.82 198.14 L195.00 192.90 L186.18 198.14 L188.44 188.13 L180.73 181.36 L190.94 180.42Z" fill="#ffe8a2" stroke="none" stroke-width="1.6" />
+</svg>

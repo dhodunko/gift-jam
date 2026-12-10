@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="100" viewBox="52 6 106 50" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="paper" x2="0" y2="1" gradientUnits="objectBoundingBox">
+<stop offset="0.000" stop-color="#fff4d8"/>
+<stop offset="1.000" stop-color="#f3d29f"/>
+</linearGradient>
+</defs>
+<g id="coins" transform="translate(54 8)">
+<rect y="2" width="102" height="44" rx="22" fill="#774530"/>
+<rect width="102" height="44" rx="22" fill="url(#paper)" stroke="#56333a" stroke-width="1.4"/></g>
+</svg>
