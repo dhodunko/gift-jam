@@ -445,7 +445,9 @@ export class GameScene extends Phaser.Scene {
   private ad(attempt: Attempt, placement: "time" | "double" | "interstitial", done: (granted: boolean) => void): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
     const interstitial = placement === "interstitial";
-    if (!meta.canAd(placement, id, Date.now())) { done(false); return; }
+    const now = Date.now();
+    const eligible = interstitial ? meta.offerInterstitial(id, now) : meta.canAd(placement, id, now);
+    if (!eligible) { done(false); return; }
     dialogs.show(once => ui.showAdConfirm(this, placement, once(() => {
       if (interstitial && !meta.beginInterstitial(id, Date.now())) { done(false); return; }
       dialogs.show(finish => ui.showFakeAd(this, finish(completed => {

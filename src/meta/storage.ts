@@ -8,10 +8,11 @@ export interface SaveStore {
 
 export const SAVE_KEY = "gift-jam/save/v1";
 export const INTERSTITIAL_KEY = "gift-jam/interstitial/v1";
+export const INTERSTITIAL_PROMPT_KEY = "gift-jam/interstitial-prompt/v1";
 const VERSION = 1;
 const { firstLevel, lastLevel } = economy.campaign;
 
-export interface InterstitialImpression {
+export interface InterstitialRecord {
   version: 1;
   levelId: number;
   shownAtMs: number;
@@ -61,7 +62,7 @@ export function readRecord(store: SaveStore, key: string): {
 export function writeRecord(
   store: SaveStore,
   key: string,
-  data: SaveData | InterstitialImpression,
+  data: SaveData | InterstitialRecord,
 ): void {
   try {
     store.setItem(key, JSON.stringify(data));
@@ -108,7 +109,7 @@ export function normalizeSave(data: Record<string, unknown>): SaveData {
   };
 }
 
-export function normalizeImpression(data: Record<string, unknown>): InterstitialImpression | null {
+export function normalizeInterstitial(data: Record<string, unknown>): InterstitialRecord | null {
   const { levelId, shownAtMs } = data;
   if (data.version !== VERSION || !isLevelId(levelId) || !isTimestamp(shownAtMs)) return null;
   if (levelId < economy.interstitial.firstLevel || levelId >= lastLevel) return null;

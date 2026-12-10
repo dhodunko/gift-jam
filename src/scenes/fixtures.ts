@@ -1,3 +1,4 @@
+import economy from "../meta/economy.json";
 import { GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
 import type { Game, GameState, LevelData, MoveResult, SaveData } from "../shared/types";
 import { fixturePopups } from "./fixturePopups";
@@ -103,13 +104,15 @@ function sessionMeta(): Meta {
   let timeClaimed = false;
   let doublePending = false;
   let rewarded = false;
+  const { firstLevel, levelGap, intervalMs } = economy.interstitial;
   let interstitial = { level: -Infinity, at: -Infinity };
+  let interstitialPrompt = { level: -Infinity, at: -Infinity };
   const canAd: Meta["canAd"] = (placement, id, now) => {
     if (id !== active) return false;
     if (placement === "time") return !cleared && !timeClaimed;
     if (placement === "double") return doublePending;
     return placement === "interstitial" && cleared && !rewarded && !save.noAds
-      && id >= 6 && id < LAST_LEVEL && id - interstitial.level >= 3 && now - interstitial.at >= 180_000;
+      && id >= firstLevel && id < LAST_LEVEL && id - interstitial.level >= levelGap && now - interstitial.at >= intervalMs;
   };
 
   return {
@@ -151,6 +154,12 @@ function sessionMeta(): Meta {
       done(true);
     },
     canAd,
+    offerInterstitial(id, now) {
+      if (!canAd("interstitial", id, now)
+        || id - interstitialPrompt.level < levelGap || now - interstitialPrompt.at < intervalMs) return false;
+      interstitialPrompt = { level: id, at: now };
+      return true;
+    },
     beginInterstitial(id, now) {
       if (!canAd("interstitial", id, now)) return false;
       interstitial = { level: id, at: now };
