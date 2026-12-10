@@ -50,7 +50,7 @@ export function showMenuShop(
       `${numbers.format(item.costCoins)} монет` : item.coins ? `+${numbers.format(item.coins)} монет` : "Демо";
     const note = item.purchased || full ? undefined : item.costCoins === null && item.coins > 0 ? "Демо" :
       item.costCoins !== null && item.costCoins > coins ? "Бракує монет" : undefined;
-    return { group, label: item.label, detail, note, run: item.purchased || full ? undefined : () => select(item) };
+    return { group, tone: "positive" as const, label: item.label, detail, note, run: item.purchased || full ? undefined : () => select(item) };
   };
   return showModal(scene, {
     title: "Магазин",
@@ -147,7 +147,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           });
         }
       } },
-      { label: "Закрити", run: options.close },
+      { label: "Закрити", run: options.close, tone: "negative" },
     ],
   });
   popup.cleanup.push(() => {

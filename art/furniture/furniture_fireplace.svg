@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="176" viewBox="0 0 68 88" stroke="#56333a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="brick" x2=".1" y2="1"><stop stop-color="#ce8767"/><stop offset="1" stop-color="#ad584a"/></linearGradient>
+    <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#fff0ac"/><stop offset=".5" stop-color="#ffc064"/><stop offset="1" stop-color="#e87845"/></linearGradient>
+    <radialGradient id="embers" cx=".5" cy=".86" r=".72"><stop stop-color="#d77b46"/><stop offset="1" stop-color="#563539"/></radialGradient>
+  </defs>
+  <ellipse cx="34" cy="83" rx="32" ry="3.5" fill="#583239" opacity=".22" stroke="none"/>
+  <rect x="7" y="16" width="54" height="62" rx="2" fill="url(#brick)"/>
+  <path d="M8 28h52M8 39h52M8 50h52M8 61h52M8 72h52M22 19v9m21-9v9M15 28v11m18-11v11m19-11v11M18 39v11m32-11v11M13 50v11m42-11v11M17 61v11m34-11v11" stroke="#e5ab87" stroke-width="1.4" fill="none"/>
+  <path d="M16 75V54a18 18 0 0 1 36 0v21Z" fill="url(#embers)" stroke-width="2.6"/>
+  <path d="M13 51q3-17 20-18 17-1 22 17m-37-8 4 3m4-11 2 5m9-6-1 5m10-1-3 5" stroke="#7e4842" fill="none"/>
+  <path d="M22 68c-4-6 3-11 2-17 5 2 4 6 6 7 4-7 1-13 7-18-1 11 7 13 6 21q4-1 5-7 5 16-12 18Z" fill="url(#fire)" stroke="#a35442"/>
+  <path d="M29 67q0-5 5-11 0 5 3 6l2-5q6 10-4 13Z" fill="#fff0a9" stroke="none"/>
+  <path d="m22 71 22-5m-21 1 21 6" stroke-width="4"/><path d="m25 67 13 4" stroke="#bb7651" stroke-width="1.1"/>
+  <path d="M6 74h55l5 5-2 4H4l-2-4Z" fill="#c88c68"/><path d="M4 79h60" stroke="#925e4c"/>
+  <path d="M6 12h56v9H6Z" fill="#9d5d45"/><rect x="2" y="8" width="64" height="9" rx="2.6" fill="#d29664"/>
+  <path d="M6 10h55" stroke="#f5c68c"/>
+  <path d="m48 19 10 2-2 13q-1 4-7 6l-5 1q-6 0-5-5 0-3 6-5Z" fill="#b74950"/>
+  <path d="M40 35q4 0 6 5m9-12q-4 1-4 7" fill="none" stroke="#f2be90" stroke-width="2"/>
+  <path d="m47 18 12 2-1 6-12-2Z" fill="#fff0ce"/>
+  <circle cx="50" cy="18" r="1.5" fill="#e4ac60"/>
+</svg>

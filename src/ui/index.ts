@@ -26,6 +26,7 @@ export function showWin(s: S, coins: number, canDouble: boolean, next: Act, doub
   return showModal(s, {
     title: "Рівень пройдено!",
     star: true,
+    elf: "dialog_elf_happy",
     resultCue: true,
     body: decorationPoints > 0
       ? `Усі подарунки доставлено.\n+${numbers.format(decorationPoints)} ${decorationPoints === 1 ? "очко" : "очки"} прикрашання`
@@ -41,13 +42,14 @@ export function showWin(s: S, coins: number, canDouble: boolean, next: Act, doub
 export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act): Popup {
   return showModal(s, {
     title: "Час вичерпано",
+    elf: "dialog_elf_sad",
     resultCue: true,
     body: "Нова спроба або вихід коштуватимуть 1 життя.",
     actions: [
       ...(stock ? [{ label: "+30 с із запасу", run: stock, primary: true }] : []),
-      ...(canReward ? [{ label: "+30 с за рекламу", run: reward, primary: true }] : []),
-      { label: "Спробувати ще", run: retry },
-      { label: "До меню", run: exit },
+      ...(canReward ? [{ label: "+30 с за рекламу", run: reward, primary: true, tone: "neutral" as const }] : []),
+      { label: "Спробувати ще", run: retry, tone: "positive" },
+      { label: "До меню", run: exit, tone: "negative" },
     ],
   });
 }
@@ -57,8 +59,8 @@ export function showPause(s: S, resume: Act, restart: Act, menu: Act): Popup {
     title: "Пауза",
     actions: [
       { label: "Продовжити", run: resume, primary: true },
-      { label: "Почати спочатку", run: restart },
-      { label: "До меню", run: menu },
+      { label: "Почати спочатку", run: restart, tone: "negative" },
+      { label: "До меню", run: menu, tone: "negative" },
     ],
   });
 }
@@ -111,9 +113,10 @@ export function showShop(s: S, coins: number, items: ShopItem[], owned: string[]
           label: bought ? `${label} · Придбано` : coins > 0 ? `${label}\n${coinAmount(coins)}` : label,
           run: bought ? undefined : () => select(id),
           primary: id === available?.id,
+          tone: bought ? "neutral" as const : "positive" as const,
         };
       }),
-      { label: "Назад", run: back, primary: !available },
+      { label: "Назад", run: back, primary: !available, tone: "negative" },
     ],
   });
 }
@@ -129,8 +132,8 @@ export function showAdConfirm(s: S, placement: string, accept: Act, cancel: Act)
     title: "Переглянути рекламу?",
     body: adCopy.get(placement) ?? "Показати коротку імітацію реклами?",
     actions: [
-      { label: "Переглянути", run: accept, primary: true },
-      { label: "Пропустити", run: cancel },
+      { label: "Переглянути", run: accept, primary: true, tone: "neutral" },
+      { label: "Пропустити", run: cancel, tone: "negative" },
     ],
   });
 }
@@ -139,7 +142,7 @@ export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
   const popup = showModal(s, {
     title: "Імітація реклами",
     badge: { text: "3 с" },
-    actions: [{ label: "Закрити раніше", run: () => done(false), primary: true }],
+    actions: [{ label: "Закрити раніше", run: () => done(false), primary: true, tone: "negative" }],
   });
 
   let seconds = 3;
@@ -189,7 +192,7 @@ export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Ac
     body,
     actions: [
       { label: "Підтвердити", run: accept, primary: true },
-      { label: "Скасувати", run: cancel },
+      { label: "Скасувати", run: cancel, tone: "negative" },
     ],
   });
 }

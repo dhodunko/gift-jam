@@ -2,14 +2,13 @@ import Phaser from "phaser";
 import { audio } from "../scenes/audio/AudioBus";
 import { HEIGHT, WIDTH } from "../scenes/geometry";
 import { cameraScrollAtRest } from "../scenes/renderCamera";
+import { createDialogButton, dialogElf, type DialogButtonTone, type DialogElf } from "./dialogButtons";
 
 const INK = "#512d26";
 const PAPER = 0xfff3db;
 const GOLD = 0xe9ad50;
-const PINE = 0x245b46;
 const FONT = "Arial, sans-serif";
 const POPUP_DEPTH = 1000;
-const BUTTON_MIN_HEIGHT = 48;
 const BUTTON_GAP = 9;
 const INSET = 20;
 const modalRevision = new WeakMap<Phaser.Scene, number>();
@@ -25,6 +24,7 @@ interface Action {
   group?: string;
   run?: () => void;
   primary?: boolean;
+  tone?: DialogButtonTone;
   staysOpen?: boolean;
   disabled?: boolean;
 }
@@ -38,6 +38,7 @@ interface ModalOptions {
   badge?: { text: string; icon?: "coin" | "star" };
   content?: { height: number; draw(root: Phaser.GameObjects.Container, top: number): void };
   resultCue?: boolean;
+  elf?: DialogElf;
   actions: Action[];
 }
 
@@ -59,7 +60,6 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   modalRevision.set(scene, revision);
   const panelWidth = Math.min(WIDTH - 32, 342);
   const innerWidth = panelWidth - 2 * INSET;
-  const minButtonHeight = Math.max(BUTTON_MIN_HEIGHT, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY));
   const offset = cameraScrollAtRest(scene);
   const root = scene.add.container(WIDTH / 2 - offset.x, HEIGHT / 2 - offset.y).setDepth(POPUP_DEPTH).setScrollFactor(0);
   const scrim = scene.add.rectangle(0, 0, WIDTH, HEIGHT, 0x221614, 0.73).setScrollFactor(0).setInteractive();
@@ -146,6 +146,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     }
   }
 
+  const elf = options.elf && dialogElf(scene, options.elf);
+  const minButtonHeight = Math.max(48, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY));
   let scroll = 0;
   let maxScroll = 0;
   let viewportTop = 0;
@@ -175,23 +177,17 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     stopWheel(pointer, dx, dy, dz, event);
     scrollTo(scroll + dy);
   };
-  const actions = options.close ? [...options.actions, { label: "×", run: options.close }] : options.actions;
+  const actions = options.close ? [...options.actions, { label: "×", run: options.close, tone: "negative" as const }] : options.actions;
   const buttons = actions.map((action, i) => {
     const corner = !!catalog && i === options.actions.length;
     const row = !!catalog && !corner;
-    const graphics = scene.add.graphics();
-    const detail = action.detail ? popupText(scene, action.detail, 108, 15, true).setOrigin(1, 0.5).setAlign("right") : undefined;
-    const note = action.note ? popupText(scene, action.note, 108, 12).setOrigin(1, 0.5).setAlign("right") : undefined;
+    const detail = action.detail ? popupText(scene, action.detail, 108, 15, true).setColor("#fff4db").setOrigin(1, 0.5).setAlign("right") : undefined;
+    const note = action.note ? popupText(scene, action.note, 108, 12).setColor("#fff4db").setOrigin(1, 0.5).setAlign("right") : undefined;
     const group = action.group ? popupText(scene, action.group, innerWidth, 16, true).setOrigin(0, 0.5) : undefined;
-    const label = popupText(scene, action.label, row ? innerWidth - 128 : innerWidth - 28, corner ? 26 : row ? 16 : 17, true)
-      .setOrigin(row ? 0 : 0.5, 0.5);
-    if (row) label.setAlign("left");
-    const buttonHeight = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY))
-      : Math.max(minButtonHeight, label.height + 16);
-    const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX)) : innerWidth;
-    const hit = scene.add.zone(0, 0, buttonWidth, buttonHeight).setScrollFactor(0);
     const parent = row ? catalog! : root;
-    parent.add([graphics, label, hit]);
+    const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX)) : innerWidth;
+    const button = createDialogButton(scene, parent, buttonWidth, i, action, row ? "row" : corner ? "close" : "standard");
+    const { hit, height: buttonHeight } = button;
     if (group) parent.add(group);
     if (detail) parent.add(detail);
     if (note) parent.add(note);
@@ -226,25 +222,12 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       });
       hit.on("wheel", row ? scrollWheel : stopWheel);
     }
-    return { action, label, detail, note, group, hit, graphics, height: buttonHeight, width: buttonWidth, corner, row };
+    return { action, ...button, detail, note, group, corner, row };
   });
 
   function paintButton(index: number) {
-    const { action, label, detail, note, hit, graphics, height: h, width: w, corner } = buttons[index];
-    const active = action.run && !action.disabled;
-    const primary = active && action.primary;
-    const fill = primary ? PINE : corner ? PAPER : active ? 0xf3dfbc : 0xe7d8bf;
-    const x = hit.x - w / 2;
-    graphics.clear().fillStyle(fill).fillRoundedRect(x, hit.y - h / 2, w, h, 12);
-    graphics.lineStyle(2, primary ? 0x164333 : 0xd4b58b)
-      .strokeRoundedRect(x, hit.y - h / 2, w, h, 12);
-    label.setColor(primary ? "#fff8e8" : active ? INK : "#665443");
-    detail?.setColor(active ? INK : "#665443");
-    note?.setColor("#805039");
-    if (active && index === focused) {
-      graphics.lineStyle(2, primary ? 0xffd882 : 0x946026)
-        .strokeRoundedRect(x + 4, hit.y - h / 2 + 4, w - 8, h - 8, 9);
-    }
+    const { action, paint } = buttons[index];
+    paint(Boolean(action.run) && !action.disabled, index === focused);
   }
 
   const enabledActions = () => buttons.flatMap(({ action }, index) => action.run && !action.disabled ? [index] : []);
@@ -296,6 +279,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   if (body) panelHeight += body.height + 16;
   if (badge) panelHeight += 56 + 16;
   if (options.content) panelHeight += options.content.height + 16;
+  if (elf) panelHeight += elf.displayHeight + 16;
   const rows = buttons.filter(button => !button.corner);
   const listHeight = rows.reduce((total, button) => total + button.height + (button.group ? 28 : 0), 0) +
     Math.max(0, rows.length - 1) * BUTTON_GAP;
@@ -333,6 +317,10 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     options.content.draw(root, y);
     y += options.content.height + 16;
   }
+  if (elf) {
+    root.add(elf.setY(y + elf.displayHeight / 2));
+    y += elf.displayHeight + 16;
+  }
   viewportTop = y;
   if (catalog) {
     catalog.setY(viewportTop);
@@ -369,7 +357,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       y += 28;
     }
     const center = button.corner ? top + 12 + button.height / 2 : y + button.height / 2;
-    const x = button.corner ? panelWidth / 2 - 12 - button.width / 2 : 0;
+    const x = button.corner ? panelWidth / 2 - 12 - button.hit.width / 2 : 0;
     button.hit.setPosition(x, center);
     button.label.setPosition(button.row ? -innerWidth / 2 + 10 : x, center);
     button.detail?.setPosition(innerWidth / 2 - 10, center - (button.note ? 7 : 0));
