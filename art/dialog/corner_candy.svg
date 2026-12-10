@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 28 28" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <path id="cane" d="M7 24 15 7.8C18.4.8 28 5.6 23.4 12.2"/>
+    <clipPath id="bands"><path d="m5 15 8 2.8-1.6 3.3-8-2.8zm4-8 8 2.8-1.5 3.1-8-2.7zm7-5.7 3.4.5-1.4 6.6-3.1-.4zm6.1 5.9 5 .4-.4 2.8-5-.4z"/></clipPath>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#cane" stroke="#744631" stroke-width="7.4"/>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#cane" stroke="#FFF0CE" stroke-width="5.2"/>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#cane" stroke="#D74D59" stroke-width="5.2" clip-path="url(#bands)"/>
+  </g>
+</svg>
