@@ -1,7 +1,24 @@
 {
   "campaign": { "firstLevel": 1, "lastLevel": 30 },
-  "initial": { "coins": 200, "music": true, "sfx": true },
-  "firstClear": { "coins": 50, "stars": 1 },
+  "initial": { "coins": 200, "music": true, "sfx": true, "reduceMotion": false },
+  "firstClear": { "coins": 50, "stars": 1, "decorationPoints": 1 },
+  "demoBalance": {
+    "lives": { "initial": 5, "max": 5, "refillCost": 100 },
+    "decoration": { "pointsPerStage": 5, "maxStage": 4, "finishedLabel": "Ялинку прикрашено!" },
+    "wheel": {
+      "dailyLimit": 1,
+      "prizes": [
+        { "coins": 25, "lives": 0, "weight": 20 },
+        { "coins": 0, "lives": 1, "weight": 5 },
+        { "coins": 50, "lives": 0, "weight": 30 },
+        { "coins": 0, "lives": 1, "weight": 5 },
+        { "coins": 25, "lives": 0, "weight": 20 },
+        { "coins": 0, "lives": 1, "weight": 5 },
+        { "coins": 100, "lives": 0, "weight": 10 },
+        { "coins": 0, "lives": 1, "weight": 5 }
+      ]
+    }
+  },
   "time": { "cost": 100, "seconds": 30 },
   "interstitial": { "firstLevel": 6, "levelGap": 3, "intervalMs": 180000 },
   "shop": [

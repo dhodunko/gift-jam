@@ -1,22 +1,48 @@
 # Meta handoff
 
-Import `createMeta` and the `Meta`, `SaveStore`, `ShopItem` and `ClearReward` types from `src/meta/index.ts`. The factory accepts a synchronous store. `state()` and `catalog()` return copies for display, and configuration lives in `src/meta/economy.json`.
+Import `createMeta` and the types below from `src/meta/index.ts`. The factory returns `MenuMeta`, which extends the existing `Meta` scene port. Give the production menu a `MenuMeta` port when wiring it. The existing Scenes fixture implements the smaller `Meta` contract.
 
-## Save behavior
+## Menu API
 
-- `gift-jam/save/v1` contains the shared `SaveData` record. Loading reconciles valid stars and first-clear IDs, then unlocks the successor of the highest cleared level up to level 30. A valid higher unlock is preserved.
-- `gift-jam/interstitial-prompt/v1` stores the last prompt's level and timestamp. `gift-jam/interstitial/v1` stores the last ad impression. Future-version records are preserved. If storage is unavailable or full, transactions still take effect in memory.
-- Retry or level change starts fresh attempt state. An invalid or locked level ID clears the current attempt. The time-ad allowance, pending double reward and current transition belong to the attempt. Unclaimed double rewards expire on retry, level change or reload.
+```ts
+createMeta(store: SaveStore, nowMs?: () => number): MenuMeta
+state(): MetaSaveData
+currentLevel(): number | null
+canPlay(): boolean
+maxLives(): number
+beginAttempt(levelId: number): number | null
+finalizeLoss(attemptId: number): boolean
+clear(levelId: number): MenuClearReward
+decoration(): DecorationProgress
+difficulty(levelId: number): LevelDifficulty | null
+catalog(): MenuShopItem[]
+buyLives(): CoinPurchaseResult
+buyTimeStock(): CoinPurchaseResult
+useTimeStock(attemptId: number): number
+setSettings(music: boolean, sfx: boolean, reduceMotion?: boolean): void
+setReduceMotion(reduceMotion: boolean): void
+profile(): Profile
+setProfile(name: string, avatarIndex: number): boolean
+leaderboard(): Leaderboard
+wheelPrizes(): WheelPrize[]
+wheelState(): WheelState
+spin(rng: () => number): number | null
+finishSpin(spinId: number): boolean
+```
 
-## Lead and Scenes
+- Use `currentLevel()` for the menu's Play button and for picking the next level after a win. A null ID means the campaign is complete. `canPlay()` requires an unfinished campaign and at least one life. `beginAttempt` returns a session attempt ID on start or retry. Pass it to `finalizeLoss` once the player declines all continues, before opening another attempt. A failed or declined continue offer by itself leaves lives intact. Keep the supplied attempt ID with its scene. The legacy game entry point still accepts previously unlocked levels for the current map.
+- `clear` returns `{ coins, stars, canDouble, decorationPoints, stageUp }`. Use `stageUp` from the authoritative win for the one-time reveal and use `decoration()` to restore the tree after reload. It returns `{ points, stage, progressToNext: { have, need }, completedLabel }`. At stage 4, `completedLabel` is “Ялинку прикрашено!” and progress is 0/0. Difficulty returns `{ difficulty, label, symbol }` or null for an invalid level.
+- Catalog rows contain `{ id, label, coins, costCoins, purchased }`. `coins` is the pack reward. A null `costCoins` denotes a mock offer. No Ads exposes ownership through both `purchased` and `state().noAds`. After confirmation, call `buyLives()` for a full refill or `buyTimeStock()` for one stored use. Both return `CoinPurchaseResult` with values `purchased`, `insufficient_balance` and `full`. Make each confirmation callback single-use. The legacy `purchase` callback also accepts IDs `lives` and `time` and returns a boolean.
+- On a timed level, apply the seconds returned by `useTimeStock(attemptId)` to Core when positive. A zero return consumes nothing. Stock, legacy `buyTime()`, and a successful rewarded time ad share one grant per attempt. `buyTime()` charges coins immediately for the current attempt. A canceled or failed ad leaves the allowance available. Keep one active UI transaction and discard callbacks from past attempts, including retries of the same level.
+- `setSettings` preserves the existing reduce-motion choice when the third argument is omitted. Read it from `state().settings.reduceMotion`. `profile()` returns `{ name, avatarIndex, stars, levelsCleared, totalLevels, currentLevelId, gameCompleted }`. Profile edits require a nonblank name and an avatar index configured in `menu.json`. Display the demo `leaderboard().label` above `rows`, which contain `{ rank, name, avatarIndex, stars, levelsCleared, isPlayer }`. Rows sort by stars, then cleared levels, with config order followed by the player for ties.
+- Use `wheelPrizes()` for the eight clockwise segments starting at twelve o’clock. Even indices grant coins and odd indices grant lives. Each segment has `{ coins, lives, weight }`. Call `spin(rng)` with a uniform sample function returning values in [0, 1). The returned zero-based index identifies the prize. Null means the spin was blocked or the sample was invalid. On acceptance, Meta saves the reward and UTC daily usage together before returning. Animate to the index, then call `finishSpin(spinId)` on completion or dismissal. Obtain `spinId` from `wheelState()`, which exposes `{ spinning, spinsLeft, spinId, prizeIndex }`. Finishing releases the animation lock. Reload clears the animation state and preserves the granted reward and usage limit.
 
-- Acquire `window.localStorage` inside a `try` block and pass a session store if acquisition fails. Create one Meta instance per application and pass it to `configureScenes`.
-- Call `beginAttempt(levelId)` on start and retry, and call `clear(levelId)` on the authoritative win. Show its first-clear reward. For a completed double ad, call `finishAd("double", ...)` and refresh from `state()` after a successful callback.
-- Apply `game.addTime(30)` once on the current game after `buyTime()` succeeds or `finishAd("time", ...)` reports success. Offer rewarded time after a loss on timed levels. Keep one active UI transaction and discard late or duplicate callbacks, including callbacks from a previous attempt at the same level.
-- Call `offerInterstitial(levelId, Date.now())` when proceeding from a win and show the prompt only on success. The prompt starts its cooldown immediately, including when declined. On consent, call `beginInterstitial(levelId, Date.now())` before starting the countdown. A successful call records the impression immediately. Completion and early close both advance the flow.
-- Pass shop IDs from `catalog()` to `purchase` with the confirmation outcome. Use `starterPackBought` and `noAds` to disable their corresponding offers. Purchase and rewarded-ad callbacks report the outcome once, synchronously, after state is updated.
+## Existing save and ads
 
-## Verification
+- `gift-jam/save/v1` retains the v1 format with additive fields. Loading reconciles stars and first-clear IDs, derives missing historical decoration points and campaign completion, and fills missing menu fields. The next successful save writes the extended record. New settings, profile, lives, stock, and wheel usage are in this record. Future-version records are preserved.
+- Acquire browser storage in a try block and supply a session store if acquisition fails. Use one Meta instance per application. Denied or full storage leaves transaction results in memory. Attempt IDs and wheel animation IDs are local to that instance. Concurrent tabs have independent in-memory state.
+- For ads, use `canAd(placement: string, levelId: number, nowMs: number): boolean` and `finishAd(placement: string, levelId: number, nowMs: number, completed: boolean, done: (granted: boolean) => void): void`. A completed first-clear double ad grants additional coins. Unclaimed double rewards expire on retry, level change or reload.
+- Call `offerInterstitial(levelId: number, nowMs: number): boolean` on a win transition. Prompt cooldown starts immediately, including when declined. On consent, call `beginInterstitial(levelId: number, nowMs: number): boolean` before the countdown. This records the impression and lets completion and early close advance the flow. Prompt and impression history retain their separate existing storage keys. No Ads disables interstitials and preserves voluntary rewarded ads.
+- `purchase(id: string, confirmed: boolean, done: (granted: boolean) => void): void` and ad callbacks complete synchronously after updating state. `buyTime(): boolean` remains available to the existing Game scene.
 
-- On Node 22, `npm test` passed all 133 tests and `npm run build` passed with Phaser in its own chunk.
-- Across nine 30-second wins starting at level 6, the prompt appeared on levels 6 and 12 for both consent and decline, including reloads. Browser interaction remains unverified.
+The prototype uses a 100-coin full refill with five max lives, no regeneration, and one free spin per UTC day. Refill and wheel balance are in `economy.json`. The leaderboard and purchases use local demo data and mock transactions.

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMeta, type Meta, type SaveStore } from "./index";
+import { CoinPurchaseResult, createMeta, type MenuMeta, type SaveStore } from "./index";
 
 const SAVE_KEY = "gift-jam/save/v1";
 const INTERSTITIAL_KEY = "gift-jam/interstitial/v1";
-const NO_REWARD = { coins: 0, stars: 0, canDouble: false };
-const FIRST_REWARD = { coins: 50, stars: 1, canDouble: true };
+const NO_REWARD = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0, stageUp: false };
+const FIRST_REWARD = { coins: 50, stars: 1, canDouble: true, decorationPoints: 1, stageUp: false };
 
 function memoryStore(entries: Record<string, string> = {}) {
   const values = new Map(Object.entries(entries));
@@ -18,12 +18,12 @@ function campaignStore() {
   return memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, unlockedLevel: 30 }) });
 }
 
-function complete(meta: Meta, levelId: number) {
+function complete(meta: MenuMeta, levelId: number) {
   meta.beginAttempt(levelId);
   return meta.clear(levelId);
 }
 
-function finish(meta: Meta, placement: string, levelId: number, completed = true) {
+function finish(meta: MenuMeta, placement: string, levelId: number, completed = true) {
   const done = vi.fn();
   meta.finishAd(placement, levelId, 0, completed, done);
   expect(done).toHaveBeenCalledTimes(1);
@@ -41,8 +41,14 @@ describe("save", () => {
       coins: 200,
       noAds: false,
       starterPackBought: false,
-      settings: { music: true, sfx: true },
+      settings: { music: true, sfx: true, reduceMotion: false },
       firstClearRewarded: [],
+      lives: 5,
+      decorationPoints: 0,
+      gameCompleted: false,
+      timeStock: 0,
+      profile: { name: "Гравець", avatarIndex: 0 },
+      wheel: { day: null, spinsUsed: 0 },
     });
 
     expect(complete(meta, 1)).toEqual(FIRST_REWARD);
@@ -50,7 +56,7 @@ describe("save", () => {
     meta.setSettings(false, true);
     const reloaded = createMeta(store);
     expect(reloaded.state()).toEqual(meta.state());
-    expect(reloaded.state().settings).toEqual({ music: false, sfx: true });
+    expect(reloaded.state().settings).toEqual({ music: false, sfx: true, reduceMotion: false });
     expect(reloaded.state().coins).toBe(250);
     expect(reloaded.state().unlockedLevel).toBe(2);
     expect(reloaded.state().stars[1]).toBe(1);
@@ -132,14 +138,17 @@ describe("save", () => {
     snapshot.stars[1] = 0;
     snapshot.firstClearRewarded.length = 0;
     snapshot.settings.music = false;
+    snapshot.profile.name = "Changed";
+    snapshot.wheel.spinsUsed = 5;
     const catalog = meta.catalog();
     catalog[0].coins = 0;
     catalog.pop();
     expect(meta.state()).toMatchObject({
       coins: 250, firstClearRewarded: [1], settings: { music: true },
+      profile: { name: "Гравець" }, wheel: { spinsUsed: 0 },
     });
     expect(meta.state().stars[1]).toBe(1);
-    expect(meta.catalog().map(item => item.coins)).toEqual([100, 300, 500, 0]);
+    expect(meta.catalog().map(item => item.coins)).toEqual([100, 300, 500, 0, 0, 0]);
   });
 });
 
@@ -173,21 +182,21 @@ describe("progression and shop", () => {
     expect(meta.state().stars[30]).toBe(1);
   });
 
-  it("charges 100 per paid grant in an active uncleared attempt", () => {
+  it("charges 100 for the legacy paid time grant once per uncleared attempt", () => {
     const store = campaignStore();
     const meta = createMeta(store);
     expect(meta.buyTime()).toBe(false);
     meta.beginAttempt(2);
     expect(meta.buyTime()).toBe(true);
-    expect(meta.canAd("time", 2, 0)).toBe(true);
-    expect(meta.buyTime()).toBe(true);
-    expect(meta.state().coins).toBe(0);
+    expect(meta.canAd("time", 2, 0)).toBe(false);
+    expect(meta.buyTime()).toBe(false);
+    expect(meta.state().coins).toBe(100);
     expect(meta.buyTime()).toBe(false);
     expect(meta.clear(2)).toEqual(FIRST_REWARD);
-    expect(createMeta(store).state().coins).toBe(50);
+    expect(createMeta(store).state().coins).toBe(150);
     meta.purchase("coinsSmall", true, vi.fn());
     expect(meta.buyTime()).toBe(false);
-    expect(createMeta(store).state().coins).toBe(150);
+    expect(createMeta(store).state().coins).toBe(250);
   });
 
   it("confirms each catalog purchase synchronously and persists ownership with credit", () => {
@@ -203,7 +212,7 @@ describe("progression and shop", () => {
       expect(done).toHaveBeenCalledExactlyOnceWith(expected);
     }
 
-    expect(meta.catalog().map(item => item.id)).toEqual(["coinsSmall", "coinsLarge", "starter", "noAds"]);
+    expect(meta.catalog().map(item => item.id)).toEqual(["coinsSmall", "coinsLarge", "starter", "noAds", "lives", "time"]);
     purchase("coinsSmall", false, false, 200);
     purchase("starter", false, false, 200);
     purchase("noAds", false, false, 200);
@@ -218,6 +227,7 @@ describe("progression and shop", () => {
     purchase("noAds", true, false, 1500);
     const reloaded = createMeta(store);
     expect(reloaded.state()).toMatchObject({ coins: 1500, starterPackBought: true, noAds: true });
+    expect(reloaded.catalog().find(item => item.id === "noAds")?.purchased).toBe(true);
     const done = vi.fn();
     reloaded.purchase("starter", true, done);
     reloaded.purchase("noAds", true, done);
@@ -226,7 +236,7 @@ describe("progression and shop", () => {
 });
 
 describe("rewarded ads", () => {
-  it("allows rewarded time once per attempt, independently of paid time", () => {
+  it("allows rewarded time once per attempt and shares the allowance with paid time", () => {
     const store = campaignStore();
     const meta = createMeta(store);
     expect(finish(meta, "time", 2)).toBe(false);
@@ -241,12 +251,12 @@ describe("rewarded ads", () => {
     meta.finishAd("time", 2, 0, true, done);
     expect(done).toHaveBeenCalledExactlyOnceWith(true);
     expect(meta.state().coins).toBe(200);
-    expect(meta.buyTime()).toBe(true);
+    expect(meta.buyTime()).toBe(false);
     meta.beginAttempt(2);
     expect(finish(meta, "time", 2)).toBe(true);
     expect(meta.clear(2)).toEqual(FIRST_REWARD);
     expect(finish(meta, "time", 2)).toBe(false);
-    expect(createMeta(store).state().coins).toBe(150);
+    expect(createMeta(store).state().coins).toBe(250);
   });
 
   it("grants only the extra first-clear coins once and persists before callback", () => {
@@ -289,7 +299,7 @@ describe("interstitial ads", () => {
     for (let levelId = 6; levelId <= 14; levelId++) {
       const meta = createMeta(store);
       const now = (levelId - 5) * 30000;
-      expect(complete(meta, levelId)).toEqual(FIRST_REWARD);
+      expect(complete(meta, levelId)).toEqual({ ...FIRST_REWARD, stageUp: levelId === 10 });
       if (!meta.offerInterstitial(levelId, now)) continue;
       prompts.push(levelId);
       if (consent) expect(meta.beginInterstitial(levelId, now)).toBe(true);
@@ -389,5 +399,218 @@ describe("interstitial ads", () => {
     expect(complete(reloaded, 8)).toEqual(FIRST_REWARD);
     expect(reloaded.canAd("interstitial", 8, 0)).toBe(false);
     expect(reloaded.state().coins).toBe(350);
+  });
+});
+
+describe("menu progression", () => {
+  it("migrates a v1 save with historical clears, ownership and settings intact", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
+      version: 1, unlockedLevel: 30, coins: 75, noAds: true,
+      firstClearRewarded: [1, 2, 3, 4, 5, 30],
+      settings: { music: false, sfx: false },
+    }) });
+    const meta = createMeta(store);
+    expect(meta.state()).toMatchObject({
+      version: 1, coins: 75, noAds: true, lives: 5, decorationPoints: 6, timeStock: 0,
+      gameCompleted: true, settings: { music: false, sfx: false, reduceMotion: false },
+      profile: { name: "Гравець", avatarIndex: 0 }, wheel: { day: null, spinsUsed: 0 },
+    });
+    expect(meta.currentLevel()).toBeNull();
+    expect(meta.decoration()).toMatchObject({ stage: 1, progressToNext: { have: 1, need: 5 } });
+    expect(meta.catalog().find(item => item.id === "noAds")?.purchased).toBe(true);
+    meta.setReduceMotion(true);
+    expect(createMeta(store).state()).toEqual(meta.state());
+  });
+
+  it("earns one point per first clear, reports each stage once, and ends at level 30", () => {
+    const store = memoryStore();
+    let meta = createMeta(store);
+    expect(meta.decoration()).toEqual({
+      points: 0, stage: 0, progressToNext: { have: 0, need: 5 }, completedLabel: null,
+    });
+    for (let id = 1; id <= 30; id++) {
+      expect(meta.currentLevel()).toBe(id);
+      expect(complete(meta, id)).toEqual({ ...FIRST_REWARD, stageUp: id <= 20 && id % 5 === 0 });
+      expect(meta.clear(id)).toEqual(NO_REWARD);
+      meta = createMeta(store);
+      const stage = Math.min(4, Math.floor(id / 5));
+      expect(meta.decoration()).toEqual({
+        points: id, stage, progressToNext: stage < 4 ? { have: id % 5, need: 5 } : { have: 0, need: 0 },
+        completedLabel: stage < 4 ? null : "Ялинку прикрашено!",
+      });
+    }
+    expect(meta.currentLevel()).toBeNull();
+    expect(meta.state()).toMatchObject({ unlockedLevel: 30, gameCompleted: true, coins: 1700, lives: 5 });
+    expect(meta.canPlay()).toBe(false);
+    expect(meta.beginAttempt(31)).toBeNull();
+    expect(meta.beginAttempt(30)).toBeNull();
+  });
+
+  it("reports configured difficulty with Ukrainian labels and distinct symbols", () => {
+    const meta = createMeta(memoryStore());
+    expect(meta.difficulty(1)).toEqual({ difficulty: "normal", label: "Звичайний", symbol: "•" });
+    for (const id of [10, 15, 20, 25]) {
+      expect(meta.difficulty(id)).toEqual({ difficulty: "hard", label: "Складний", symbol: "!" });
+    }
+    expect(meta.difficulty(30)).toEqual({ difficulty: "very_hard", label: "Дуже складний", symbol: "!!" });
+    expect(meta.difficulty(31)).toBeNull();
+  });
+
+  it("charges one life only on final loss and gates launches at zero after reload", () => {
+    const store = memoryStore();
+    const meta = createMeta(store);
+    expect(meta.maxLives()).toBe(5);
+    expect(meta.buyLives()).toBe(CoinPurchaseResult.Full);
+    const stale = meta.beginAttempt(1)!;
+    for (let remaining = 4; remaining >= 0; remaining--) {
+      expect(meta.canPlay()).toBe(true);
+      const attempt = meta.beginAttempt(1)!;
+      expect(meta.finalizeLoss(stale)).toBe(false);
+      expect(meta.state().lives).toBe(remaining + 1);
+      expect(meta.finalizeLoss(attempt)).toBe(true);
+      expect(meta.finalizeLoss(attempt)).toBe(false);
+      expect(meta.clear(1)).toEqual(NO_REWARD);
+      expect(finish(meta, "time", 1)).toBe(false);
+      expect(meta.state().lives).toBe(remaining);
+    }
+    const reloaded = createMeta(store);
+    expect(reloaded.canPlay()).toBe(false);
+    expect(reloaded.beginAttempt(1)).toBeNull();
+    expect(reloaded.buyLives()).toBe(CoinPurchaseResult.Purchased);
+    expect(reloaded.buyLives()).toBe(CoinPurchaseResult.Full);
+    expect(reloaded.state()).toMatchObject({ lives: 5, coins: 100 });
+    const winner = reloaded.beginAttempt(1)!;
+    reloaded.clear(1);
+    expect(reloaded.finalizeLoss(winner)).toBe(false);
+    expect(createMeta(store).state().lives).toBe(5);
+  });
+
+  it("persists purchased stock and shares one time grant per attempt with the rewarded ad", () => {
+    const store = campaignStore();
+    const meta = createMeta(store);
+    expect(meta.catalog().filter(item => item.costCoins !== null).map(item => [item.id, item.costCoins]))
+      .toEqual([["lives", 100], ["time", 100]]);
+    expect(meta.buyTimeStock()).toBe(CoinPurchaseResult.Purchased);
+    const done = vi.fn();
+    meta.purchase("time", false, done);
+    meta.purchase("time", true, done);
+    expect(done.mock.calls).toEqual([[false], [true]]);
+    expect(meta.buyTimeStock()).toBe(CoinPurchaseResult.InsufficientBalance);
+    const play = createMeta(store);
+    expect(play.state()).toMatchObject({ coins: 0, timeStock: 2 });
+    const tutorial = play.beginAttempt(1)!;
+    expect(play.useTimeStock(tutorial)).toBe(0);
+    expect(play.buyTime()).toBe(false);
+    expect(finish(play, "time", 1)).toBe(false);
+    const first = play.beginAttempt(2)!;
+    expect(play.useTimeStock(first)).toBe(30);
+    expect(play.useTimeStock(first)).toBe(0);
+    expect(finish(play, "time", 2)).toBe(false);
+    const second = play.beginAttempt(2)!;
+    expect(play.useTimeStock(first)).toBe(0);
+    expect(finish(play, "time", 2)).toBe(true);
+    expect(play.useTimeStock(second)).toBe(0);
+    expect(play.finalizeLoss(second)).toBe(true);
+    expect(play.buyLives()).toBe(CoinPurchaseResult.InsufficientBalance);
+    expect(play.state()).toMatchObject({ lives: 4, coins: 0, timeStock: 1 });
+    const third = play.beginAttempt(2)!;
+    play.clear(2);
+    expect(play.useTimeStock(third)).toBe(0);
+    const fourth = play.beginAttempt(3)!;
+    expect(play.useTimeStock(fourth)).toBe(30);
+    expect(play.finalizeLoss(fourth)).toBe(true);
+    expect(play.useTimeStock(play.beginAttempt(3)!)).toBe(0);
+    expect(createMeta(store).state().timeStock).toBe(0);
+  });
+});
+
+describe("wheel", () => {
+  const midnight = 86400000;
+
+  it("commits a reward and daily limit before animation, including across reloads", () => {
+    const store = memoryStore();
+    let now = midnight - 1;
+    const meta = createMeta(store, () => now);
+    const rng = vi.fn(() => 0.4);
+    expect(meta.wheelState()).toMatchObject({ spinning: false, spinsLeft: 1 });
+    expect(meta.spin(rng)).toBe(2);
+    const spinId = meta.wheelState().spinId!;
+    expect(meta.wheelState()).toEqual({ spinning: true, spinsLeft: 0, spinId, prizeIndex: 2 });
+    const reloaded = createMeta(store, () => now);
+    expect(reloaded.state().coins).toBe(250);
+    expect(reloaded.wheelState()).toMatchObject({ spinning: false, spinsLeft: 0 });
+    expect(reloaded.spin(rng)).toBeNull();
+    now = midnight;
+    expect(meta.spin(rng)).toBeNull();
+    expect(meta.finishSpin(spinId)).toBe(true);
+    expect(meta.finishSpin(spinId)).toBe(false);
+    expect(meta.spin(rng)).toBe(2);
+    expect(meta.finishSpin(spinId)).toBe(false);
+    expect(meta.finishSpin(meta.wheelState().spinId!)).toBe(true);
+    expect(meta.state().coins).toBe(300);
+    now = midnight - 1;
+    expect(meta.spin(rng)).toBeNull();
+    expect(rng).toHaveBeenCalledTimes(2);
+    expect(createMeta(store, () => now).state().coins).toBe(300);
+  });
+
+  it("handles weighted boundaries, caps lives, and rejects invalid or reentrant rolls", () => {
+    let now = midnight;
+    const meta = createMeta(memoryStore(), () => now);
+    const prizes = meta.wheelPrizes();
+    expect(prizes).toHaveLength(8);
+    expect(prizes.map(p => p.lives > 0)).toEqual([false, true, false, true, false, true, false, true]);
+    prizes[0].coins = 0;
+    expect(meta.spin(() => {
+      expect(meta.spin(() => 0)).toBeNull();
+      return 1;
+    })).toBeNull();
+    expect(() => meta.spin(() => { throw new Error("rng"); })).toThrow("rng");
+    expect(meta.spin(() => 0)).toBe(0);
+    expect(meta.state().coins).toBe(225);
+    meta.finishSpin(meta.wheelState().spinId!);
+
+    now += midnight;
+    const attempt = meta.beginAttempt(1)!;
+    meta.finalizeLoss(attempt);
+    expect(meta.spin(() => 0.2)).toBe(1);
+    expect(meta.state().lives).toBe(5);
+    meta.finishSpin(meta.wheelState().spinId!);
+    now += midnight;
+    expect(meta.spin(() => 0.8)).toBe(5);
+    expect(meta.state().lives).toBe(5);
+    meta.finishSpin(meta.wheelState().spinId!);
+    now += midnight;
+    expect(meta.spin(() => 0.9)).toBe(6);
+    expect(meta.state().coins).toBe(325);
+  });
+});
+
+describe("profile and leaderboard", () => {
+  it("persists profile edits and inserts one ranked player among marked demo rows", () => {
+    const store = memoryStore();
+    const meta = createMeta(store);
+    expect(meta.profile()).toEqual({
+      name: "Гравець", avatarIndex: 0, stars: 0, levelsCleared: 0, totalLevels: 30,
+      currentLevelId: 1, gameCompleted: false,
+    });
+    expect(meta.setProfile("  ", 1)).toBe(false);
+    expect(meta.setProfile("Марія", 3)).toBe(false);
+    expect(meta.setProfile("Марія", -1)).toBe(false);
+    expect(meta.setProfile(" Марія ", 2)).toBe(true);
+    meta.setSettings(false, false, true);
+    meta.setSettings(true, false);
+    expect(meta.leaderboard().rows.at(-1)?.isPlayer).toBe(true);
+    for (let id = 1; id <= 6; id++) complete(meta, id);
+    const reloaded = createMeta(store);
+    expect(reloaded.state().settings).toEqual({ music: true, sfx: false, reduceMotion: true });
+    expect(reloaded.profile()).toMatchObject({ name: "Марія", avatarIndex: 2, stars: 6, levelsCleared: 6, currentLevelId: 7 });
+    const board = reloaded.leaderboard();
+    expect(board).toMatchObject({ isDemo: true, label: "Демонстраційний лідерборд" });
+    expect(board.rows).toHaveLength(16);
+    expect(board.rows.map(row => row.stars)).toEqual([30, 28, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 6, 5, 3, 1]);
+    expect(board.rows.filter(row => row.isPlayer)).toEqual([
+      { rank: 13, name: "Марія", avatarIndex: 2, stars: 6, levelsCleared: 6, isPlayer: true },
+    ]);
   });
 });

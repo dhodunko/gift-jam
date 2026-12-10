@@ -1,9 +1,20 @@
 import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
+import menu from "./menu.json";
 
 export interface SaveStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+}
+
+export interface MetaSaveData extends SaveData {
+  lives: number;
+  decorationPoints: number;
+  gameCompleted: boolean;
+  timeStock: number;
+  settings: SaveData["settings"] & { reduceMotion: boolean };
+  profile: { name: string; avatarIndex: number };
+  wheel: { day: number | null; spinsUsed: number };
 }
 
 export const SAVE_KEY = "gift-jam/save/v1";
@@ -25,6 +36,14 @@ export function isLevelId(value: unknown): value is number {
 
 export function isTimestamp(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function count(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+}
+
+export function isAvatarIndex(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value < menu.profile.avatarCount;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -62,7 +81,7 @@ export function readRecord(store: SaveStore, key: string): {
 export function writeRecord(
   store: SaveStore,
   key: string,
-  data: SaveData | InterstitialRecord,
+  data: MetaSaveData | InterstitialRecord,
 ): void {
   try {
     store.setItem(key, JSON.stringify(data));
@@ -71,7 +90,7 @@ export function writeRecord(
   }
 }
 
-export function normalizeSave(data: Record<string, unknown>): SaveData {
+export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
   const stars = Array<number>(lastLevel + 1).fill(0);
   const savedStars = Array.isArray(data.stars) ? data.stars : [];
   const savedClears = Array.isArray(data.firstClearRewarded) ? data.firstClearRewarded : [];
@@ -91,21 +110,33 @@ export function normalizeSave(data: Record<string, unknown>): SaveData {
   }
 
   const settings = asRecord(data.settings);
-  const coins = data.coins;
+  const profile = asRecord(data.profile);
+  const wheel = asRecord(data.wheel);
+  const day = count(wheel.day, -1);
+  const avatarIndex = count(profile.avatarIndex, menu.profile.defaultAvatarIndex);
+  const { lives } = economy.demoBalance;
   return {
     version: VERSION,
     unlockedLevel,
     stars,
-    coins: typeof coins === "number" && Number.isSafeInteger(coins) && coins >= 0
-      ? coins
-      : economy.initial.coins,
+    coins: count(data.coins, economy.initial.coins),
     noAds: data.noAds === true,
     starterPackBought: data.starterPackBought === true,
     settings: {
       music: typeof settings.music === "boolean" ? settings.music : economy.initial.music,
       sfx: typeof settings.sfx === "boolean" ? settings.sfx : economy.initial.sfx,
+      reduceMotion: typeof settings.reduceMotion === "boolean" ? settings.reduceMotion : economy.initial.reduceMotion,
     },
     firstClearRewarded,
+    lives: Math.min(lives.max, count(data.lives, lives.initial)),
+    decorationPoints: count(data.decorationPoints, firstClearRewarded.length * economy.firstClear.decorationPoints),
+    gameCompleted: stars[lastLevel] > 0,
+    timeStock: count(data.timeStock, 0),
+    profile: {
+      name: (typeof profile.name === "string" && profile.name.trim()) || menu.profile.defaultName,
+      avatarIndex: isAvatarIndex(avatarIndex) ? avatarIndex : menu.profile.defaultAvatarIndex,
+    },
+    wheel: { day: day < 0 ? null : day, spinsUsed: day < 0 ? 0 : count(wheel.spinsUsed, 0) },
   };
 }
 
