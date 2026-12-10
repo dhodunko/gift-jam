@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audio } from "./audio/AudioBus";
 import { CoinPurchaseResult, type MenuShopItem } from "../meta";
 import economy from "../meta/economy.json";
 import { avatarFrame, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
@@ -35,6 +36,9 @@ export class MenuScene extends Phaser.Scene {
 
   create(entry: MenuEntry = {}): void {
     const { meta, ui } = scenePorts();
+    const { music, sfx } = meta.state().settings;
+    audio.setSettings(music, sfx);
+    audio.setMusic("menu_loop");
     const text = (x: number, y: number, value: string, size: number, ink = WORKSHOP_INK) =>
       label(this, x, y, value, size, ink, "center", 2);
     const art = (frame: string, x: number, y: number) => menuArt(this, frame, x, y);
@@ -52,7 +56,11 @@ export class MenuScene extends Phaser.Scene {
       sizeHitArea();
       this.scale.on(Phaser.Scale.Events.RESIZE, sizeHitArea);
       hit.once(Phaser.GameObjects.Events.DESTROY, () => this.scale.off(Phaser.Scale.Events.RESIZE, sizeHitArea));
-      const activate = () => { if (!leaving && !dialogs.busy) action(); };
+      const activate = () => {
+        if (leaving || dialogs.busy) return;
+        audio.play("ui_tap");
+        action();
+      };
       let pressed: number | undefined;
       hit.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
         if (pointer.wasTouch || pointer.button === 0) pressed = pointer.id;
@@ -121,6 +129,7 @@ export class MenuScene extends Phaser.Scene {
         const flags = meta.state().settings;
         dialogs.show((once, live) => ui.showSettings(this, flags.music, flags.sfx, live((music, sfx, reduced) => {
           meta.setSettings(music, sfx, reduced);
+          audio.setSettings(music, sfx);
           if (reduced !== undefined) tree.setReducedMotion(reduced);
         }), once(() => {}), flags.reduceMotion));
       };
@@ -132,13 +141,23 @@ export class MenuScene extends Phaser.Scene {
       };
       const buy = (item: MenuShopItem, done: (result: string) => void, cancel: () => void) => {
         const price = item.costCoins;
-        if (price !== null && price > meta.state().coins) { done("Недостатньо монет"); return; }
+        if (price !== null && price > meta.state().coins) {
+          audio.play("insufficient_coins");
+          done(RESULTS[CoinPurchaseResult.InsufficientBalance]);
+          return;
+        }
         dialogs.show(once => ui.showPurchaseConfirm(this, price === null ? item.label : `${item.label} за ${price} монет`,
           once(() => {
-            if (item.id === "lives") done(RESULTS[meta.buyLives()]);
-            else if (item.id === "time") done(RESULTS[meta.buyTimeStock()]);
-            else dialogs.wait<boolean>(finish => meta.purchase(item.id, true, finish),
-              granted => done(granted ? "Покупку виконано" : "Покупка недоступна"));
+            if (item.id === "lives" || item.id === "time") {
+              const lives = item.id === "lives";
+              const result = lives ? meta.buyLives() : meta.buyTimeStock();
+              if (result === CoinPurchaseResult.Purchased) audio.play(lives ? "life_refilled" : "purchase_success");
+              if (result === CoinPurchaseResult.InsufficientBalance) audio.play("insufficient_coins");
+              done(RESULTS[result]);
+            } else dialogs.wait<boolean>(finish => meta.purchase(item.id, true, finish), granted => {
+              if (granted) audio.play("purchase_success");
+              done(granted ? "Покупку виконано" : "Покупка недоступна");
+            });
           }), once(cancel)));
       };
       const offer = (id: "lives" | "noAds", message = "") => {
@@ -149,6 +168,7 @@ export class MenuScene extends Phaser.Scene {
         const isLife = id === "lives";
         const full = isLife ? lives >= max : noAds;
         const short = item.costCoins !== null && coins < item.costCoins;
+        if (short && !full && !message) audio.play("insufficient_coins");
         const title = isLife ? (lives === 0 ? "Немає життів" : "Поповнити життя") : "Без реклами";
         const detail = isLife
           ? `Життя · ${lives}/${max}\nПовне поповнення · ${item.costCoins} монет`

@@ -1,8 +1,10 @@
+import { existsSync } from "node:fs";
 import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "/gift-jam/",
   define: {
+    "import.meta.env.VITE_HAS_MUSIC": existsSync("public/assets/audio/music.mp3"),
     __BUILD__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? "dev"),
   },
   build: {

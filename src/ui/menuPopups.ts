@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import type { MenuShopItem, Profile, WheelPrize } from "../meta";
 import { showModal, type Popup } from "./modal";
+import { audio } from "../scenes/audio/AudioBus";
+import { SFX_DURATION } from "../scenes/audio/ids";
 
 export const MENU_ATLAS = "menu";
 const AVATARS = ["avatar_santa", "avatar_elf", "avatar_reindeer"];
@@ -109,13 +111,30 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           const award = prize.coins ? `+${prize.coins} монет` :
             spin.livesAdded ? `+${spin.livesAdded} життя` : "Життя вже повні";
           result.setText(`Виграш · ${award}`);
+          audio.play("wheel_prize");
+          if (spin.livesAdded > 0) scene.time.delayedCall(SFX_DURATION.wheel_prize, () => audio.play("life_refilled"));
         };
         if (options.reduceMotion) {
           disc.setAngle(angle);
           finish();
         } else {
           result.setText("Колесо обертається…");
-          tween = scene.tweens.add({ targets: disc, angle: 1440 + angle, duration: 3200, ease: "Cubic.Out", onComplete: finish });
+          const sectorAngle = 360 / options.prizes.length;
+          let sector = 0;
+          let lastTick = -Infinity;
+          tween = scene.tweens.add({
+            targets: disc, angle: 1440 + angle, duration: 3200, ease: "Cubic.Out",
+            onUpdate: spinTween => {
+              const next = Math.round((spinTween.getValue() ?? 0) / sectorAngle);
+              if (next === sector) return;
+              sector = next;
+              const now = performance.now();
+              if (now - lastTick < 35) return;
+              lastTick = now;
+              audio.play("cell_tick");
+            },
+            onComplete: finish,
+          });
         }
       } },
       { label: "Закрити", run: options.close },

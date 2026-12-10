@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audio } from "./audio/AudioBus";
 import { Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
 import { boardWidth, exitFace, outward } from "./geometry";
@@ -264,6 +265,7 @@ export class BoardView {
   }
 
   retireColor(completed: GiftColor, snow: Phaser.GameObjects.Particles.ParticleEmitter): void {
+    audio.play("color_complete");
     for (const [id, belt] of this.belts) {
       if (belt.color !== completed) continue;
       this.belts.delete(id);
