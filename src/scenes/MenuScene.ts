@@ -16,6 +16,7 @@ interface MenuEntry {
   offerLives?: boolean;
 }
 
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const RESULTS = {
   [CoinPurchaseResult.Purchased]: "Покупку виконано",
   [CoinPurchaseResult.InsufficientBalance]: "Недостатньо монет",
@@ -150,9 +151,9 @@ export class MenuScene extends Phaser.Scene {
         }), once(() => {}), flags.reduceMotion));
       };
       const shop = (filter?: "coins", message = "") => {
-        const { coins, lives, timeStock } = meta.state();
+        const { coins, lives, timeStock, settings } = meta.state();
         const items = meta.catalog().filter(item => !filter || item.id.startsWith("coins"));
-        dialogs.show(once => showMenuShop(this, coins, lives, meta.maxLives(), timeStock, items, message,
+        dialogs.show(once => showMenuShop(this, coins, lives, meta.maxLives(), timeStock, items, message, settings.reduceMotion,
           once(item => buy(item, result => shop(filter, result), () => shop(filter))), once(() => {})));
       };
       const buy = (item: MenuShopItem, done: (result: string) => void, cancel: () => void) => {
@@ -162,7 +163,7 @@ export class MenuScene extends Phaser.Scene {
           done(RESULTS[CoinPurchaseResult.InsufficientBalance]);
           return;
         }
-        dialogs.show(once => ui.showPurchaseConfirm(this, price === null ? item.label : `${item.label} за ${price} монет`,
+        dialogs.show(once => ui.showPurchaseConfirm(this, price === null ? `${item.label} · ${usd.format(item.priceUsdCents! / 100)}` : `${item.label} за ${price} монет`,
           once(() => {
             if (item.id === "lives" || item.id === "time") {
               const lives = item.id === "lives";
@@ -193,7 +194,7 @@ export class MenuScene extends Phaser.Scene {
         dialogs.show(once => showModal(this, {
           title, body: status ? `${detail}\n\n${status}` : detail,
           actions: [
-            ...(!full && !short ? [{ label: isLife ? "Поповнити" : "Придбати · Демо", primary: true,
+            ...(!full && !short ? [{ label: isLife ? "Поповнити" : `Придбати · ${usd.format(item.priceUsdCents! / 100)}`, primary: true,
               run: once(() => buy(item, result => offer(id, result), () => offer(id))) }] : []),
             ...(short ? [{ label: "Магазин монет", primary: true, run: once(() => shop("coins")) }] : []),
             { label: "Закрити", run: once(() => {}) },

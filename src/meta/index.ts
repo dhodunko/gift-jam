@@ -52,6 +52,10 @@ export interface Meta {
 
 export interface MenuShopItem extends ShopItem {
   costCoins: number | null;
+  priceUsdCents: number | null;
+  bonusPercent?: number;
+  refillLives?: boolean;
+  timeStock?: number;
   purchased: boolean;
 }
 
@@ -227,8 +231,8 @@ class OfflineMeta implements MenuMeta {
       purchased: (item.id === "starter" && this.save.starterPackBought) || (item.id === "noAds" && this.save.noAds),
     }));
     items.push(
-      { id: "lives", label: menu.coinOffers.livesLabel, coins: 0, costCoins: lives.refillCost, purchased: false },
-      { id: "time", label: menu.coinOffers.timeLabel, coins: 0, costCoins: economy.time.cost, purchased: false },
+      { id: "lives", label: menu.coinOffers.livesLabel, coins: 0, costCoins: lives.refillCost, priceUsdCents: null, purchased: false },
+      { id: "time", label: menu.coinOffers.timeLabel, coins: 0, costCoins: economy.time.cost, priceUsdCents: null, purchased: false },
     );
     return items;
   }
@@ -389,6 +393,8 @@ class OfflineMeta implements MenuMeta {
     }
     if (id === "starter") this.save.starterPackBought = true;
     if (id === "noAds") this.save.noAds = true;
+    if (item.refillLives) this.save.lives = lives.max;
+    if (item.timeStock) this.save.timeStock = Math.min(Number.MAX_SAFE_INTEGER, this.save.timeStock + item.timeStock);
     this.creditCoins(item.coins);
     this.persistSave();
     done(true);

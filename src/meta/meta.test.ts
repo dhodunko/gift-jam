@@ -149,7 +149,7 @@ describe("save", () => {
       profile: { name: "Гравець" }, wheel: { spinsUsed: 0 },
     });
     expect(meta.state().stars[1]).toBe(1);
-    expect(meta.catalog().map(item => item.coins)).toEqual([100, 300, 500, 0, 0, 0]);
+    expect(meta.catalog().map(item => item.coins)).toEqual([500, 1200, 3000, 7000, 500, 0, 0, 0]);
   });
 });
 
@@ -197,7 +197,7 @@ describe("progression and shop", () => {
     expect(createMeta(store).state().coins).toBe(150);
     meta.purchase("coinsSmall", true, vi.fn());
     expect(meta.buyTime()).toBe(false);
-    expect(createMeta(store).state().coins).toBe(250);
+    expect(createMeta(store).state().coins).toBe(650);
   });
 
   it("confirms each catalog purchase synchronously and persists ownership with credit", () => {
@@ -213,21 +213,33 @@ describe("progression and shop", () => {
       expect(done).toHaveBeenCalledExactlyOnceWith(expected);
     }
 
-    expect(meta.catalog().map(item => item.id)).toEqual(["coinsSmall", "coinsLarge", "starter", "noAds", "lives", "time"]);
+    expect(meta.catalog().map(item => [item.id, item.priceUsdCents, item.costCoins])).toEqual([
+      ["coinsSmall", 99, null], ["coinsMedium", 199, null], ["coinsLarge", 499, null],
+      ["coinsExtraLarge", 999, null], ["starter", 299, null], ["noAds", 399, null],
+      ["lives", null, 100], ["time", null, 100],
+    ]);
+    expect(meta.catalog().filter(item => item.bonusPercent)).toMatchObject([{ id: "coinsLarge", bonusPercent: 50 }]);
     purchase("coinsSmall", false, false, 200);
     purchase("starter", false, false, 200);
     purchase("noAds", false, false, 200);
-    purchase("coinsSmall", true, true, 300);
-    purchase("coinsSmall", true, true, 400);
-    purchase("coinsLarge", true, true, 700);
-    purchase("coinsLarge", true, true, 1000);
-    purchase("bonus", true, false, 1000);
-    purchase("starter", true, true, 1500);
-    purchase("starter", true, false, 1500);
-    purchase("noAds", true, true, 1500);
-    purchase("noAds", true, false, 1500);
+    expect(meta.state()).toMatchObject({ starterPackBought: false, noAds: false, timeStock: 0 });
+    purchase("coinsSmall", true, true, 700);
+    purchase("coinsSmall", true, true, 1200);
+    purchase("coinsMedium", true, true, 2400);
+    purchase("coinsLarge", true, true, 5400);
+    purchase("coinsExtraLarge", true, true, 12400);
+    purchase("bonus", true, false, 12400);
+
+    expect(meta.finalizeLoss(meta.beginAttempt(1)!)).toBe(true);
+    expect(meta.buyTimeStock()).toBe(CoinPurchaseResult.Purchased);
+    expect(meta.state()).toMatchObject({ lives: 4, timeStock: 1 });
+    purchase("starter", true, true, 12800);
+    purchase("starter", true, false, 12800);
+    purchase("noAds", true, true, 12800);
+    purchase("noAds", true, false, 12800);
     const reloaded = createMeta(store);
-    expect(reloaded.state()).toMatchObject({ coins: 1500, starterPackBought: true, noAds: true });
+    expect(reloaded.state()).toMatchObject({ coins: 12800, lives: 5, timeStock: 4, starterPackBought: true, noAds: true });
+    expect(reloaded.catalog().find(item => item.id === "starter")?.purchased).toBe(true);
     expect(reloaded.catalog().find(item => item.id === "noAds")?.purchased).toBe(true);
     const done = vi.fn();
     reloaded.purchase("starter", true, done);
