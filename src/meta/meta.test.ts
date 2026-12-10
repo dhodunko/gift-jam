@@ -3,6 +3,7 @@ import { CoinPurchaseResult, createMeta, type MenuMeta, type SaveStore } from ".
 
 const SAVE_KEY = "gift-jam/save/v1";
 const INTERSTITIAL_KEY = "gift-jam/interstitial/v1";
+const INTERSTITIAL_PROMPT_KEY = "gift-jam/interstitial-prompt/v1";
 const NO_REWARD = { coins: 0, stars: 0, canDouble: false, decorationPoints: 0 };
 const FIRST_REWARD = { coins: 50, stars: 1, canDouble: true, decorationPoints: 1 };
 
@@ -31,11 +32,25 @@ function finish(meta: MenuMeta, placement: string, levelId: number, completed = 
 }
 
 describe("save", () => {
+  it("defaults legacy saves to an unseen comic and records completion only once", () => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, coins: 810, unlockedLevel: 7 }) });
+    const meta = createMeta(store);
+    expect(meta.state().comicSeen).toBe(false);
+    store.setItem.mockClear();
+
+    meta.markComicSeen();
+    meta.markComicSeen();
+
+    expect(store.setItem).toHaveBeenCalledTimes(1);
+    expect(createMeta(store).state()).toMatchObject({ comicSeen: true, coins: 810, unlockedLevel: 7 });
+  });
+
   it("starts fresh and persists committed progress and settings", () => {
     const store = memoryStore();
     const meta = createMeta(store);
     expect(meta.state()).toEqual({
       version: 1,
+      comicSeen: false,
       unlockedLevel: 1,
       stars: Array(31).fill(0),
       bestStars: Array(31).fill(0),
@@ -112,9 +127,9 @@ describe("save", () => {
     const store = memoryStore({ [SAVE_KEY]: future, [INTERSTITIAL_KEY]: futureImpression });
     const meta = createMeta(store);
     expect(meta.state().coins).toBe(200);
-    for (let id = 1; id <= 6; id++) complete(meta, id);
-    expect(meta.beginInterstitial(6, 0)).toBe(true);
-    expect(meta.state().coins).toBe(500);
+    for (let id = 1; id <= 8; id++) complete(meta, id);
+    expect(meta.beginInterstitial(8, 0)).toBe(true);
+    expect(meta.state().coins).toBe(600);
     expect(store.getItem(SAVE_KEY)).toBe(future);
     expect(store.getItem(INTERSTITIAL_KEY)).toBe(futureImpression);
     expect(store.setItem).not.toHaveBeenCalled();
@@ -129,9 +144,10 @@ describe("save", () => {
     const store = campaignStore();
     store.setItem.mockImplementation(() => { throw new Error("full"); });
     const meta = createMeta(store);
-    expect(complete(meta, 6)).toEqual(FIRST_REWARD);
-    expect(meta.beginInterstitial(6, 0)).toBe(true);
-    expect(meta.beginInterstitial(6, 180000)).toBe(false);
+    expect(complete(meta, 7)).toEqual(FIRST_REWARD);
+    expect(complete(meta, 7)).toEqual(NO_REWARD);
+    expect(meta.beginInterstitial(7, 0)).toBe(true);
+    expect(meta.beginInterstitial(7, 120000)).toBe(false);
     expect(meta.state().coins).toBe(250);
     expect(createMeta(store).state().coins).toBe(200);
   });
@@ -355,194 +371,162 @@ describe("rewarded ads", () => {
 });
 
 describe("interstitial ads", () => {
-  it.each([false, true])("paces prompts across nine 30-second wins (consent: %s)", consent => {
-    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, unlockedLevel: 6 }) });
-    const prompts: number[] = [];
-    for (let levelId = 6; levelId <= 14; levelId++) {
-      const meta = createMeta(store);
-      const now = (levelId - 5) * 30000;
-      expect(complete(meta, levelId)).toEqual(FIRST_REWARD);
-      if (!meta.offerInterstitial(levelId, now)) continue;
-      prompts.push(levelId);
-      if (consent) expect(meta.beginInterstitial(levelId, now)).toBe(true);
-    }
-    expect(prompts).toEqual([6, 12]);
-    if (!consent) expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
-  });
+  function settleLoss(meta: MenuMeta, levelId: number, now: number): boolean {
+    const attemptId = meta.beginAttempt(levelId)!;
+    const offered = meta.offerLossInterstitial(levelId, now);
+    expect(meta.finalizeLoss(attemptId)).toBe(true);
+    expect(meta.finalizeLoss(attemptId)).toBe(false);
+    return offered && meta.beginLossInterstitial(attemptId, now);
+  }
 
-  it("requires a completed transition between levels 6 and 29", () => {
-    const meta = createMeta(campaignStore());
-    expect(complete(meta, 5)).toEqual(FIRST_REWARD);
-    expect(meta.canAd("interstitial", 5, 0)).toBe(false);
-    meta.beginAttempt(6);
-    expect(meta.beginInterstitial(6, 0)).toBe(false);
-    meta.clear(6);
-    expect(meta.canAd("interstitial", 5, 0)).toBe(false);
-    expect(meta.canAd("interstitial", 6, 0)).toBe(true);
-    complete(meta, 29);
-    expect(meta.canAd("interstitial", 29, 0)).toBe(true);
-    complete(meta, 30);
-    expect(meta.canAd("interstitial", 30, 0)).toBe(false);
-  });
-
-  it("enforces the level gap and time interval independently across reloads", () => {
+  function readyStore() {
     const store = campaignStore();
     const meta = createMeta(store);
-    complete(meta, 6);
-    expect(meta.beginInterstitial(6, 1000)).toBe(true);
-    const reloaded = createMeta(store);
-    expect(complete(reloaded, 6)).toEqual(NO_REWARD);
-    expect(reloaded.canAd("interstitial", 6, 181000)).toBe(false);
-    complete(reloaded, 8);
-    expect(reloaded.canAd("interstitial", 8, 181000)).toBe(false);
-    expect(reloaded.beginInterstitial(8, 181000)).toBe(false);
-    complete(reloaded, 9);
-    expect(reloaded.beginInterstitial(9, 180999)).toBe(false);
-    expect(reloaded.canAd("interstitial", 9, 181000)).toBe(true);
-    expect(reloaded.beginInterstitial(9, 181000)).toBe(true);
-    expect(reloaded.beginInterstitial(9, 361000)).toBe(false);
-    expect(JSON.parse(store.getItem(INTERSTITIAL_KEY)!)).toEqual({
-      version: 1, levelId: 9, shownAtMs: 181000,
-    });
-  });
-
-  it("keeps declines out of impression history and records an early-closed showing", () => {
-    const store = campaignStore();
-    const meta = createMeta(store);
-    complete(meta, 6);
-    expect(meta.offerInterstitial(6, 0)).toBe(true);
-    expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
-    const reloaded = createMeta(store);
-    complete(reloaded, 8);
-    expect(reloaded.offerInterstitial(8, 180000)).toBe(false);
-    complete(reloaded, 9);
-    expect(reloaded.offerInterstitial(9, 180000)).toBe(true);
-    expect(reloaded.beginInterstitial(9, 181000)).toBe(true);
-    expect(finish(reloaded, "interstitial", 9, false)).toBe(false);
-    expect(finish(reloaded, "interstitial", 9)).toBe(false);
-    expect(reloaded.canAd("interstitial", 9, 361000)).toBe(false);
-    const afterClose = createMeta(store);
-    complete(afterClose, 12);
-    expect(afterClose.offerInterstitial(12, 360999)).toBe(false);
-    expect(afterClose.offerInterstitial(12, 361000)).toBe(true);
-  });
-
-  it("suppresses only the attempt with a completed rewarded ad", () => {
-    const meta = createMeta(campaignStore());
-    meta.beginAttempt(6);
-    expect(finish(meta, "time", 6)).toBe(true);
-    meta.clear(6);
-    expect(meta.beginInterstitial(6, 0)).toBe(false);
-    complete(meta, 6);
-    expect(meta.canAd("interstitial", 6, 0)).toBe(true);
-
-    meta.beginAttempt(7);
-    expect(finish(meta, "time", 7, false)).toBe(false);
-    meta.clear(7);
-    expect(finish(meta, "double", 7, false)).toBe(false);
-    expect(meta.canAd("interstitial", 7, 0)).toBe(true);
-    expect(finish(meta, "double", 7)).toBe(true);
-    expect(meta.beginInterstitial(7, 0)).toBe(false);
     complete(meta, 7);
-    expect(meta.canAd("interstitial", 7, 0)).toBe(true);
+    complete(meta, 7);
+    return store;
+  }
+
+  it.each([6, 7, 29, 30])("checks both placements at level %s when the counter is full", levelId => {
+    const eligible = levelId >= 7 && levelId < 30;
+    const win = createMeta(readyStore());
+    win.beginAttempt(levelId);
+    expect(win.beginInterstitial(levelId, 0)).toBe(false);
+    win.clear(levelId);
+    expect(win.offerInterstitial(levelId, 0)).toBe(eligible);
+    expect(win.beginInterstitial(levelId, 0)).toBe(eligible);
+
+    expect(settleLoss(createMeta(readyStore()), levelId, 0)).toBe(eligible);
   });
 
-  it("rechecks No Ads at consent and still allows both rewarded placements", () => {
+  it.each(["win", "loss"])("shows on the second finish across reloads when the first was a %s", first => {
     const store = campaignStore();
     const meta = createMeta(store);
     complete(meta, 6);
-    expect(meta.canAd("interstitial", 6, 0)).toBe(true);
-    meta.purchase("noAds", true, vi.fn());
-    expect(meta.beginInterstitial(6, 0)).toBe(false);
-    expect(finish(meta, "double", 6)).toBe(true);
+    expect(meta.offerInterstitial(6, 0)).toBe(false);
+    expect(settleLoss(meta, 6, 0)).toBe(false);
+
+    if (first === "win") {
+      complete(meta, 7);
+      meta.clear(7);
+      expect(meta.offerInterstitial(7, 0)).toBe(false);
+    } else {
+      expect(settleLoss(meta, 7, 0)).toBe(false);
+    }
+
     const reloaded = createMeta(store);
-    reloaded.beginAttempt(7);
-    expect(finish(reloaded, "time", 7)).toBe(true);
-    expect(complete(reloaded, 8)).toEqual(FIRST_REWARD);
-    expect(reloaded.canAd("interstitial", 8, 0)).toBe(false);
-    expect(reloaded.state().coins).toBe(350);
-  });
-});
-
-describe("loss interstitials", () => {
-  it("starts at level 18 and includes the final level", () => {
-    const store = campaignStore();
-    const meta = createMeta(store);
-    meta.beginAttempt(17);
-    expect(meta.offerLossInterstitial(17, 0)).toBe(false);
-    meta.beginAttempt(18);
-    expect(meta.offerLossInterstitial(18, 0)).toBe(true);
-    expect(meta.offerLossInterstitial(18, 180000)).toBe(false);
-    const reloaded = createMeta(store);
-    reloaded.beginAttempt(30);
-    expect(reloaded.offerLossInterstitial(30, 180000)).toBe(true);
+    expect(JSON.parse(store.getItem(INTERSTITIAL_KEY)!)).toMatchObject({ finishedWithoutAd: 1 });
+    if (first === "win") {
+      expect(settleLoss(reloaded, 7, 0)).toBe(true);
+    } else {
+      complete(reloaded, 7);
+      expect(reloaded.offerInterstitial(7, 0)).toBe(true);
+      expect(reloaded.beginInterstitial(7, 0)).toBe(true);
+    }
+    expect(JSON.parse(store.getItem(INTERSTITIAL_KEY)!)).toMatchObject({ finishedWithoutAd: 0 });
   });
 
-  it("suppresses the loss interstitial when No Ads is owned", () => {
-    const store = campaignStore();
-    createMeta(store).purchase("noAds", true, vi.fn());
+  it("requires two misses after an impression and shares the cooldown in both directions", () => {
+    const store = readyStore();
     const meta = createMeta(store);
-    meta.beginAttempt(18);
-    expect(meta.canAd("time", 18, 0)).toBe(true);
-    expect(meta.offerLossInterstitial(18, 0)).toBe(false);
-    expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
-  });
-
-  it.each([false, true])("distinguishes a declined reward from a granted reward (%s)", completed => {
-    const store = campaignStore();
-    const meta = createMeta(store);
-    meta.beginAttempt(18);
-    expect(finish(meta, "time", 18, completed)).toBe(completed);
-    expect(meta.offerLossInterstitial(18, 0)).toBe(!completed);
-    expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
-  });
-
-  it("shares the persisted cooldown in both directions and preserves win spacing", () => {
-    const store = campaignStore();
-    const meta = createMeta(store);
-    complete(meta, 18);
-    expect(meta.offerInterstitial(18, 1000)).toBe(true);
-    expect(meta.beginInterstitial(18, 2000)).toBe(true);
+    complete(meta, 7);
+    expect(meta.offerInterstitial(7, 1000)).toBe(true);
+    expect(meta.beginInterstitial(7, 2000)).toBe(true);
+    expect(meta.beginInterstitial(7, 122000)).toBe(false);
 
     const afterWin = createMeta(store);
-    const attemptId = afterWin.beginAttempt(19)!;
-    expect(afterWin.offerLossInterstitial(19, 181999)).toBe(false);
-    expect(afterWin.offerLossInterstitial(19, 182000)).toBe(true);
-
-    afterWin.finalizeLoss(attemptId);
-    expect(afterWin.beginLossInterstitial(attemptId, 183000)).toBe(true);
-    expect(afterWin.beginLossInterstitial(attemptId, 183000)).toBe(false);
+    expect(settleLoss(afterWin, 7, 121000)).toBe(false);
+    expect(settleLoss(afterWin, 7, 121500)).toBe(false);
+    expect(settleLoss(afterWin, 7, 121999)).toBe(false);
+    expect(settleLoss(afterWin, 7, 122000)).toBe(true);
 
     const afterLoss = createMeta(store);
-    afterLoss.beginAttempt(19);
-    expect(afterLoss.offerLossInterstitial(19, 362999)).toBe(false);
-    complete(afterLoss, 20);
-    expect(afterLoss.offerInterstitial(20, 363000)).toBe(false);
-    complete(afterLoss, 21);
-    expect(afterLoss.offerInterstitial(21, 362999)).toBe(false);
-    expect(afterLoss.offerInterstitial(21, 363000)).toBe(true);
+    complete(afterLoss, 7);
+    expect(afterLoss.offerInterstitial(7, 242000)).toBe(false);
+    complete(afterLoss, 7);
+    expect(afterLoss.offerInterstitial(7, 242000)).toBe(false);
+    complete(afterLoss, 7);
+    expect(afterLoss.offerInterstitial(7, 241999)).toBe(false);
+    expect(afterLoss.offerInterstitial(7, 242000)).toBe(true);
+    expect(afterLoss.offerInterstitial(7, 242000)).toBe(false);
+    expect(afterLoss.beginInterstitial(7, 242000)).toBe(true);
   });
 
-  it("respects the cooldown from a skipped between-level prompt", () => {
-    const store = campaignStore();
+  it("keeps an unshown prompt out of impression history and honors its cooldown", () => {
+    const store = readyStore();
     const meta = createMeta(store);
-    complete(meta, 18);
-    expect(meta.offerInterstitial(18, 0)).toBe(true);
+    complete(meta, 7);
+    expect(meta.offerInterstitial(7, 0)).toBe(true);
+    expect(JSON.parse(store.getItem(INTERSTITIAL_KEY)!)).toMatchObject({ shownAtMs: null, finishedWithoutAd: 2 });
     const reloaded = createMeta(store);
-    reloaded.beginAttempt(19);
-    expect(reloaded.offerLossInterstitial(19, 179999)).toBe(false);
-    expect(reloaded.offerLossInterstitial(19, 180000)).toBe(true);
+    expect(settleLoss(reloaded, 7, 119999)).toBe(false);
+    expect(settleLoss(reloaded, 7, 120000)).toBe(true);
   });
 
-  it("allows a later loss on the same level after reload and cooldown", () => {
-    const store = campaignStore();
+  it.each([INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY])("repairs a future timestamp in %s across reloads", key => {
+    const store = readyStore();
+    store.setItem(key, JSON.stringify({
+      version: 1, levelId: 6, shownAtMs: Number.MAX_VALUE, finishedWithoutAd: "bad",
+    }));
+    const meta = createMeta(store, () => 1000);
+    expect(JSON.parse(store.getItem(key)!)).toMatchObject({ shownAtMs: 1000 });
+    complete(meta, 7);
+    expect(meta.offerInterstitial(7, 120999)).toBe(false);
+    const reloaded = createMeta(store, () => 121000);
+    complete(reloaded, 7);
+    expect(reloaded.offerInterstitial(7, 120999)).toBe(false);
+    complete(reloaded, 7);
+    expect(reloaded.offerInterstitial(7, 121000)).toBe(true);
+  });
+
+  it.each(["time", "double"])("suppresses a win after a completed %s reward", placement => {
+    const meta = createMeta(readyStore());
+    meta.beginAttempt(8);
+    if (placement === "time") expect(finish(meta, "time", 8)).toBe(true);
+    meta.clear(8);
+    if (placement === "double") {
+      expect(finish(meta, "double", 8, false)).toBe(false);
+      expect(meta.offerInterstitial(8, 0)).toBe(true);
+      expect(finish(meta, "double", 8)).toBe(true);
+    }
+    expect(meta.beginInterstitial(8, 0)).toBe(false);
+    complete(meta, 8);
+    expect(meta.beginInterstitial(8, 120000)).toBe(true);
+  });
+
+  it.each(["rewarded", "skipped", "coins", "stock"])("checks loss eligibility after %s time", source => {
+    const meta = createMeta(readyStore());
+    const attemptId = meta.beginAttempt(7)!;
+    if (source === "coins") expect(meta.buyTime()).toBe(true);
+    else if (source === "stock") {
+      expect(meta.buyTimeStock()).toBe(CoinPurchaseResult.Purchased);
+      expect(meta.useTimeStock(attemptId)).toBe(30);
+    } else {
+      expect(finish(meta, "time", 7, source === "rewarded")).toBe(source === "rewarded");
+    }
+    const eligible = source !== "rewarded";
+    expect(meta.offerLossInterstitial(7, 0)).toBe(eligible);
+    expect(meta.beginLossInterstitial(attemptId, 0)).toBe(false);
+    expect(meta.finalizeLoss(attemptId)).toBe(true);
+    expect(meta.beginLossInterstitial(attemptId, 0)).toBe(eligible);
+    expect(meta.beginLossInterstitial(attemptId, 120000)).toBe(false);
+  });
+
+  it("rechecks No Ads before showing and preserves rewarded eligibility", () => {
+    const store = readyStore();
     const meta = createMeta(store);
-    meta.beginAttempt(30);
-    expect(meta.offerLossInterstitial(30, 0)).toBe(true);
+    complete(meta, 8);
+    expect(meta.offerInterstitial(8, 0)).toBe(true);
+    meta.purchase("noAds", true, vi.fn());
+    expect(meta.beginInterstitial(8, 0)).toBe(false);
+    expect(finish(meta, "double", 8)).toBe(true);
+
     const reloaded = createMeta(store);
-    reloaded.beginAttempt(30);
-    expect(reloaded.offerLossInterstitial(30, 179999)).toBe(false);
-    expect(reloaded.offerLossInterstitial(30, 180000)).toBe(true);
+    reloaded.beginAttempt(7);
+    expect(reloaded.canAd("time", 7, 0)).toBe(true);
+    expect(reloaded.offerLossInterstitial(7, 120000)).toBe(false);
+    complete(reloaded, 9);
+    expect(reloaded.offerInterstitial(9, 120000)).toBe(false);
   });
 });
 

@@ -6,8 +6,8 @@
   No repainting, no colour mixing, no extra rule.
 - Board is not always a square: cut corners, holes, L/plus shapes, or two separate parts (gifts cannot cross the gap).
 - 30 levels, each verified by a solver; balance later.
-- Monetization: hybrid mock — rewarded (+30 s once per attempt, x2 first-clear reward), interstitial
-  between levels (not on 1–5, max once per 3 levels and 3 min), shop: coins, +30 s, starter pack, No Ads. No boosters.
+- Monetization: hybrid mock with rewarded ads (+30 s once per attempt, x2 first-clear reward) and a shop with coins, +30 s, starter pack and No Ads. No boosters.
+- #45 (2 votes): automatically start interstitials on win and finalized-loss transitions from level 7 through the penultimate campaign level. No Ads and a completed rewarded ad on the attempt suppress the interstitial. The first ad can start on the second finish in range. After an impression, two missed finishes in range make the following finish due. Wait at least 120,000 ms after the latest impression or prompt and carry the count forward while blocked.
 - Stack: Phaser 3 + Vite + TypeScript, GitHub Pages. Juicy VFX with tight performance budget (see AGENTS.md).
 - Art: elves at every conveyor packing gifts, Santa's sleigh, level mascot (Santa / reindeer / snowman, random per level).
 - #10: level goals panel (icons + counts) and queued gifts appearing in freed cells, only on some levels from 13, one hidden layer.

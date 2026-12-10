@@ -12,6 +12,7 @@ import {
   isLevelId,
   isTimestamp,
   normalizeInterstitial,
+  normalizeInterstitialCount,
   normalizeSave,
   readRecord,
   writeRecord,
@@ -156,6 +157,7 @@ export interface MilestoneProgress {
 
 export interface MenuMeta extends Meta {
   state(): MetaSaveData;
+  markComicSeen(): void;
   catalog(): MenuShopItem[];
   currentLevel(): number | null;
   canPlay(): boolean;
@@ -201,6 +203,8 @@ interface Attempt {
   rewardedTimeUsed: boolean;
   pendingDouble: boolean;
   rewardedDoubleUsed: boolean;
+  interstitialDue: boolean;
+  interstitialOffered: boolean;
   interstitialShown: boolean;
 }
 
@@ -227,14 +231,8 @@ function localMidnight(day: number): number | null {
   return Number.isFinite(midnight) ? midnight : null;
 }
 
-function hasInterstitialInterval(last: InterstitialRecord | null, nowMs: number): boolean {
-  return last === null || nowMs - last.shownAtMs >= economy.interstitial.intervalMs;
-}
-
-function hasInterstitialGap(last: InterstitialRecord | null, levelId: number, nowMs: number): boolean {
-  const lastLevel = last?.levelId ?? null;
-  return hasInterstitialInterval(last, nowMs)
-    && (lastLevel === null || levelId - lastLevel >= economy.interstitial.levelGap);
+function hasInterstitialInterval(last: InterstitialRecord, nowMs: number): boolean {
+  return last.shownAtMs === null || nowMs - last.shownAtMs >= economy.interstitial.intervalMs;
 }
 
 class OfflineMeta implements MenuMeta {
@@ -242,11 +240,12 @@ class OfflineMeta implements MenuMeta {
   private readonly saveWritable: boolean;
   private readonly impressionWritable: boolean;
   private readonly promptWritable: boolean;
-  private lastImpression: InterstitialRecord | null;
-  private lastPrompt: InterstitialRecord | null;
+  private lastImpression: InterstitialRecord;
+  private lastPrompt: InterstitialRecord;
+  private finishedWithoutAd: number;
   private attempt: Attempt | null = null;
   private attemptId = 0;
-  private pendingLossAd: number | null = null;
+  private pendingLossAd: Attempt | null = null;
   private spinId = 0;
   private selectingPrize = false;
   private selectingMilestone = false;
@@ -260,17 +259,26 @@ class OfflineMeta implements MenuMeta {
     const previousLocale = previousSettings && typeof previousSettings === "object" && "locale" in previousSettings
       ? previousSettings.locale : undefined;
     if (saveRecord.data.earnedDecorationPoints === undefined || saveRecord.data.decorationPoints !== undefined
-      || previousLocale !== this.save.settings.locale) {
+      || previousLocale !== this.save.settings.locale || saveRecord.data.comicSeen !== this.save.comicSeen) {
       this.persistSave();
     }
 
+    const now = this.nowMs();
+    const loadedAt = isTimestamp(now) ? now : Date.now();
     const impressionRecord = readRecord(store, INTERSTITIAL_KEY);
-    this.lastImpression = normalizeInterstitial(impressionRecord.data);
+    this.lastImpression = normalizeInterstitial(impressionRecord.data, loadedAt);
     this.impressionWritable = impressionRecord.writable;
+    this.finishedWithoutAd = normalizeInterstitialCount(impressionRecord.data);
+    if (this.lastImpression.shownAtMs === loadedAt && impressionRecord.data.shownAtMs !== loadedAt) {
+      this.persistInterstitial();
+    }
 
     const promptRecord = readRecord(store, INTERSTITIAL_PROMPT_KEY);
-    this.lastPrompt = normalizeInterstitial(promptRecord.data);
+    this.lastPrompt = normalizeInterstitial(promptRecord.data, loadedAt);
     this.promptWritable = promptRecord.writable;
+    if (this.promptWritable && this.lastPrompt.shownAtMs === loadedAt && promptRecord.data.shownAtMs !== loadedAt) {
+      writeRecord(store, INTERSTITIAL_PROMPT_KEY, this.lastPrompt);
+    }
   }
 
   state(): MetaSaveData {
@@ -286,6 +294,12 @@ class OfflineMeta implements MenuMeta {
       boosters: this.getBoosters(),
       boostersUnlocked: { ...this.save.boostersUnlocked },
     };
+  }
+
+  markComicSeen(): void {
+    if (this.save.comicSeen) return;
+    this.save.comicSeen = true;
+    this.persistSave();
   }
 
   catalog(): MenuShopItem[] {
@@ -326,6 +340,10 @@ class OfflineMeta implements MenuMeta {
       rewardedTimeUsed: false,
       pendingDouble: false,
       rewardedDoubleUsed: false,
+      // The first ad can run on the second finish. Later ads wait for two prior misses.
+      interstitialDue: this.finishedWithoutAd >= economy.interstitial.maxAttemptsBetween
+        - Number(this.lastImpression.shownAtMs === null),
+      interstitialOffered: false,
       interstitialShown: false,
     };
     let unlocked = false;
@@ -362,6 +380,7 @@ class OfflineMeta implements MenuMeta {
     this.attempt = null;
     this.save.lives--;
     this.persistSave();
+    this.countInterstitialFinish(attempt.levelId, economy.interstitial.lossFirstLevel);
     return true;
   }
 
@@ -372,6 +391,7 @@ class OfflineMeta implements MenuMeta {
       return noReward;
     }
     attempt.cleared = true;
+    this.countInterstitialFinish(levelId, economy.interstitial.firstLevel);
     if (this.save.stars[levelId] !== 0) {
       this.setStars(levelId, rating);
       return noReward;
@@ -659,23 +679,22 @@ class OfflineMeta implements MenuMeta {
     if (!attempt || attempt.levelId !== levelId) return false;
     if (placement === "time") return levelId !== economy.campaign.firstLevel && !attempt.cleared && !attempt.timeUsed;
     if (placement === "double") return attempt.cleared && attempt.pendingDouble;
-    if (placement !== "interstitial" || !isTimestamp(nowMs)) return false;
+    return placement === "interstitial" && attempt.cleared
+      && this.canShowInterstitial(attempt, economy.interstitial.firstLevel, nowMs);
+  }
 
-    const { firstLevel } = economy.interstitial;
-    if (!attempt.cleared || attempt.interstitialShown || this.save.noAds
-      || attempt.rewardedTimeUsed || attempt.rewardedDoubleUsed
-      || levelId < firstLevel || levelId >= economy.campaign.lastLevel) {
-      return false;
-    }
-    return hasInterstitialGap(this.lastImpression, levelId, nowMs);
+  private canShowInterstitial(attempt: Attempt, firstLevel: number, nowMs: number): boolean {
+    return attempt.interstitialDue && !attempt.interstitialShown && !this.save.noAds
+      && !attempt.rewardedTimeUsed && !attempt.rewardedDoubleUsed
+      && attempt.levelId >= firstLevel && attempt.levelId < economy.campaign.lastLevel
+      && isTimestamp(nowMs) && hasInterstitialInterval(this.lastImpression, nowMs)
+      && (attempt.interstitialOffered || hasInterstitialInterval(this.lastPrompt, nowMs));
   }
 
   offerInterstitial(levelId: number, nowMs: number): boolean {
-    if (!this.canAd("interstitial", levelId, nowMs) || !hasInterstitialGap(this.lastPrompt, levelId, nowMs)) {
-      return false;
-    }
-    this.lastPrompt = { version: 1, levelId, shownAtMs: nowMs };
-    if (this.promptWritable) writeRecord(this.store, INTERSTITIAL_PROMPT_KEY, this.lastPrompt);
+    const attempt = this.attempt;
+    if (!attempt || attempt.interstitialOffered || !this.canAd("interstitial", levelId, nowMs)) return false;
+    this.recordInterstitialPrompt(attempt, nowMs);
     return true;
   }
 
@@ -689,28 +708,47 @@ class OfflineMeta implements MenuMeta {
 
   offerLossInterstitial(levelId: number, nowMs: number): boolean {
     const attempt = this.attempt;
-    if (!attempt || attempt.levelId !== levelId || attempt.cleared || this.pendingLossAd === attempt.id
-      || attempt.timeUsed || this.save.noAds || levelId < economy.interstitial.lossFirstLevel
-      || !isTimestamp(nowMs) || !hasInterstitialInterval(this.lastImpression, nowMs)
-      || !hasInterstitialInterval(this.lastPrompt, nowMs)) {
+    if (!attempt || attempt.levelId !== levelId || attempt.cleared || attempt.interstitialOffered
+      || !this.canShowInterstitial(attempt, economy.interstitial.lossFirstLevel, nowMs)) {
       return false;
     }
-    this.pendingLossAd = attempt.id;
-    this.lastPrompt = { version: 1, levelId: this.lastPrompt?.levelId ?? null, shownAtMs: nowMs };
-    if (this.promptWritable) writeRecord(this.store, INTERSTITIAL_PROMPT_KEY, this.lastPrompt);
+    this.pendingLossAd = attempt;
+    this.recordInterstitialPrompt(attempt, nowMs);
     return true;
   }
 
   beginLossInterstitial(attemptId: number, nowMs: number): boolean {
-    if (this.pendingLossAd !== attemptId || this.attempt || this.save.noAds || !isTimestamp(nowMs)) return false;
+    const attempt = this.pendingLossAd;
+    if (!attempt || attempt.id !== attemptId || this.attempt
+      || !this.canShowInterstitial(attempt, economy.interstitial.lossFirstLevel, nowMs)) return false;
     this.pendingLossAd = null;
-    this.recordInterstitial(this.lastImpression?.levelId ?? null, nowMs);
+    this.recordInterstitial(attempt.levelId, nowMs);
     return true;
   }
 
-  private recordInterstitial(levelId: number | null, nowMs: number): void {
+  private recordInterstitialPrompt(attempt: Attempt, nowMs: number): void {
+    attempt.interstitialOffered = true;
+    this.lastPrompt = { version: 1, levelId: attempt.levelId, shownAtMs: nowMs };
+    if (this.promptWritable) writeRecord(this.store, INTERSTITIAL_PROMPT_KEY, this.lastPrompt);
+  }
+
+  private countInterstitialFinish(levelId: number, firstLevel: number): void {
+    if (levelId < firstLevel || levelId >= economy.campaign.lastLevel
+      || this.finishedWithoutAd >= economy.interstitial.maxAttemptsBetween) return;
+    this.finishedWithoutAd++;
+    this.persistInterstitial();
+  }
+
+  private recordInterstitial(levelId: number, nowMs: number): void {
     this.lastImpression = { version: 1, levelId, shownAtMs: nowMs };
-    if (this.impressionWritable) writeRecord(this.store, INTERSTITIAL_KEY, this.lastImpression);
+    this.finishedWithoutAd = 0;
+    this.persistInterstitial();
+  }
+
+  private persistInterstitial(): void {
+    if (this.impressionWritable) {
+      writeRecord(this.store, INTERSTITIAL_KEY, { ...this.lastImpression, finishedWithoutAd: this.finishedWithoutAd });
+    }
   }
 
   finishAd(

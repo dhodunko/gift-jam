@@ -5,11 +5,10 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 | Function | Caller inputs and actions |
 | --- | --- |
 | `showWin` | Earned coins, double eligibility, next, double, then optional decoration points, earned stars, reduce motion, and previous coins for the count-up |
-| `showLose` | Rewarded time eligibility, retry, reward, menu exit, and an optional stored-time action |
+| `showLose` | Rewarded time eligibility, retry, reward, menu exit, optional stored-time action, and optional reduce motion. Retry and menu exit run only after confirmation. The handle closes the current lose or confirmation dialog. |
 | `showPause` | Resume, restart, and menu |
-| `showSettings` | Current music and SFX flags, immediate change callback, back, and an optional reduce-motion flag |
+| `showSettings` | Current music and SFX flags, immediate change callback, back, optional reduce-motion flag and optional story replay callback |
 | `showShop` | Balance, Meta catalog, owned item IDs, selected ID callback, and back |
-| `showAdConfirm` | Placement (`time` or `interstitial`), accept, and cancel |
 | `showFakeAd` | Completion callback receiving `true` after three visible seconds or `false` on early close |
 | `showPurchaseConfirm` | Localized offer label, accept, cancel, and optional numeric coin cost. Mock shop offers can omit the cost. |
 | `showTimePurchase` | Current coin balance, price, accept, and cancel for adding 30 seconds during play |
@@ -32,11 +31,7 @@ The main menu opens `showDailyReward` with a Meta state getter and guarded claim
 Decision #21 uses `dialogButtons.ts` for modal buttons. Pass an explicit `tone` when visual intent differs from the default positive primary and neutral secondary actions. `primary` still sets initial keyboard focus. Menu and the debug map queue the dialog atlas only when both public files are present and the atlas is uncached. WebGL uses atlas nine-slices at half scale with 32/32/32/40 texture-pixel slice margins. Canvas and missing button frames use drawn backgrounds. Corner and mascot frames appear when available.
 
 ```ts
-modal = ui.showAdConfirm(this, "time", () => {
-  modal = ui.showFakeAd(this, (completed) => {
-    finishTimeAdForCurrentAttempt(completed);
-  });
-}, reopenLossWithCurrentState);
+modal = ui.showFakeAd(this, finishTimeAdForCurrentAttempt);
 
 modal = ui.showSettings(this, settings.music, settings.sfx, (music, sfx) => {
   meta.setSettings(music, sfx);

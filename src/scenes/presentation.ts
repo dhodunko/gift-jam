@@ -10,7 +10,7 @@ const DEFAULT_THEME = {
 
 type Palette = typeof DEFAULT_THEME;
 type FrameRef = { key: string; frame?: string };
-export const WORKSHOP_ATLAS = "workshop-v2";
+export const WORKSHOP_ATLAS = "workshop-v3";
 export const UI_FONT = SYSTEM_FONT;
 
 export function palette(scene: Phaser.Scene): Palette {
@@ -199,9 +199,6 @@ export function frameFor(scene: Phaser.Scene, name: string): FrameRef {
     if (isBelt) {
       g.lineStyle(2, 0xffebba, 0.68);
       g.lineBetween(9, height - 9, width - 9, height - 9);
-      for (const x of [16, width - 16]) {
-        g.lineBetween(x - 4, 16, x, 11).lineBetween(x, 11, x + 4, 16);
-      }
     } else {
       g.fillStyle(0xffe4b0, 0.45).fillRect(7, 26, 50, 9).fillRect(27, 3, 10, 53);
       g.fillStyle(0xffe4b0).fillEllipse(26, 25, 14, 8).fillEllipse(38, 25, 14, 8);

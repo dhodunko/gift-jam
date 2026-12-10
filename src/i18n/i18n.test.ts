@@ -11,6 +11,13 @@ const placeholders = (value: string) => [...new Set(value.match(/\{\w+\}/g))].so
 afterEach(async () => { await initLocale(null, [], () => {}); });
 
 describe("localization", () => {
+  it("ships all four comic captions and three controls in every locale", () => {
+    const keys = ["comic.1", "comic.2", "comic.3", "comic.4", "comic.replay", "comic.skip", "comic.start"];
+    for (const [file, catalog] of Object.entries(catalogs)) {
+      expect(Object.keys(catalog).filter(key => key.startsWith("comic.")).sort(), file).toEqual(keys);
+    }
+  });
+
   it("ships only the supported catalogs with identical keys and placeholder names", () => {
     expect(Object.keys(catalogs).sort()).toEqual(Object.keys(LANGUAGES).map(locale => `./locales/${locale}.json`).sort());
     const keys = Object.keys(uk).sort();

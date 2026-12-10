@@ -7,6 +7,7 @@ Import `createMeta` and the types below from `src/meta/index.ts`. The factory re
 ```ts
 createMeta(store: SaveStore, nowMs?: () => number): MenuMeta
 state(): MetaSaveData
+markComicSeen(): void
 currentLevel(): number | null
 canPlay(): boolean
 maxLives(): number
@@ -57,13 +58,15 @@ grantBooster(kind: BoosterKind, n: number): void
 
 ## Existing save and ads
 
+- `state().comicSeen` defaults to false for fresh and legacy saves. Call `markComicSeen()` after the first comic is finished or skipped. Replays leave the flag unchanged.
 - `getStars` returns the best timed rating for a level, or 0 when none has been recorded, including legacy saves. `setStars` saves only improvements from 1 to 3. `bestStars` is separate from first-clear stars used by progression, the profile, and the leaderboard.
 - `gift-jam/save/v1` reconciles stars and first-clear IDs, derives missing historical decoration points and campaign completion, and fills missing menu fields. The decoration migration saves `earnedDecorationPoints` and `placedDecorationStage` on load. Legacy saves without a placed stage retain the tree previously shown for their point total. Points above the placed stage remain available for placement. The cheat panel writes both current decoration fields directly. Meta still accepts the previous cheat panel's `decorationPoints` override in migrated records. Future-version records are preserved.
 - Acquire browser storage in a try block and supply a session store if acquisition fails. Use one Meta instance per application. Denied or full storage leaves transaction results in memory. Attempt IDs and wheel animation IDs are local to that instance. Concurrent tabs have independent in-memory state.
 - Older v1 saves start the daily calendar at day 1 and keep all historical clears toward unclaimed milestones. The daily reset cheat clears claim history. The milestone add cheat marks up to 15 additional levels cleared. The milestone reset cheat clears milestone claims for replay. Resetting claim history preserves balances already awarded.
 - For ads, use `canAd(placement: string, levelId: number, nowMs: number): boolean` and `finishAd(placement: string, levelId: number, nowMs: number, completed: boolean, done: (granted: boolean) => void): void`. A completed first-clear double ad grants additional coins. Unclaimed double rewards expire on retry, level change or reload.
-- Call `offerInterstitial(levelId: number, nowMs: number): boolean` on a win transition. Prompt cooldown starts immediately, including when declined. On consent, call `beginInterstitial(levelId: number, nowMs: number): boolean` before the countdown. This records the impression and lets completion and early close advance the flow. Prompt and impression history retain their separate existing storage keys. No Ads disables interstitials and preserves voluntary rewarded ads.
-- Call `offerLossInterstitial(levelId, nowMs)` before `finalizeLoss` when the player chooses retry or menu from a timeout popup that offered rewarded time. A true result records the prompt and starts the shared three-minute cooldown. Finalize the loss immediately. On consent, call beginLossInterstitial with that attempt ID to record the impression before starting the countdown. Navigate on skip, completion or early close. The loss placement starts at level 18 and leaves between-level spacing intact.
+- On a win transition, call `offerInterstitial(levelId, nowMs)` and then `beginInterstitial(levelId, nowMs)` to start the countdown automatically. On retry or menu from a loss, call `offerLossInterstitial(levelId, nowMs)` before `finalizeLoss(attemptId)`. If offered, call `beginLossInterstitial(attemptId, nowMs)` immediately after finalizing and start the countdown. Navigate on completion, early close or ineligibility.
+- Both placements apply from level 7 through the penultimate campaign level. A completed rewarded ad on the attempt or No Ads blocks the interstitial. Paid and stored time leave it eligible.
+- Wins and finalized losses in range count once, including finishes blocked by rewarded ads or cooldown. With empty history the second finish can show. After a showing, reset the counter and wait for two missed finishes before trying on a subsequent finish. The persisted counter caps at two. At least 120,000 ms must pass after the most recent impression or prompt. Both v1 history keys are retained, missing counts start at zero, and future timestamps are clamped on load.
 - `purchase(id: string, confirmed: boolean, done: (granted: boolean) => void): void` and ad callbacks complete synchronously after updating state. `buyTime(): boolean` remains available to the existing Game scene.
 
 The prototype uses a 100-coin full refill with five max lives, no regeneration, and one free spin per UTC day. Refill and wheel balance are in `economy.json`. The leaderboard and purchases use local demo data and mock transactions.

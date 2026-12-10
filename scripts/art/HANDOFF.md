@@ -1,6 +1,6 @@
 # Art handoff
 
-The Cozy Workshop atlas contains 36 untrimmed, unrotated frames in a 1024 × 1024 RGBA PNG. The workshop PNG and frame JSON total 137,919 bytes.
+The Cozy Workshop atlas contains 36 untrimmed, unrotated frames in a 1024 × 1024 RGBA PNG. The workshop PNG and frame JSON total 132,805 bytes.
 
 The [dialog atlas handoff](../../art/dialog/HANDOFF.md) lists button slice margins, corner placements and elf portrait sizes.
 
@@ -10,12 +10,12 @@ The [booster atlas handoff](../../art/boosters/HANDOFF.md) lists all 13 frames, 
 
 ## Scenes and UI
 
-Load the atlas with texture key `workshop-v2` from `import.meta.env.BASE_URL + 'assets/workshop.png?v=2'` and the matching `workshop.json`. Load `theme.json` from the same directory. It contains the theme name, four CSS hex UI colors and the five gift colors.
+Load the atlas with texture key `workshop-v3` from `import.meta.env.BASE_URL + 'assets/workshop.png?v=3'` and the matching `workshop.json`. Load `theme.json` from the same directory. It contains the theme name, four CSS hex UI colors and the five gift colors.
 
 | Frames | Pixel size and placement |
 | --- | --- |
 | `gift-0` through `gift-4` | 64 × 64. Nine-slice bands are 12 px on each edge. The gift includes a coloured box, ribbon and bow. |
-| `belt-0-1` through `belt-4-2` | Width 1 is 192 × 192. Width 2 is 384 × 192. Each cell displays at 64 logical pixels. Use the center origin. Chevrons face up. Rotate 0°, 90°, 180°, or 270° for Top, Right, Bottom, or Left respectively. |
+| `belt-0-1` through `belt-4-2` | Width 1 is 192 × 192. Width 2 is 384 × 192. Each cell displays at 64 logical pixels. Use the center origin. Rotate 0°, 90°, 180°, or 270° for Top, Right, Bottom, or Left respectively. |
 | `elf-idle`, `elf-pack`, `elf-cheer` | 64 × 80 with a shared feet anchor at (32, 75), normalized to (0.5, 0.9375). |
 | `santa`, `reindeer`, `snowman` | 80 × 80, with the ground line near y = 75. |
 | `sleigh`, `tree` | 144 × 96 and 88 × 96 respectively. |

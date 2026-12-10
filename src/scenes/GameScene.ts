@@ -4,7 +4,7 @@ import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { SFX_DURATION } from "./audio/ids";
-import type { Board } from "../core/board";
+import type { Board, ReachablePlacement } from "../core/board";
 import { forcedLevelBackground, startLevelTiming } from "../cheats";
 import { playLevel } from "./playLevel";
 import { starsForClear } from "../core/stars";
@@ -14,6 +14,7 @@ import { AxisParcel, type Parcel } from "./axisArrows";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { SmoothDrag } from "./smoothDrag";
+import { reachableExitIds } from "./exitHighlight";
 import { HEIGHT, TIME_COST, TIME_GRANT, WIDTH, outward } from "./geometry";
 import { cameraScrollAtRest } from "./renderCamera";
 import { scenePorts, type Popup, type ScenePorts } from "./ports";
@@ -24,6 +25,7 @@ import { addWorkshopBackdrop, addWorkshopSnow, addWorkshopTree, LEVEL_BACKDROPS 
 import { gameTrimTexture, workshopButton } from "./workshopControls";
 import { DialogFlow, watchScene } from "./sceneFlow";
 import { isLastSecondWin } from "./lastSecondWin";
+import { showLoadingPanel } from "./loadingPanel";
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 type Text = Phaser.GameObjects.Text;
@@ -37,6 +39,8 @@ interface Attempt {
   level: LevelData;
   board: BoardView;
   rules: Board;
+  // Gift IDs are cached for the current board version. Clear on any board change.
+  reachability: Map<number, { placements: ReachablePlacement[]; exitIds: ReadonlySet<number> }>;
   dialogs: DialogFlow;
   timer: Text;
   timerSlot: Phaser.GameObjects.Image;
@@ -114,6 +118,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists(key) && availableBackdrops.includes(`/public/assets/${key}.png`)) {
       this.load.image(key, `${import.meta.env.BASE_URL}assets/${key}.png`);
     }
+    showLoadingPanel(this);
   }
 
   create(): void {
@@ -147,6 +152,8 @@ export class GameScene extends Phaser.Scene {
     const timerRelief = sprite(this, "star", timerWarning.x, timerWarning.y).setDisplaySize(14, 14).setVisible(false);
     const board = new BoardView(this, level, this.background, reduceMotion, boosterBoardBottom(save.boostersUnlocked));
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
+    addWorkshopTree(this);
+    sprite(this, mascot, 345, 85).setDisplaySize(69, 69).setDepth(-1);
     const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
     this.add.image(coinX - 58, 750, gameTrimTexture(this, "wallet", this.background)).setOrigin(0).setScale(1 / density);
     sprite(this, "coin", coinX - 28, 774).setDisplaySize(26, 26);
@@ -162,7 +169,8 @@ export class GameScene extends Phaser.Scene {
     });
 
     const attempt: Attempt = {
-      id, metaId, ports, game, deliveries: new Map(), level, board, rules, dialogs: new DialogFlow(() => {
+      id, metaId, ports, game, deliveries: new Map(), level, board, rules, reachability: new Map(),
+      dialogs: new DialogFlow(() => {
         if (this.attempt !== attempt) return;
         attempt.lastTick = performance.now();
         attempt.boosters?.suspend(attempt.hidden, attempt.dialogs.busy);
@@ -193,7 +201,12 @@ export class GameScene extends Phaser.Scene {
       state: () => game.state(),
       remove: ids => {
         attempt.animating = true;
-        return game.removeGifts(ids);
+        const result = game.removeGifts(ids);
+        if (result.giftIds.length) {
+          attempt.reachability.clear();
+          board.highlightMouths();
+        }
+        return result;
       },
       finish: (result, colors) => this.finishBooster(attempt, result, colors),
     }, save.boostersUnlocked, BOOSTER_KINDS.some(kind => save.boostersUnlocked[kind] && !previouslyUnlocked[kind]));
@@ -208,8 +221,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     game.on(GameEvent.MoveApplied, payload => {
+      if (this.attempt !== attempt) return;
       const result = payload as MoveResult;
-      if (this.attempt === attempt && result.exitId === -1) this.animateMove(attempt, result);
+      if (!result.blocked) attempt.reachability.clear();
+      if (result.exitId === -1) this.animateMove(attempt, result);
     });
     game.on(GameEvent.Delivered, payload => {
       if (this.attempt !== attempt) return;
@@ -247,19 +262,14 @@ export class GameScene extends Phaser.Scene {
       this.finishTiming?.();
       this.finishTiming = undefined;
       this.time.delayedCall(0, () => {
-        const tree = addWorkshopTree(this);
-        const character = sprite(this, mascot, 345, 85).setDisplaySize(69, 69);
-        // Put delayed decoration behind dialogs and the reward flash.
-        character.setDepth(-1);
         attempt.snowfall = addWorkshopSnow(this, attempt.boostersEnabled ? PARTICLES.boosterAmbient : PARTICLES.ambient, this.background);
         if (!reduceMotion) this.tweens.add({
-          targets: [tree.setAlpha(0), character.setAlpha(0), attempt.snowfall.setAlpha(0)],
+          targets: attempt.snowfall.setAlpha(0),
           alpha: 1, duration: 110, ease: "Sine.Out",
         });
       });
     };
     this.events.once(Phaser.Scenes.Events.RENDER, afterFirstRender);
-    if (!reduceMotion) this.cameras.main.fadeIn(120, 233, 183, 129);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.off(Phaser.Scenes.Events.RENDER, afterFirstRender);
       this.finishTiming = undefined;
@@ -333,28 +343,35 @@ export class GameScene extends Phaser.Scene {
       && attempt.status === GameStatus.Playing;
   }
 
+  private reachabilityFor(attempt: Attempt, giftId: number) {
+    const cached = attempt.reachability.get(giftId);
+    if (cached) return cached;
+    const placements = attempt.rules.reachable(attempt.game.state(), giftId);
+    const reachability = { placements, exitIds: reachableExitIds(placements) };
+    attempt.reachability.set(giftId, reachability);
+    return reachability;
+  }
+
   private addGift(attempt: Attempt, gift: GiftDef): Parcel {
     const giftImage = attempt.board.addGift(gift, (pointer, selected) => {
       if (!this.ready(attempt) || this.drag || !pointer.primaryDown || attempt.boosters?.pickGift(selected.id)) return;
-      const state = attempt.game.state();
-      const current = state.gifts.find(candidate => candidate.id === selected.id);
       const image = attempt.board.gifts.get(selected.id);
-      if (!current || current.delivered || !image) return;
-      const placements = attempt.rules.reachable(state, current.id);
+      if (!image) return;
+      const { placements, exitIds } = this.reachabilityFor(attempt, selected.id);
       if (!placements.length) return;
       this.drag = {
-        pointerId: pointer.id, giftId: current.id, image, pointerX: pointer.x, pointerY: pointer.y,
-        startX: image.x, startY: image.y, motion: new SmoothDrag(placements, current.axis),
+        pointerId: pointer.id, giftId: selected.id, image, pointerX: pointer.x, pointerY: pointer.y,
+        startX: image.x, startY: image.y, motion: new SmoothDrag(placements, selected.axis),
       };
       attempt.bumpSounded = false;
       audio.play("gift_pick_up");
-      attempt.board.highlight(current);
+      attempt.board.highlight(selected, exitIds);
       this.tweens.killTweensOf(image);
       if (!(image instanceof AxisParcel)) image.setScale(1.025 * GIFT_SCALE);
     });
     const hover = (pointer: Phaser.Input.Pointer) => {
       if (!pointer.wasTouch && !pointer.primaryDown && !this.drag && this.ready(attempt)) {
-        attempt.board.highlightMouths(gift.color);
+        attempt.board.highlightMouths(this.reachabilityFor(attempt, gift.id).exitIds);
       }
     };
     const face = giftImage instanceof AxisParcel ? giftImage.face : giftImage;
@@ -681,58 +698,49 @@ export class GameScene extends Phaser.Scene {
     const hasStock = canContinue && !attempt.timeUsed && meta.state().timeStock > 0;
     const canReward = canContinue && meta.canAd("time", id, Date.now());
     dialogs.show(once => ui.showLose(this, canReward,
-      once(() => this.finishLoss(attempt, true, canReward)),
+      once(() => this.finishLoss(attempt, true)),
       once(() => this.ad(attempt, "time", granted => {
         if (granted) this.grantTime(attempt, TIME_GRANT);
         else this.showLose(attempt);
       })),
-      once(() => this.finishLoss(attempt, false, canReward)),
+      once(() => this.finishLoss(attempt, false)),
       hasStock ? once(() => {
         const seconds = meta.useTimeStock(attempt.metaId);
         if (seconds > 0) this.grantTime(attempt, seconds);
         else this.showLose(attempt);
-      }) : undefined));
+      }) : undefined, meta.state().settings.reduceMotion));
   }
 
-  private finishLoss(attempt: Attempt, retry: boolean, declinedReward: boolean): void {
+  private finishLoss(attempt: Attempt, retry: boolean): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
-    const showInterstitial = declinedReward && meta.offerLossInterstitial(id, Date.now());
+    const now = Date.now();
+    const showInterstitial = meta.offerLossInterstitial(id, now);
     if (meta.finalizeLoss(attempt.metaId)) audio.play("life_lost");
     const canRetry = retry && meta.canPlay();
     const leave = () => this.leave(attempt, canRetry ? "Game" : "Menu", retry && !canRetry);
-    if (!showInterstitial) { leave(); return; }
-    dialogs.show(once => ui.showAdConfirm(this, "lossInterstitial", once(() => {
-      if (!meta.beginLossInterstitial(attempt.metaId, Date.now())) { leave(); return; }
-      dialogs.show(finish => ui.showFakeAd(this, finish(leave)));
-    }), once(leave)));
+    if (showInterstitial && meta.beginLossInterstitial(attempt.metaId, now)) {
+      dialogs.show(once => ui.showFakeAd(this, once(leave)));
+    } else leave();
   }
 
   private advance(attempt: Attempt): void {
-    if (attempt.ports.meta.currentLevel() === null) this.leave(attempt, "Menu");
-    else this.ad(attempt, "interstitial", () => this.leave(attempt, "Menu"));
+    const { ports: { meta, ui }, id, dialogs } = attempt;
+    const now = Date.now();
+    const leave = () => this.leave(attempt, "Menu");
+    if (meta.currentLevel() !== null && meta.offerInterstitial(id, now) && meta.beginInterstitial(id, now)) {
+      dialogs.show(once => ui.showFakeAd(this, once(leave)));
+    } else leave();
   }
 
-  private ad(attempt: Attempt, placement: "time" | "double" | "interstitial", done: (granted: boolean) => void): void {
+  private ad(attempt: Attempt, placement: "time" | "double", done: (granted: boolean) => void): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
-    const interstitial = placement === "interstitial";
-    const now = Date.now();
-    const eligible = interstitial ? meta.offerInterstitial(id, now) : meta.canAd(placement, id, now);
-    if (!eligible) { done(false); return; }
+    if (!meta.canAd(placement, id, Date.now())) { done(false); return; }
     const finishAd = (completed: boolean) => {
-      if (interstitial) { done(completed); return; }
       // The double is guaranteed once accepted, even if the mock ad closes early.
       dialogs.wait<boolean>(resolve => meta.finishAd(placement, id, Date.now(), completed || placement === "double", resolve), done);
     };
-    const playAd = () => dialogs.show(once => ui.showFakeAd(this, once(finishAd)));
-    if (placement === "double") {
-      if (meta.state().noAds) finishAd(false);
-      else playAd();
-      return;
-    }
-    dialogs.show(once => ui.showAdConfirm(this, placement, once(() => {
-      if (interstitial && !meta.beginInterstitial(id, Date.now())) { done(false); return; }
-      playAd();
-    }), once(() => done(false))));
+    if (placement === "double" && meta.state().noAds) finishAd(false);
+    else dialogs.show(once => ui.showFakeAd(this, once(finishAd)));
   }
 
   private leave(attempt: Attempt, scene: "Game" | "Menu", offerLives = false): void {

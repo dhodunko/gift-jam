@@ -88,13 +88,6 @@ export const fixturePopups: PopupFunctions = {
     panel(s, t("time.purchase"), t("shop.balance", { coins: coinAmount(coins) }), [
       { caption: t("time.buy", { price: coinAmount(price) }), run: accept }, { caption: t("action.cancel"), run: cancel },
     ]),
-  showAdConfirm: (s, placement, accept, cancel) => panel(s, t("ad.title"), ({
-    time: t("fixture.adTime"),
-    double: t("fixture.adDouble"),
-    interstitial: t("fixture.adBreak"),
-  })[placement] ?? "", [
-    { caption: t("action.watch"), run: accept }, { caption: t("action.skip"), run: cancel },
-  ]),
   showFakeAd(s, done) {
     let seconds = 3;
     let popup: Popup;

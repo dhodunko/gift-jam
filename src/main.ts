@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { createGame } from "./core";
 import { getLevel } from "./levels";
 import { createMeta, type SaveStore } from "./meta";
-import { BootScene, MenuScene, LevelMapScene, GameScene, configureScenes } from "./scenes";
+import { BootScene, ComicScene, MenuScene, LevelMapScene, GameScene, configureScenes } from "./scenes";
 import { HEIGHT, WIDTH } from "./scenes/geometry";
 import { RenderCamera } from "./scenes/renderCamera";
 import { selectRenderScale } from "./scenes/renderScale";
@@ -58,7 +58,7 @@ async function start(): Promise<void> {
     },
     callbacks: { postBoot: installViewportRefresh },
     plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
-    scene: [BootScene, MenuScene, LevelMapScene, GameScene],
+    scene: [BootScene, ComicScene, MenuScene, LevelMapScene, GameScene],
   });
 
   installCheats(game);
