@@ -300,6 +300,7 @@ export class MenuScene extends Phaser.Scene {
             const index = meta.spin(Math.random);
             if (index === null) return null;
             spinId = meta.wheelState().spinId;
+            updateRewardBadges();
             return { index, livesAdded: meta.state().lives - previousLives };
           },
           finish: () => {
@@ -312,36 +313,38 @@ export class MenuScene extends Phaser.Scene {
         }));
       };
 
-      const tile = (x: number, y: number, frame: string, caption: string, run: () => void) => {
+      const tile = (x: number, y: number, frame: string, run: () => void) => {
         art("side_tile", x, y).setDisplaySize(TILE_WIDTH, TILE_HEIGHT);
-        const size = frame === "gift" ? 28 : 32;
-        this.add.image(x + 34, y + 21, MENU_ATLAS, frame)
-          .setDisplaySize(size, 32);
-        const fontSize = caption.includes("\n") ? 12 : 14;
-        const tileLabel = text(x + 34, y + 50, caption, fontSize);
-        fitText(tileLabel, fontSize, TILE_WIDTH - 10);
-        tileLabel.setLineSpacing(15 - tileLabel.getTextMetrics().fontSize);
-        control(x + 34, y + 36, TILE_WIDTH, TILE_HEIGHT, run);
+        const centerX = x + TILE_WIDTH / 2;
+        const centerY = y + TILE_HEIGHT / 2;
+        const icon = this.add.image(centerX, centerY, MENU_ATLAS, frame);
+        icon.setScale(37 / Math.max(icon.width, icon.height));
+        control(centerX, centerY, TILE_WIDTH, TILE_HEIGHT, run);
       };
       const daily = () => dialogs.show(once => showDailyReward(this, () => meta.getDailyReward(), once(() => {
         const previousLives = meta.state().lives;
         const reward = meta.claimDailyReward();
         if (!reward) { daily(); return; }
         refreshHud?.();
-        updateDailyBadge();
+        updateRewardBadges();
         showReward({ ...reward, lives: meta.state().lives - previousLives }, false);
       }), once(daily), once(() => {})));
-      tile(SIDE_INSET, TILE_TOP, "shop", "Магазин", () => shop());
-      tile(SIDE_INSET, TILE_TOP + TILE_STEP, "no_ads", "Без\nреклами", () => offer("noAds"));
-      tile(SIDE_INSET, TILE_TOP + 2 * TILE_STEP, "trophy", "Лідерборд", openLeaderboard);
+      tile(SIDE_INSET, TILE_TOP, "shop", () => shop());
+      tile(SIDE_INSET, TILE_TOP + TILE_STEP, "no_ads", () => offer("noAds"));
+      tile(SIDE_INSET, TILE_TOP + 2 * TILE_STEP, "trophy", openLeaderboard);
       group(-92, 0, 20);
-      tile(RIGHT_TILE, TILE_TOP, "wheel_icon", "Колесо\nфортуни", wheel);
-      tile(RIGHT_TILE, TILE_TOP + TILE_STEP, "gift", "Щоденна\nнагорода", daily);
+      tile(RIGHT_TILE, TILE_TOP, "wheel_icon", wheel);
+      const freeSpinBadge = art("star", RIGHT_TILE + TILE_WIDTH - 9, TILE_TOP + 9)
+        .setOrigin(0.5).setDisplaySize(18, 18);
+      tile(RIGHT_TILE, TILE_TOP + TILE_STEP, "gift", daily);
       const dailyBadge = this.add.circle(RIGHT_TILE + TILE_WIDTH - 9, TILE_TOP + TILE_STEP + 9, 5, 0xbd2b3c)
         .setStrokeStyle(2, 0xfff3db);
-      const updateDailyBadge = () => dailyBadge.setVisible(meta.getDailyReward().canClaim);
-      this.time.addEvent({ delay: 1000, loop: true, callback: updateDailyBadge });
-      updateDailyBadge();
+      const updateRewardBadges = () => {
+        freeSpinBadge.setVisible(meta.wheelState().spinsLeft > 0);
+        dailyBadge.setVisible(meta.getDailyReward().canClaim);
+      };
+      this.time.addEvent({ delay: 1000, loop: true, callback: updateRewardBadges });
+      updateRewardBadges();
       group(92, 0, 20);
 
       const milestoneGlow = this.add.graphics().lineStyle(5, 0xffdc75, 0.55)
@@ -427,8 +430,8 @@ export class MenuScene extends Phaser.Scene {
           tree.sparkleAt(MILESTONE_STAR_X, MILESTONE_Y);
         }
         if (milestone || reduceMotion) return;
-        const fromX = RIGHT_TILE + 34;
-        const fromY = TILE_TOP + TILE_STEP + 21;
+        const fromX = RIGHT_TILE + TILE_WIDTH / 2;
+        const fromY = TILE_TOP + TILE_STEP + TILE_HEIGHT / 2;
         rewardGift.setPosition(fromX, fromY).setVisible(true);
         rewardFly = this.tweens.addCounter({
           from: 0, to: 1, duration: 440, ease: "Sine.InOut",
@@ -612,7 +615,7 @@ export class MenuScene extends Phaser.Scene {
         suspended = hidden;
         this.input.enabled = !hidden && !revealing;
         tree.suspend(hidden);
-        if (!hidden) updateDailyBadge();
+        if (!hidden) updateRewardBadges();
       });
       if (entry.offerLives) offer("lives");
     }
