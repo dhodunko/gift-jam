@@ -7,6 +7,7 @@ import economy from "../meta/economy.json";
 import { type GiftColor, type GiftRemoval, type GameState } from "../shared/types";
 import { audio } from "./audio/AudioBus";
 import type { BoardView } from "./boardView";
+import type { Parcel } from "./axisArrows";
 import { GIFT_SCALE } from "./giftTexture";
 import { HEIGHT, WIDTH } from "./geometry";
 import { color, label, palette, sprite } from "./presentation";
@@ -296,7 +297,7 @@ export class BoosterBar {
     return true;
   }
 
-  private launchRocket(slot: Slot, gift: Image, id: number, giftColor: GiftColor): void {
+  private launchRocket(slot: Slot, gift: Parcel, id: number, giftColor: GiftColor): void {
     if (!this.spend("rocket")) return;
     const result = this.play.remove([id]);
     const { layer } = this.play.board;

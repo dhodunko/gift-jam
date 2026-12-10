@@ -62,3 +62,9 @@ For Unity, slice `conveyor-entrances.png` by palette row (72 px tall). Each row 
 ## Boosters
 
 Game alone loads the optional `boosters` atlas on entry once a booster is unlocked. Generated textures cover missing frames and are cached across attempts. BoardView reserves a separate strip for the indicator and controls, plus the picker strip when Grinch is unlocked. The booster FX pools and other Game emitters share a 200-particle live budget.
+
+## Axis-locked gifts
+
+`BoardView.gifts` stores either a parcel image or an `AxisParcel` container. Both expose the same movement and sizing methods. Locked parcels use a clean gift frame and one cached triple-resolution arrow overlay. The parcel face owns input. Arrow tips sit at the bounding-box edge midpoints and shift along the edge only where a notch would expose an arrow to a neighbouring cell. Dragging dims the arrows and holds them still through blocked feedback. Reduced motion keeps them static.
+
+For Unity, import `public/assets/axis-arrow.png` as a sprite. It faces right at triple resolution with the tip at (56, 32) from the top left. Rotate it around the tip at each anchor.

@@ -10,6 +10,7 @@ import { playLevel } from "./playLevel";
 import { starsForClear } from "../core/stars";
 import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type GiftColor, type GiftRemoval, type LevelData, type Move, type MoveResult } from "../shared/types";
 import { GIFT_SCALE } from "./giftTexture";
+import { AxisParcel, type Parcel } from "./axisArrows";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { SmoothDrag } from "./smoothDrag";
@@ -77,7 +78,7 @@ interface Attempt {
 interface Drag {
   pointerId: number;
   giftId: number;
-  image: Phaser.GameObjects.Image;
+  image: Parcel;
   pointerX: number;
   pointerY: number;
   startX: number;
@@ -332,7 +333,7 @@ export class GameScene extends Phaser.Scene {
       && attempt.status === GameStatus.Playing;
   }
 
-  private addGift(attempt: Attempt, gift: GiftDef): Phaser.GameObjects.Image {
+  private addGift(attempt: Attempt, gift: GiftDef): Parcel {
     const giftImage = attempt.board.addGift(gift, (pointer, selected) => {
       if (!this.ready(attempt) || this.drag || !pointer.primaryDown || attempt.boosters?.pickGift(selected.id)) return;
       const state = attempt.game.state();
@@ -349,16 +350,17 @@ export class GameScene extends Phaser.Scene {
       audio.play("gift_pick_up");
       attempt.board.highlight(current);
       this.tweens.killTweensOf(image);
-      image.setScale(1.025 * GIFT_SCALE);
+      if (!(image instanceof AxisParcel)) image.setScale(1.025 * GIFT_SCALE);
     });
     const hover = (pointer: Phaser.Input.Pointer) => {
       if (!pointer.wasTouch && !pointer.primaryDown && !this.drag && this.ready(attempt)) {
         attempt.board.highlightMouths(gift.color);
       }
     };
-    giftImage.on("pointerover", hover);
-    giftImage.on("pointermove", hover);
-    giftImage.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+    const face = giftImage instanceof AxisParcel ? giftImage.face : giftImage;
+    face.on("pointerover", hover);
+    face.on("pointermove", hover);
+    face.on("pointerout", (pointer: Phaser.Input.Pointer) => {
       if (!pointer.wasTouch && !this.drag) attempt.board.highlightMouths();
     });
     return giftImage;

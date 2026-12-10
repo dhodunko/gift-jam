@@ -55,7 +55,8 @@ export function giftOutline(cells: Cell[], size: number): Cell[] {
 }
 
 function parcelFrame(gift: GiftDef): string {
-  return `parcel-${gift.color}-${gift.w}x${gift.h}-${gift.axis ?? Axis.Any}`;
+  // Atlas frames for locked gifts contain the old lock badge.
+  return `parcel-${gift.color}-${gift.w}x${gift.h}-${Axis.Any}`;
 }
 
 export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): Phaser.Textures.Frame {
@@ -92,8 +93,6 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
   };
   let knotX = w * 0.25;
   let knotY = 13;
-  let lockX = w - 12;
-  let lockY = 14;
   if (gift.cells) {
     const outline = giftOutline(gift.cells, cell);
     const parcel = new Path2D();
@@ -108,8 +107,6 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     const center = (lane: number) => (lane + 0.5) * cell - 3;
     knotX = center(hub.x);
     knotY = center(hub.y);
-    lockX = center(arms[arms.length - 1].x) + cell * 0.28;
-    lockY = center(arms[arms.length - 1].y) - cell * 0.24;
     ctx.save();
     ctx.clip(parcel);
     ctx.fillStyle = "#673f36";
@@ -167,13 +164,6 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
   box(-3, -4, 6, 6, 2, "#e9ae64");
   ctx.restore();
 
-  if (gift.axis === Axis.Horizontal || gift.axis === Axis.Vertical) {
-    box(lockX - 10, lockY - 13, 20, 16, 5, "#493039");
-    ctx.fillStyle = "#fff5dc";
-    ctx.font = "bold 16px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(gift.axis === Axis.Horizontal ? "↔" : "↕", lockX, lockY);
-  }
   texture.refresh();
   return scene.textures.getFrame(key);
 }

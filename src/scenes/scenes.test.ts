@@ -14,6 +14,7 @@ import { DialogFlow, watchScene } from "./sceneFlow";
 vi.mock("phaser", () => ({
   default: {
     Scene: class {},
+    GameObjects: { Container: class {} },
     Plugins: { ScenePlugin: class {} },
     Scenes: { Events: { SHUTDOWN: "shutdown", DESTROY: "destroy" } },
     Scale: { Events: { RESIZE: "resize" } },
