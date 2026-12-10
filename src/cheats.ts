@@ -1,4 +1,4 @@
-import { getLocale, onLocaleChange, LANGUAGES, setLocale, t } from "./i18n";
+import { getLocale, LANGUAGES, setLocale, t } from "./i18n";
 // Debug cheat panel for testers. Plain DOM overlay: edits the save record and reloads,
 // and can sample rendered frames when the FPS HUD is enabled.
 // Open: add ?cheats=1 to the URL once (remembered), or tap the top-left corner 5 times quickly.
@@ -6,6 +6,7 @@ import type Phaser from "phaser";
 import economy from "./meta/economy.json";
 import { SAVE_KEY, INTERSTITIAL_KEY, INTERSTITIAL_PROMPT_KEY, normalizeSave } from "./meta/storage";
 
+const cheatText: typeof t = (key, params) => t(key, params, "uk");
 const FLAG_KEY = "gift-jam/cheats";
 let cheatsEnabled = false;
 let stopHud: (() => void) | undefined;
@@ -87,7 +88,7 @@ export function startLevelTiming(id: number): (() => void) | undefined {
 function showPerfHud(game: Phaser.Game): () => void {
   const hud = document.createElement("output");
   hud.style.cssText = "position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);z-index:9998;background:#281810e8;color:#fff7e6;padding:3px 6px;font:11px monospace;pointer-events:none";
-  hud.textContent = t("cheats.frameTime");
+  hud.textContent = cheatText("cheats.frameTime");
   document.body.append(hud);
 
   const samples = new Float64Array(120);
@@ -110,7 +111,7 @@ function showPerfHud(game: Phaser.Game): () => void {
       if (now - painted >= 250) {
         let worst = 0;
         for (let i = 0; i < count; i++) worst = Math.max(worst, samples[i]);
-        const text = t("cheats.frameSample", { fps: (1000 * count / sum).toFixed(0), ms: worst.toFixed(1) });
+        const text = cheatText("cheats.frameSample", { fps: (1000 * count / sum).toFixed(0), ms: worst.toFixed(1) });
         if (hud.textContent !== text) hud.textContent = text;
         painted = now;
       }
@@ -133,10 +134,10 @@ function buildPanel(game: Phaser.Game): HTMLDivElement {
   const head = document.createElement("div");
   head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
   const heading = document.createElement("b");
-  heading.textContent = `${t("cheats.title")} · ${t("common.build", { build: __BUILD__ })}`;
+  heading.textContent = `${cheatText("cheats.title")} · ${cheatText("common.build", { build: __BUILD__ })}`;
   const summary = document.createElement("span");
   summary.style.opacity = "0.8";
-  summary.textContent = t("cheats.summary", { level: String(save.unlockedLevel ?? FIRST), coins: String(save.coins ?? "—") });
+  summary.textContent = cheatText("cheats.summary", { level: String(save.unlockedLevel ?? FIRST), coins: String(save.coins ?? "—") });
   head.append(heading, summary);
   const grid = document.createElement("div");
   grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px";
@@ -148,17 +149,17 @@ function buildPanel(game: Phaser.Game): HTMLDivElement {
 
   grid.append(
     levelInput,
-    button(t("cheats.jump"), () => jumpTo(Number(levelInput.value))),
-    button(t("cheats.unlock"), () => jumpTo(LAST)),
-    button(t("cheats.finish"), () => jumpTo(LAST + 1)),
-    button(t("cheats.addCoins"), () => edit(s => { s.coins = Number(s.coins ?? economy.initial.coins) + 1000; })),
-    button(t("cheats.zeroCoins"), () => edit(s => { s.coins = 0; })),
-    button(t("shop.fullLives"), () => edit(s => { s.lives = economy.demoBalance.lives.max; })),
-    button(t("cheats.zeroLives"), () => edit(s => { s.lives = 0; })),
-    button(t("cheats.addTime"), () => edit(s => { s.timeStock = Number(s.timeStock ?? 0) + 5; })),
-    button(t("cheats.resetWheel"), () => edit(s => { s.wheel = { day: null, spinsUsed: 0 }; })),
-    button(t("cheats.resetDaily"), () => edit(s => { delete s.dailyReward; })),
-    button(t("cheats.addMilestone"), () => edit(s => {
+    button(cheatText("cheats.jump"), () => jumpTo(Number(levelInput.value))),
+    button(cheatText("cheats.unlock"), () => jumpTo(LAST)),
+    button(cheatText("cheats.finish"), () => jumpTo(LAST + 1)),
+    button(cheatText("cheats.addCoins"), () => edit(s => { s.coins = Number(s.coins ?? economy.initial.coins) + 1000; })),
+    button(cheatText("cheats.zeroCoins"), () => edit(s => { s.coins = 0; })),
+    button(cheatText("shop.fullLives"), () => edit(s => { s.lives = economy.demoBalance.lives.max; })),
+    button(cheatText("cheats.zeroLives"), () => edit(s => { s.lives = 0; })),
+    button(cheatText("cheats.addTime"), () => edit(s => { s.timeStock = Number(s.timeStock ?? 0) + 5; })),
+    button(cheatText("cheats.resetWheel"), () => edit(s => { s.wheel = { day: null, spinsUsed: 0 }; })),
+    button(cheatText("cheats.resetDaily"), () => edit(s => { delete s.dailyReward; })),
+    button(cheatText("cheats.addMilestone"), () => edit(s => {
       const { stars } = normalizeSave(s);
       let remaining = economy.demoBalance.milestones.span;
       for (let id = FIRST; id <= LAST && remaining > 0; id++) {
@@ -168,28 +169,28 @@ function buildPanel(game: Phaser.Game): HTMLDivElement {
       }
       s.stars = stars;
     })),
-    button(t("cheats.resetMilestone"), () => edit(s => { delete s.milestonesClaimed; })),
-    button(t("cheats.toggleAds"), () => edit(s => { s.noAds = s.noAds !== true; })),
-    button(t("cheats.resetAds"), () => {
+    button(cheatText("cheats.resetMilestone"), () => edit(s => { delete s.milestonesClaimed; })),
+    button(cheatText("cheats.toggleAds"), () => edit(s => { s.noAds = s.noAds !== true; })),
+    button(cheatText("cheats.resetAds"), () => {
       store()?.removeItem(INTERSTITIAL_KEY); store()?.removeItem(INTERSTITIAL_PROMPT_KEY); location.reload();
     }),
   );
   for (let stage = 0; stage <= MAX_STAGE; stage++) {
-    grid.append(button(stage === 0 ? t("cheats.resetDecor") : t("cheats.stage", { stage }),
+    grid.append(button(stage === 0 ? cheatText("cheats.resetDecor") : cheatText("cheats.stage", { stage }),
       () => edit(save => setDecorationStage(save, stage))));
   }
   for (const code of Object.keys(LANGUAGES)) {
-    const choice = button(t("cheats.language", { code }), () => {
+    const choice = button(cheatText("cheats.language", { code }), () => {
       void setLocale(code).then(applied => { if (applied) location.reload(); });
     });
     choice.disabled = code === getLocale();
     grid.append(choice);
   }
-  const reset = button(t("cheats.reset"), () => { if (confirm(t("cheats.resetConfirm"))) resetAll(); });
+  const reset = button(cheatText("cheats.reset"), () => { if (confirm(cheatText("cheats.resetConfirm"))) resetAll(); });
   reset.style.background = "#9b3b32";
-  const close = button(t("action.close"), () => { panel.style.display = "none"; });
+  const close = button(cheatText("action.close"), () => { panel.style.display = "none"; });
   close.style.background = "#6b5644";
-  const perf = button(t("cheats.frameTime"), () => {
+  const perf = button(cheatText("cheats.frameTime"), () => {
     if (stopHud) {
       stopHud();
       stopHud = undefined;
@@ -222,9 +223,7 @@ export function installCheats(game: Phaser.Game): void {
   if (cheatsEnabled) {
     const toggle = document.createElement("button");
     toggle.textContent = "🛠";
-    const updateLabel = () => toggle.setAttribute("aria-label", t("cheats.title"));
-    updateLabel();
-    onLocaleChange(updateLabel);
+    toggle.setAttribute("aria-label", cheatText("cheats.title"));
     toggle.style.cssText = "position:fixed;left:6px;top:58%;z-index:9998;width:40px;height:40px;border-radius:20px;border:0;background:rgba(40,24,16,.55);font-size:20px";
     // Keep taps on the button away from the game canvas underneath.
     for (const type of ["pointerdown", "pointerup", "touchstart", "touchend"]) toggle.addEventListener(type, e => e.stopPropagation());

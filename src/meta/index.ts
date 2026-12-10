@@ -1,4 +1,5 @@
 import { coinAmount, t, type Locale } from "../i18n";
+import uk from "../i18n/locales/uk.json";
 import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import menu from "./menu.json";
@@ -378,7 +379,7 @@ class OfflineMeta implements MenuMeta {
         have: Math.min(decoration.pointsPerStage, points - stage * decoration.pointsPerStage),
         need: decoration.pointsPerStage,
       },
-      completedLabel: finished ? decoration.finishedLabel : null,
+      completedLabel: finished ? t("menu.decorFinished").replace("\n", " ") : null,
     };
   }
 
@@ -397,7 +398,7 @@ class OfflineMeta implements MenuMeta {
   difficulty(levelId: number): LevelDifficulty | null {
     if (!isLevelId(levelId)) return null;
     const difficulty = difficultyByLevel[levelId] ?? "normal";
-    return { difficulty, ...menu.difficulty[difficulty] };
+    return { difficulty, label: t(`menu.difficulty.${difficulty}`), symbol: menu.difficulty[difficulty].symbol };
   }
 
   setSettings(music: boolean, sfx: boolean, reduceMotion = this.save.settings.reduceMotion): void {
@@ -495,13 +496,17 @@ class OfflineMeta implements MenuMeta {
   }
 
   leaderboard(): Leaderboard {
-    const entries = menu.leaderboard.players.map(player => ({ ...player, isPlayer: false }));
+    const entries = menu.leaderboard.players.map(({ id, ...player }) => ({
+      ...player, name: t(`leaderboard.name.${id}`), isPlayer: false,
+    }));
     const { name, avatarIndex, stars, levelsCleared } = this.profile();
-    entries.push({ name, avatarIndex, stars, levelsCleared, isPlayer: true });
+    entries.push({
+      name: name === uk["profile.player"] ? t("profile.player") : name, avatarIndex, stars, levelsCleared, isPlayer: true,
+    });
     entries.sort((a, b) => b.stars - a.stars || b.levelsCleared - a.levelsCleared);
     return {
       isDemo: true,
-      label: menu.leaderboard.label,
+      label: t("menu.demoLeaderboard"),
       rows: entries.map((entry, i) => ({ rank: i + 1, ...entry })),
     };
   }

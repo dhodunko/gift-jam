@@ -23,16 +23,20 @@ describe("localization", () => {
   });
 
   it.each([
+    [["en-US"], "en"],
     [["uk-UA"], "uk"],
+    [["de-DE"], "de"],
     [["ru-RU"], "en"],
-    [["ru-RU", "uk"], "uk"],
+    [["ru-RU", "uk-UA"], "uk"],
     [["pt-BR"], "pt"],
     [["tr-TR"], "tr"],
     [["ja-JP", "xx"], "en"],
     [["de-AT", "uk-UA"], "de"],
     [[], "en"],
-  ])("detects %j as %s", (languages, locale) => {
+  ])("detects %j as %s", async (languages, locale) => {
     expect(detectLocale(languages)).toBe(locale);
+    await initLocale(null, languages, () => {});
+    expect(getLocale()).toBe(locale);
   });
 
   it("loads the saved locale, interpolates copy and emits only on actual changes", async () => {
@@ -43,6 +47,7 @@ describe("localization", () => {
       await initLocale("tr", ["uk-UA"], save);
       expect(t("game.level", { level: 7 })).toBe("Seviye 7");
       expect(t("missing.key")).toBe("missing.key");
+      expect(t("common.build", { build: 7 }, "uk")).toBe("Збірка 7");
       expect(changed).toHaveBeenLastCalledWith("tr");
       expect(save).not.toHaveBeenCalled();
       expect(await setLocale("ru")).toBe(false);
@@ -55,6 +60,16 @@ describe("localization", () => {
     } finally {
       unsubscribe();
     }
+  });
+
+  it("localizes leaderboard names while preserving player-entered names", async () => {
+    const meta = createMeta({ getItem: () => null, setItem: () => {} });
+    expect(meta.leaderboard().rows[0].name).toBe("Snowflake");
+    expect(meta.leaderboard().rows.find(row => row.isPlayer)?.name).toBe("Player");
+    meta.setProfile("Maria", 0);
+    await setLocale("de");
+    expect(meta.leaderboard().rows[0].name).toBe("Schneeflocke");
+    expect(meta.leaderboard().rows.find(row => row.isPlayer)?.name).toBe("Maria");
   });
 
   it("keeps the latest choice when an earlier lazy import finishes", async () => {

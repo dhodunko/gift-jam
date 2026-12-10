@@ -89,8 +89,8 @@ export function showSettings(
       popup.setBody(t("settings.loadFailed"));
       return;
     }
-    popup.finish(back);
     s.scene.restart({});
+    popup.finish(back);
   };
   const popup = showModal(s, {
     title: t("settings.title"),
@@ -203,15 +203,9 @@ export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
   return popup;
 }
 
-export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Act): Popup {
-  // The deferred MenuScene still supplies coin prices as part of the offer label.
-  const coinOffer = label.match(/^(.+?) (?:за|·) (\d+(?:[ \u00a0\u202f]\d{3})*) монет(?:а|и|у)?$/u);
-  let body = t("purchase.mock", { label });
-  if (coinOffer) {
-    const [, item, amount] = coinOffer;
-    const price = plural("amount.coinsAcc", Number(amount.replace(/\s/gu, "")));
-    body = t("purchase.debit", { label: item, price });
-  }
+export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Act, costCoins: number | null = null): Popup {
+  const body = costCoins === null ? t("purchase.mock", { label })
+    : t("purchase.debit", { label, price: plural("amount.coinsAcc", costCoins) });
   return showModal(s, {
     title: t("purchase.title"),
     body,

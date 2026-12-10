@@ -626,7 +626,7 @@ describe("menu progression", () => {
     }
     expect(meta.decoration()).toEqual({
       points: 41, stage: 8, pendingStage: null, progressToNext: { have: 0, need: 0 },
-      completedLabel: "Ялинку прикрашено!",
+      completedLabel: "Tree decorated!",
     });
     expect(meta.canPlaceDecoration()).toBe(false);
     expect(meta.placeDecoration()).toBeNull();
@@ -653,13 +653,13 @@ describe("menu progression", () => {
     }
   });
 
-  it("reports configured difficulty with Ukrainian labels and distinct symbols", () => {
+  it("reports configured difficulty with localized labels and distinct symbols", () => {
     const meta = createMeta(memoryStore());
-    expect(meta.difficulty(1)).toEqual({ difficulty: "normal", label: "Звичайний", symbol: "•" });
+    expect(meta.difficulty(1)).toEqual({ difficulty: "normal", label: "Normal", symbol: "•" });
     for (const id of [10, 15, 20, 25]) {
-      expect(meta.difficulty(id)).toEqual({ difficulty: "hard", label: "Складний", symbol: "!" });
+      expect(meta.difficulty(id)).toEqual({ difficulty: "hard", label: "Hard", symbol: "!" });
     }
-    expect(meta.difficulty(30)).toEqual({ difficulty: "very_hard", label: "Дуже складний", symbol: "!!" });
+    expect(meta.difficulty(30)).toEqual({ difficulty: "very_hard", label: "Very hard", symbol: "!!" });
     expect(meta.difficulty(31)).toBeNull();
   });
 
@@ -919,7 +919,7 @@ describe("profile and leaderboard", () => {
     expect(reloaded.state().settings).toEqual({ music: true, sfx: false, reduceMotion: true, locale: null });
     expect(reloaded.profile()).toMatchObject({ name: "Марія", avatarIndex: 2, stars: 6, levelsCleared: 6, currentLevelId: 7 });
     const board = reloaded.leaderboard();
-    expect(board).toMatchObject({ isDemo: true, label: "Демонстраційний лідерборд" });
+    expect(board).toMatchObject({ isDemo: true, label: "Demo leaderboard" });
     expect(board.rows).toHaveLength(16);
     expect(board.rows.map(row => row.stars)).toEqual([30, 28, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 6, 5, 3, 1]);
     expect(board.rows.filter(row => row.isPlayer)).toEqual([
