@@ -1,6 +1,6 @@
 # Gift Jam · area tasks and freeze gate
 
-All times are Kyiv. Start six independent worktrees around 12:15. Aim for a playable loop at 13:30, feature freeze at 15:30 and final deploy/full smoke at 16:30. Each row is one task for one gpt-6.2-sol agent at medium effort, budgeted at 60–90 minutes.
+All times are Kyiv. Start six independent worktrees around 12:15. Aim for a playable loop at 13:30, feature freeze at 16:30 and final deploy/full smoke at 16:45 (link by 17:00). Each row is one task for one gpt-6.2-sol agent at medium effort, budgeted at 60–90 minutes.
 
 | Task | Branch | Lead merge dependency |
 |---|---|---|
@@ -36,11 +36,11 @@ Import shared contracts or use the documented local structural fixtures until in
 3. Trace one complete transaction of each kind. A button opens confirmation, Scenes obtains a Meta result, then applies the Core time grant or refreshes UI once. Restart/exit/shutdown invalidates callbacks. Core emits authoritative movement and status events. Double reward does not call clear a second time. Unlock and settings survive reload. Menu, map, loss, final and purchase/ad cancellation routes all return to an actionable screen.
 4. Run `npm test` and `npm run build` on the integrated revision. Run `npm run preview`, open /gift-jam/, verify the split Phaser chunk, frame names, startup requests and transfer size on a cold load. Verify the deployed Pages build number before recording live results. Keep test output, device, browser, build id and outstanding failures in STATUS.md.
 
-## 15:30 freeze checklist
+## 16:30 freeze checklist
 
 - [ ] All six areas integrated with real ports and the approved theme/feature flag. Pending votes default to cozy workshop and twist off. Only balance changes with the level owner's current approval are applied.
 - [ ] Full suite and production build green. All 30 campaign solutions and alternate enabled variants replay. Level 1 teaches an actual drag without a timer. Check a narrow exit, hole and split board on device.
 - [ ] Run live smoke at 390×844 in incognito and on a phone. Verify loading, menu, paged map, drag/slide/bump, delivery, win/lose, retry, pause, settings, shop, seasons teaser and level-30 final. Verify Ukrainian text, symbols, touch bounds, rotation, hidden-tab pause and clean console.
 - [ ] Fresh save has 200 coins. First clear gives 50 and one star exactly once; rewarded double grants only the extra 50. Paid time costs 100. Early-close rewarded gives nothing; completed rewarded time revives once per attempt. Verify both ad pacing limits, early levels, No Ads, starter ownership and persisted progress.
 - [ ] Verify pooled delivery/clear effects, Canvas fallback, actual cold transfer and frame performance on a named device. Record measured results separately from unmeasured checks. Check live version and record every outstanding issue with owner and repro.
-- [ ] At 15:30 freeze features. Use the remaining hour for bugs, polish, levels and audio within existing scope. Re-run affected checks after each fix. At 16:15 pin the most recent smoke-passing revision in STATUS.md. At 16:30 deploy and run full live smoke; use the pinned revision if a P0 requires rollback. Hand the verified URL to the captain.
+- [ ] At 16:30 freeze features. Use the remaining minutes for bugs, polish, levels and audio within existing scope. Re-run affected checks after each fix. At 16:35 pin the most recent smoke-passing revision in STATUS.md. At 16:45 deploy and run full live smoke; use the pinned revision if a P0 requires rollback. Hand the verified URL to the captain.

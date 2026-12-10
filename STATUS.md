@@ -1,6 +1,6 @@
 # STATUS — Gift Jam (Jingle Devs, team 5)
 
-Live: https://dhodunko.github.io/gift-jam/  · Deadline: link in #hackathon by 17:00
+Live: https://dhodunko.github.io/gift-jam/  · Deadline (Kyiv): feature freeze 16:30 · final deploy + smoke 16:45 · link in #hackathon by 17:00
 
 ## Now
 - Bootstrap done; next: contracts PR (`src/shared`), then area Issues.
