@@ -143,7 +143,10 @@ function makeGift([color, x, y, w = 1, h = 1, axis, footprint], id) {
 function solveMode(level, label) {
   const solution = solve(level, 100_000);
   if (!solution) throw new Error(`${label} has no solution within the solver budget`);
-  const timeLimit = level.id === 1 ? 0 : Math.max(level.id <= 3 ? 40 : 0, 9 * solution.length + 10);
+  const moves = solution.length;
+  const previousTimeLimit = Math.max(level.id <= 3 ? 40 : 0, 9 * moves + 10);
+  const minimumTimeLimit = moves >= 3 ? 22 : 14;
+  const timeLimit = level.id === 1 ? 0 : Math.max(minimumTimeLimit, Math.round(previousTimeLimit * 0.65));
   const game = createGame({ ...level, timeLimit });
   for (const move of solution) {
     if (game.apply(move).blocked) throw new Error(`${label} has a blocked solution move`);
@@ -181,13 +184,17 @@ const report = [
   "",
   "Fill counts only starting gift cells on playable tiles. Queued gifts count towards twist moves.",
   "",
-  "| Level | Board (W×H) | Starting gifts | Fill | Optimal moves (base / twist) |",
-  "| ---: | :---: | ---: | ---: | :---: |",
+  "Decision #33 sets each countdown to 65% of its previous value, rounded to whole seconds.",
+  "The minimum is 22 s for routes of at least three moves and 14 s for shorter routes. Level 1 is untimed.",
+  "",
+  "| Level | Board (W×H) | Starting gifts | Fill | Optimal moves (base / twist) | Timer in seconds (base / twist) |",
+  "| ---: | :---: | ---: | ---: | :---: | :---: |",
 ];
-for (const { id, grid, gifts, solution, twist } of campaign) {
+for (const { id, grid, gifts, solution, timeLimit, twist } of campaign) {
   const playable = grid.join("").split(".").length - 1;
   const occupied = gifts.reduce((count, gift) => count + (gift.cells?.length ?? gift.w * gift.h), 0);
   const moves = twist ? `${solution.length} / ${twist.solution.length}` : solution.length;
-  report.push(`| ${id} | ${grid[0].length}×${grid.length} | ${gifts.length} | ${(100 * occupied / playable).toFixed(1)}% | ${moves} |`);
+  const seconds = twist ? `${timeLimit} / ${twist.timeLimit}` : timeLimit;
+  report.push(`| ${id} | ${grid[0].length}×${grid.length} | ${gifts.length} | ${(100 * occupied / playable).toFixed(1)}% | ${moves} | ${seconds} |`);
 }
 writeFileSync(new URL("./DENSITY.md", import.meta.url), report.join("\n") + "\n");

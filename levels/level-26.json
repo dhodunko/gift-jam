@@ -126,7 +126,7 @@
       "width": 1
     }
   ],
-  "timeLimit": 91,
+  "timeLimit": 59,
   "solution": [
     {
       "giftId": 4,
@@ -214,7 +214,7 @@
         }
       }
     ],
-    "timeLimit": 109,
+    "timeLimit": 71,
     "solution": [
       {
         "giftId": 4,
