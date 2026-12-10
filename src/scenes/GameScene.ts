@@ -499,13 +499,14 @@ export class GameScene extends Phaser.Scene {
   private showLose(attempt: Attempt): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
     const hasStock = !attempt.timeUsed && meta.state().timeStock > 0;
-    dialogs.show(once => ui.showLose(this, meta.canAd("time", id, Date.now()),
-      once(() => this.finishLoss(attempt, true)),
+    const canReward = meta.canAd("time", id, Date.now());
+    dialogs.show(once => ui.showLose(this, canReward,
+      once(() => this.finishLoss(attempt, true, canReward)),
       once(() => this.ad(attempt, "time", granted => {
         if (granted) this.grantTime(attempt, TIME_GRANT);
         else this.showLose(attempt);
       })),
-      once(() => this.finishLoss(attempt, false)),
+      once(() => this.finishLoss(attempt, false, canReward)),
       hasStock ? once(() => {
         const seconds = meta.useTimeStock(attempt.metaId);
         if (seconds > 0) this.grantTime(attempt, seconds);
@@ -513,11 +514,17 @@ export class GameScene extends Phaser.Scene {
       }) : undefined));
   }
 
-  private finishLoss(attempt: Attempt, retry: boolean): void {
-    const { meta } = attempt.ports;
+  private finishLoss(attempt: Attempt, retry: boolean, declinedReward: boolean): void {
+    const { ports: { meta, ui }, id, dialogs } = attempt;
+    const showInterstitial = declinedReward && meta.offerLossInterstitial(id, Date.now());
     meta.finalizeLoss(attempt.metaId);
     const canRetry = retry && meta.canPlay();
-    this.leave(attempt, canRetry ? "Game" : "Menu", retry && !canRetry);
+    const leave = () => this.leave(attempt, canRetry ? "Game" : "Menu", retry && !canRetry);
+    if (!showInterstitial) { leave(); return; }
+    dialogs.show(once => ui.showAdConfirm(this, "lossInterstitial", once(() => {
+      if (!meta.beginLossInterstitial(attempt.metaId, Date.now())) { leave(); return; }
+      dialogs.show(finish => ui.showFakeAd(this, finish(leave)));
+    }), once(leave)));
   }
 
   private advance(attempt: Attempt): void {

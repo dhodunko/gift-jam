@@ -125,6 +125,8 @@ export interface MenuMeta extends Meta {
   maxLives(): number;
   beginAttempt(levelId: number): number | null;
   finalizeLoss(attemptId: number): boolean;
+  offerLossInterstitial(levelId: number, nowMs: number): boolean;
+  beginLossInterstitial(attemptId: number, nowMs: number): boolean;
   clear(levelId: number): MenuClearReward;
   decoration(): DecorationProgress;
   difficulty(levelId: number): LevelDifficulty | null;
@@ -163,10 +165,14 @@ const difficultyByLevel: Readonly<Partial<Record<number, Difficulty>>> =
   menu.difficultyByLevel as Partial<Record<number, Difficulty>>;
 const msPerDay = 24 * 60 * 60 * 1000;
 
+function hasInterstitialInterval(last: InterstitialRecord | null, nowMs: number): boolean {
+  return last === null || nowMs - last.shownAtMs >= economy.interstitial.intervalMs;
+}
+
 function hasInterstitialGap(last: InterstitialRecord | null, levelId: number, nowMs: number): boolean {
-  const { levelGap, intervalMs } = economy.interstitial;
-  return last === null
-    || (levelId - last.levelId >= levelGap && nowMs - last.shownAtMs >= intervalMs);
+  const lastLevel = last?.levelId ?? null;
+  return hasInterstitialInterval(last, nowMs)
+    && (lastLevel === null || levelId - lastLevel >= economy.interstitial.levelGap);
 }
 
 class OfflineMeta implements MenuMeta {
@@ -178,6 +184,7 @@ class OfflineMeta implements MenuMeta {
   private lastPrompt: InterstitialRecord | null;
   private attempt: Attempt | null = null;
   private attemptId = 0;
+  private pendingLossAd: number | null = null;
   private spinId = 0;
   private selectingPrize = false;
   private activeSpin: WheelSpin | null = null;
@@ -234,6 +241,7 @@ class OfflineMeta implements MenuMeta {
 
   beginAttempt(levelId: number): number | null {
     this.attempt = null;
+    this.pendingLossAd = null;
     if (!isLevelId(levelId) || levelId > this.save.unlockedLevel || !this.canPlay()) return null;
     this.attempt = {
       id: ++this.attemptId,
@@ -478,9 +486,34 @@ class OfflineMeta implements MenuMeta {
     const attempt = this.attempt;
     if (!attempt || !this.canAd("interstitial", levelId, nowMs)) return false;
     attempt.interstitialShown = true;
+    this.recordInterstitial(levelId, nowMs);
+    return true;
+  }
+
+  offerLossInterstitial(levelId: number, nowMs: number): boolean {
+    const attempt = this.attempt;
+    if (!attempt || attempt.levelId !== levelId || attempt.cleared || this.pendingLossAd === attempt.id
+      || attempt.timeUsed || this.save.noAds || levelId < economy.interstitial.lossFirstLevel
+      || !isTimestamp(nowMs) || !hasInterstitialInterval(this.lastImpression, nowMs)
+      || !hasInterstitialInterval(this.lastPrompt, nowMs)) {
+      return false;
+    }
+    this.pendingLossAd = attempt.id;
+    this.lastPrompt = { version: 1, levelId: this.lastPrompt?.levelId ?? null, shownAtMs: nowMs };
+    if (this.promptWritable) writeRecord(this.store, INTERSTITIAL_PROMPT_KEY, this.lastPrompt);
+    return true;
+  }
+
+  beginLossInterstitial(attemptId: number, nowMs: number): boolean {
+    if (this.pendingLossAd !== attemptId || this.attempt || this.save.noAds || !isTimestamp(nowMs)) return false;
+    this.pendingLossAd = null;
+    this.recordInterstitial(this.lastImpression?.levelId ?? null, nowMs);
+    return true;
+  }
+
+  private recordInterstitial(levelId: number | null, nowMs: number): void {
     this.lastImpression = { version: 1, levelId, shownAtMs: nowMs };
     if (this.impressionWritable) writeRecord(this.store, INTERSTITIAL_KEY, this.lastImpression);
-    return true;
   }
 
   finishAd(

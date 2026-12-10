@@ -402,6 +402,88 @@ describe("interstitial ads", () => {
   });
 });
 
+describe("loss interstitials", () => {
+  it("starts at level 18 and includes the final level", () => {
+    const store = campaignStore();
+    const meta = createMeta(store);
+    meta.beginAttempt(17);
+    expect(meta.offerLossInterstitial(17, 0)).toBe(false);
+    meta.beginAttempt(18);
+    expect(meta.offerLossInterstitial(18, 0)).toBe(true);
+    expect(meta.offerLossInterstitial(18, 180000)).toBe(false);
+    const reloaded = createMeta(store);
+    reloaded.beginAttempt(30);
+    expect(reloaded.offerLossInterstitial(30, 180000)).toBe(true);
+  });
+
+  it("suppresses the loss interstitial when No Ads is owned", () => {
+    const store = campaignStore();
+    createMeta(store).purchase("noAds", true, vi.fn());
+    const meta = createMeta(store);
+    meta.beginAttempt(18);
+    expect(meta.canAd("time", 18, 0)).toBe(true);
+    expect(meta.offerLossInterstitial(18, 0)).toBe(false);
+    expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
+  });
+
+  it.each([false, true])("distinguishes a declined reward from a granted reward (%s)", completed => {
+    const store = campaignStore();
+    const meta = createMeta(store);
+    meta.beginAttempt(18);
+    expect(finish(meta, "time", 18, completed)).toBe(completed);
+    expect(meta.offerLossInterstitial(18, 0)).toBe(!completed);
+    expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
+  });
+
+  it("shares the persisted cooldown in both directions and preserves win spacing", () => {
+    const store = campaignStore();
+    const meta = createMeta(store);
+    complete(meta, 18);
+    expect(meta.offerInterstitial(18, 1000)).toBe(true);
+    expect(meta.beginInterstitial(18, 2000)).toBe(true);
+
+    const afterWin = createMeta(store);
+    const attemptId = afterWin.beginAttempt(19)!;
+    expect(afterWin.offerLossInterstitial(19, 181999)).toBe(false);
+    expect(afterWin.offerLossInterstitial(19, 182000)).toBe(true);
+
+    afterWin.finalizeLoss(attemptId);
+    expect(afterWin.beginLossInterstitial(attemptId, 183000)).toBe(true);
+    expect(afterWin.beginLossInterstitial(attemptId, 183000)).toBe(false);
+
+    const afterLoss = createMeta(store);
+    afterLoss.beginAttempt(19);
+    expect(afterLoss.offerLossInterstitial(19, 362999)).toBe(false);
+    complete(afterLoss, 20);
+    expect(afterLoss.offerInterstitial(20, 363000)).toBe(false);
+    complete(afterLoss, 21);
+    expect(afterLoss.offerInterstitial(21, 362999)).toBe(false);
+    expect(afterLoss.offerInterstitial(21, 363000)).toBe(true);
+  });
+
+  it("respects the cooldown from a skipped between-level prompt", () => {
+    const store = campaignStore();
+    const meta = createMeta(store);
+    complete(meta, 18);
+    expect(meta.offerInterstitial(18, 0)).toBe(true);
+    const reloaded = createMeta(store);
+    reloaded.beginAttempt(19);
+    expect(reloaded.offerLossInterstitial(19, 179999)).toBe(false);
+    expect(reloaded.offerLossInterstitial(19, 180000)).toBe(true);
+  });
+
+  it("allows a later loss on the same level after reload and cooldown", () => {
+    const store = campaignStore();
+    const meta = createMeta(store);
+    meta.beginAttempt(30);
+    expect(meta.offerLossInterstitial(30, 0)).toBe(true);
+    const reloaded = createMeta(store);
+    reloaded.beginAttempt(30);
+    expect(reloaded.offerLossInterstitial(30, 179999)).toBe(false);
+    expect(reloaded.offerLossInterstitial(30, 180000)).toBe(true);
+  });
+});
+
 describe("menu progression", () => {
   it("migrates a v1 save with historical clears, ownership and settings intact", () => {
     const store = memoryStore({ [SAVE_KEY]: JSON.stringify({
