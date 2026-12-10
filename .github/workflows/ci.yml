@@ -43,6 +43,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
       - name: Post build to Slack
+        if: vars.SLACK_BUILDS == 'on'
         continue-on-error: true
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
