@@ -9,6 +9,7 @@ import { HEIGHT, WIDTH, boardWidth, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
 import { FRAME_TEXTURE_PADDING, entranceTextures, frameGaps, frameSegments, paintBoardFrame } from "./boardFrame";
 import { receiverParcelLayout, MAX_RECEIVER_PARCELS } from "./receiverParcels";
+import { AxisParcel, axisArrowTexture, type Parcel } from "./axisArrows";
 
 export const CELL = 64;
 export const CONVEYOR_FAREWELL_MS = 720;
@@ -222,7 +223,10 @@ export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): voi
     beltTexture(scene, exit.color, exit.width);
     entranceTextures(scene, mouthWidth, colors[exit.color], density, variant);
   }
-  for (const gift of level.gifts) prepareGift(scene, gift);
+  for (const gift of level.gifts) {
+    prepareGift(scene, gift);
+    axisArrowTexture(scene, gift, CELL);
+  }
 }
 
 const geometryByLevel = new WeakMap<LevelData, ReturnType<typeof deriveBoardGeometry>>();
@@ -260,15 +264,16 @@ function deriveBoardGeometry(level: LevelData) {
 
 export class BoardView {
   readonly layer: Phaser.GameObjects.Container;
-  readonly gifts = new Map<number, Phaser.GameObjects.Image>();
-  private readonly parcels: Phaser.GameObjects.Image[] = [];
+  readonly gifts = new Map<number, Parcel>();
+  private readonly parcels: Parcel[] = [];
   readonly belts = new Map<number, Belt>();
   private readonly rimPatches: { image: Phaser.GameObjects.Image; exitIds: number[] }[];
   private readonly frameProgress = new Map<number, number>();
   private giftOutline: Phaser.GameObjects.Image;
   private giftShadow: Phaser.GameObjects.Image;
   private glow?: Phaser.FX.Glow;
-  private selected?: Phaser.GameObjects.Image;
+  private selected?: Parcel;
+  private arrowsPaused = false;
   private highlightedColor?: GiftColor;
   private readonly width: number;
   private readonly height: number;
@@ -373,6 +378,10 @@ export class BoardView {
   }
 
   setEntrancePaused(paused: boolean): void {
+    this.arrowsPaused = paused;
+    for (const parcel of this.parcels) {
+      if (parcel instanceof AxisParcel) parcel.setIdlePaused(paused);
+    }
     for (const { entranceTween } of this.belts.values()) {
       if (paused) entranceTween?.pause();
       else entranceTween?.resume();
@@ -439,11 +448,12 @@ export class BoardView {
     return false;
   }
 
-  addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Phaser.GameObjects.Image {
+  addGift(gift: GiftDef, pick: (pointer: Phaser.Input.Pointer, gift: GiftDef) => void): Parcel {
     const frame = giftTexture(this.scene, gift, CELL);
-    const image = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name)
-      .setScale(GIFT_SCALE)
-      .setOrigin(0);
+    const face = this.scene.add.image(gift.x * CELL + 3, gift.y * CELL + 3, frame.texture.key, frame.name).setOrigin(0);
+    const arrows = axisArrowTexture(this.scene, gift, CELL);
+    const image = arrows ? new AxisParcel(this.scene, face, arrows, gift, CELL, this.reduceMotion) : face.setScale(GIFT_SCALE);
+    if (image instanceof AxisParcel) image.setIdlePaused(this.arrowsPaused);
     image.setData("gift", gift);
     const hitAreaCallback: Phaser.Types.Input.HitAreaCallback = (_area, x, y) => {
       // Different sprite transforms can introduce tiny rounding differences at shared edges.
@@ -470,8 +480,8 @@ export class BoardView {
       }
       return winner === gift.id;
     };
-    image.setInteractive({ hitArea: gift, hitAreaCallback, useHandCursor: true });
-    image.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
+    face.setInteractive({ hitArea: gift, hitAreaCallback, useHandCursor: true });
+    face.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
     this.layer.add(image);
     this.layer.bringToTop(this.giftOutline);
     this.gifts.set(gift.id, image);
@@ -483,7 +493,9 @@ export class BoardView {
   }
 
   highlight(gift?: GiftDef): void {
-    const preFX = this.selected?.preFX;
+    const previous = this.selected instanceof AxisParcel ? this.selected.face : this.selected;
+    if (this.selected instanceof AxisParcel) this.selected.setDragging(false);
+    const preFX = previous?.preFX;
     if (this.glow && preFX) {
       preFX.remove(this.glow);
       if (preFX.list.length === 0) preFX.disable();
@@ -497,16 +509,18 @@ export class BoardView {
     const selected = this.gifts.get(gift.id);
     if (!selected) return;
     this.selected = selected;
+    if (selected instanceof AxisParcel) selected.setDragging(true);
     this.layer.bringToTop(this.giftShadow);
     this.layer.bringToTop(selected);
     this.layer.bringToTop(this.giftOutline);
     this.giftOutline.setTexture(selectionTexture(this.scene, gift, false)).setVisible(true);
     this.giftShadow.setTexture(selectionTexture(this.scene, gift, true)).setVisible(true);
     this.moveSelection(selected.x, selected.y);
+    const face = selected instanceof AxisParcel ? selected.face : selected;
     const { game } = this.scene;
-    if (!game.config.disablePreFX && game.renderer.type === Phaser.WEBGL && selected.preFX) {
-      selected.preFX.setPadding(8);
-      this.glow = selected.preFX.addGlow(0xffdf99, 2, 0, false);
+    if (!game.config.disablePreFX && game.renderer.type === Phaser.WEBGL && face.preFX) {
+      face.preFX.setPadding(8);
+      this.glow = face.preFX.addGlow(0xffdf99, 2, 0, false);
     }
   }
 
