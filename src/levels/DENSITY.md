@@ -1,15 +1,16 @@
 # Campaign density
 
 Fill counts gift cells on playable tiles. Every level is won by delivering all gifts on the board.
+Campaign boards have at least two rows and two columns and cannot be 2×2. Levels 1 and 3 use lighter fill.
 
 Decision #33 sets each countdown to 65% of its previous value, rounded to whole seconds.
 The minimum is 22 s for routes of at least three moves and 14 s for shorter routes. Level 1 is untimed.
 
 | Level | Board (W×H) | Starting gifts | Fill | Optimal moves | Timer in seconds |
 | ---: | :---: | ---: | ---: | ---: | ---: |
-| 1 | 4×1 | 2 | 75.0% | 2 | 0 |
+| 1 | 3×3 | 2 | 33.3% | 2 | 0 |
 | 2 | 3×2 | 3 | 83.3% | 3 | 26 |
-| 3 | 2×2 | 3 | 75.0% | 3 | 26 |
+| 3 | 3×3 | 3 | 66.7% | 3 | 26 |
 | 4 | 4×2 | 4 | 75.0% | 4 | 30 |
 | 5 | 3×3 | 5 | 77.8% | 5 | 36 |
 | 6 | 3×3 | 4 | 77.8% | 5 | 36 |
