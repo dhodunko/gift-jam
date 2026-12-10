@@ -639,8 +639,10 @@ export class MenuScene extends Phaser.Scene {
 
       refreshHud();
       this.drawNav(false, text, control, openLeaderboard);
-      this.add.graphics().fillStyle(0x4d2d23).fillRoundedRect(137, HEIGHT - 105, 116, 21, 9);
-      fitText(text(195, HEIGHT - 94, t("common.build", { build: __BUILD__ }), 14, "#fff6d9"), 14, 108);
+      if (new URLSearchParams(window.location.search).get("cheats") === "1") {
+        this.add.graphics().fillStyle(0x4d2d23).fillRoundedRect(137, HEIGHT - 105, 116, 21, 9);
+        fitText(text(195, HEIGHT - 94, t("common.build", { build: __BUILD__ }), 14, "#fff6d9"), 14, 108);
+      }
       group(0, 124, 60);
       watchScene(this, hidden => {
         suspended = hidden;
