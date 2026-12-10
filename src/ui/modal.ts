@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audio } from "../scenes/audio/AudioBus";
 
 const INK = "#512d26";
 const PAPER = 0xfff3db;
@@ -9,6 +10,7 @@ const POPUP_DEPTH = 1000;
 const BUTTON_MIN_HEIGHT = 48;
 const BUTTON_GAP = 9;
 const INSET = 20;
+const modalRevision = new WeakMap<Phaser.Scene, number>();
 
 export interface Popup {
   close(): void;
@@ -28,6 +30,7 @@ interface ModalOptions {
   footer?: string;
   badge?: { text: string; icon?: "coin" | "star" };
   content?: { height: number; draw(root: Phaser.GameObjects.Container, top: number): void };
+  resultCue?: boolean;
   actions: Action[];
 }
 
@@ -45,6 +48,8 @@ function popupText(scene: Phaser.Scene, value: string, width: number, size: numb
 }
 
 export function showModal(scene: Phaser.Scene, options: ModalOptions) {
+  const revision = (modalRevision.get(scene) ?? 0) + 1;
+  modalRevision.set(scene, revision);
   const { width, height } = scene.scale.gameSize;
   const panelWidth = Math.min(width - 32, 342);
   const innerWidth = panelWidth - 2 * INSET;
@@ -82,6 +87,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     if (closed) return;
     close();
     callback();
+    if (modalRevision.get(scene) === revision) audio.play("modal_close");
   };
 
   const title = popupText(scene, options.title, innerWidth, 28, true);
@@ -181,6 +187,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     if (closed) return;
     const { action } = buttons[index];
     if (!action.run || action.disabled) return;
+    audio.play("ui_tap");
     if (action.staysOpen) action.run();
     else finish(action.run);
   }
@@ -245,6 +252,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     y += button.height + BUTTON_GAP;
   });
   if (footer) root.add(footer.setY(y + 4));
+  if (!options.resultCue) audio.play("modal_open");
 
   return {
     close, finish, cleanup,

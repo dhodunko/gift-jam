@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audio, listenForAudioGesture } from "./audio/AudioBus";
 import { showRotatePrompt } from "../ui/rotatePrompt";
 import type { Popup } from "./ports";
 
@@ -58,6 +59,7 @@ export function watchScene(
   onSuspended: (suspended: boolean) => void,
   layout?: () => void,
 ): void {
+  listenForAudioGesture();
   // Start active: a page opened in a background/unfocused window must still finish loading.
   let blurred = false;
   let suspended: boolean | undefined;
@@ -91,6 +93,7 @@ export function watchScene(
       scene.tweens.resumeAll();
     }
     onSuspended(inactive);
+    audio.setSuspended(inactive);
   };
   const blur = () => { blurred = true; refresh(); };
   const focus = () => { blurred = false; refresh(); };

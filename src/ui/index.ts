@@ -25,6 +25,7 @@ function coinAmount(coins: number, one = "монета"): string {
 export function showWin(s: S, coins: number, canDouble: boolean, next: Act, double: Act): Popup {
   return showModal(s, {
     title: "Рівень пройдено!",
+    resultCue: true,
     body: "Усі подарунки доставлено.",
     badge: { text: coins ? `+${coinAmount(coins)}` : coinAmount(coins), icon: "coin" },
     actions: [
@@ -37,6 +38,7 @@ export function showWin(s: S, coins: number, canDouble: boolean, next: Act, doub
 export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act): Popup {
   return showModal(s, {
     title: "Час вийшов",
+    resultCue: true,
     body: "Якщо завершити спробу, буде втрачено одне життя.",
     actions: [
       ...(stock ? [{ label: "+30 с із запасу", run: stock, primary: true }] : []),

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { audio } from "./audio/AudioBus";
 import { MENU_ATLAS } from "../ui/menuPopups";
 
 export function menuArt(scene: Phaser.Scene, frame: string, x: number, y: number): Phaser.GameObjects.Image {
@@ -37,6 +38,14 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, revealStage: boo
   });
   const twinkles: Phaser.Tweens.Tween[] = [];
   let reveal: Phaser.Tweens.Tween | undefined;
+  let revealStarted = false;
+  const startReveal = () => {
+    if (revealStarted || !revealStage) return;
+    revealStarted = true;
+    if (stage >= 1 && stage <= 3) audio.play("decoration_stage_up");
+    if (stage === 3 || stage === 4) audio.play("decoration_accent");
+  };
+  const finishReveal = () => { if (revealStarted && stage === 4) audio.play("tree_completed"); };
   const twinkle = () => {
     if (reduceMotion || reveal) return;
     if (lights) twinkles.push(scene.tweens.add({
@@ -52,12 +61,15 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, revealStage: boo
     reveal = scene.tweens.add({
       targets: newLayers, alpha: 1, scale: 0.5, duration: 520, ease: "Sine.Out", delay: 180,
       onStart: () => {
+        startReveal();
         const accent = newLayers.find(image => image.frame.name === "star") ?? newLayers[0];
         sparkles.explode(26, accent.x, accent.y);
       },
-      onComplete: () => { reveal = undefined; twinkle(); },
+      onComplete: () => { reveal = undefined; finishReveal(); twinkle(); },
     });
   } else {
+    startReveal();
+    finishReveal();
     twinkle();
   }
 
@@ -66,6 +78,10 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, revealStage: boo
       if (reduced === reduceMotion) return;
       reduceMotion = reduced;
       if (!reduced) { twinkle(); return; }
+      if (reveal) {
+        startReveal();
+        finishReveal();
+      }
       reveal?.remove();
       reveal = undefined;
       for (const image of newLayers) image.setAlpha(1).setScale(0.5);

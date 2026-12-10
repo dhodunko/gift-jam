@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audio } from "./audio/AudioBus";
 import { addWorkshopBackground } from "./background";
 import { LAST_LEVEL, WIDTH } from "./geometry";
 import { scenePorts } from "./ports";
@@ -47,6 +48,8 @@ export class LevelMapScene extends Phaser.Scene {
     const dialogs = new DialogFlow();
     let leaving = false;
     const save = meta.state();
+    audio.setSettings(save.settings.music, save.settings.sfx);
+    audio.setMusic("menu_loop");
     let page = Phaser.Math.Clamp(Math.floor(((data.levelId ?? save.unlockedLevel) - 1) / PAGE_SIZE), 0, PAGE_COUNT - 1);
     const pageObjects: Phaser.GameObjects.GameObject[] = [];
     let stopKeyboard: (() => void) | undefined;

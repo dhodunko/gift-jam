@@ -27,6 +27,7 @@ configureScenes({
 });
 
 new Phaser.Game({
+  audio: { noAudio: true },
   type: Phaser.AUTO,
   parent: "game",
   backgroundColor: "#f3d9b1",

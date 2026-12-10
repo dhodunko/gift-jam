@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { audio } from "./audio/AudioBus";
+import { SFX_DURATION } from "./audio/ids";
 import { Board } from "../core";
 import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
 import parcelsUrl from "./parcels.png";
@@ -6,7 +8,6 @@ import parcelsData from "./parcels.json";
 import { GIFT_SCALE, PARCEL_ATLAS } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
-import { Cues } from "./cues";
 import { SmoothDrag } from "./smoothDrag";
 import { TIME_COST, TIME_GRANT, WIDTH, outward } from "./geometry";
 import { scenePorts, type Popup, type ScenePorts } from "./ports";
@@ -40,7 +41,7 @@ interface Attempt {
   celebrate: Emitter;
   bump: Phaser.Tweens.Tween;
   bumpRequested: boolean;
-  cues: Cues;
+  bumpSounded: boolean;
   timed: boolean;
   status: GameStatus;
   count: number;
@@ -70,8 +71,6 @@ interface Drag {
 }
 
 const SNAP_MS = 80;
-const DELIVERY_NOTES = [880, 1320];
-const CLEAR_NOTES = [660, 880, 1108, 1320];
 
 export class GameScene extends Phaser.Scene {
   private attempt?: Attempt;
@@ -101,6 +100,9 @@ export class GameScene extends Phaser.Scene {
     }
     const level = ports.getLevel(id);
     const game = ports.createGame(level);
+    const { music, sfx } = ports.meta.state().settings;
+    audio.setSettings(music, sfx);
+    audio.setMusic("game_loop");
 
     this.cameras.main.setScroll(0, 0);
     const snowfall = addWorkshopBackground(this);
@@ -131,8 +133,8 @@ export class GameScene extends Phaser.Scene {
 
     const attempt: Attempt = {
       id, metaId, ports, game, level, board, rules: new Board(level), dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
-      timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, cues: new Cues(), timed: level.timeLimit > 0,
-      bumpRequested: false,
+      timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, timed: level.timeLimit > 0,
+      bumpRequested: false, bumpSounded: false,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
@@ -174,7 +176,6 @@ export class GameScene extends Phaser.Scene {
       attempt.hidden = hidden;
       attempt.lastTick = performance.now();
       this.clearDrag();
-      attempt.cues.suspend(hidden);
       for (const emitter of [delivery, snow, celebrate, snowfall]) {
         if (hidden) emitter.pause();
         else emitter.resume();
@@ -191,8 +192,8 @@ export class GameScene extends Phaser.Scene {
       this.input.off(POINTER_UP_OUTSIDE, this.releaseDrag, this);
       attempt.dialogs.close();
       attempt.tutorial?.close();
-      attempt.cues.close();
     });
+    audio.play("level_start");
     if (initial.status === GameStatus.Won || initial.status === GameStatus.Lost) {
       this.queueTerminal(attempt, initial.status);
     }
@@ -203,6 +204,8 @@ export class GameScene extends Phaser.Scene {
     if (!attempt || attempt.hidden || attempt.leaving || attempt.dialogs.busy || attempt.status !== GameStatus.Playing) return;
     if (attempt.bumpRequested) {
       attempt.bumpRequested = false;
+      attempt.bumpSounded = true;
+      audio.play("gift_blocked");
       attempt.bump.restart();
     }
     if (attempt.timed) this.tickTimer(attempt, false);
@@ -224,6 +227,10 @@ export class GameScene extends Phaser.Scene {
     attempt.timeLeft = state.timeLeft;
     const seconds = Math.ceil(state.timeLeft);
     if (seconds !== attempt.seconds) {
+      if (attempt.timed && state.status === GameStatus.Playing &&
+          seconds >= 1 && seconds <= 10 && seconds < attempt.seconds) {
+        audio.play("timer_warning", seconds <= 3 ? "urgent" : undefined);
+      }
       attempt.seconds = seconds;
       attempt.timer.setText(attempt.timed ? `⏱ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "⏱ ∞");
       attempt.timer.setColor(attempt.timed && seconds <= 5 ? "#a52d33" : WORKSHOP_INK);
@@ -254,10 +261,11 @@ export class GameScene extends Phaser.Scene {
         pointerId: pointer.id, giftId: current.id, image, pointerX: pointer.x, pointerY: pointer.y,
         startX: image.x, startY: image.y, motion: new SmoothDrag(placements, current.axis),
       };
+      attempt.bumpSounded = false;
+      audio.play("gift_pick_up");
       attempt.board.highlight(current);
       this.tweens.killTweensOf(image);
       image.setScale(1.025 * GIFT_SCALE);
-      if (attempt.ports.meta.state().settings.sfx) attempt.cues.unlock();
     });
   }
 
@@ -285,10 +293,15 @@ export class GameScene extends Phaser.Scene {
     const { motion } = drag;
     const { start } = motion;
     const scale = attempt.board.layer.scaleX * CELL;
+    const previous = motion.snap();
     const wasBlocked = motion.blocked;
     motion.aim(start.x + (pointer.x - drag.pointerX) / scale, start.y + (pointer.y - drag.pointerY) / scale);
     attempt.board.moveSelection(drag.startX + (motion.x - start.x) * CELL, drag.startY + (motion.y - start.y) * CELL);
-    if (motion.blocked && !wasBlocked) attempt.bumpRequested = true;
+    if (previous !== motion.snap()) audio.play("cell_tick");
+    if (motion.blocked && !wasBlocked) {
+      attempt.bumpRequested = true;
+      attempt.bumpSounded = false;
+    }
   }
 
   private releaseDrag(pointer: Phaser.Input.Pointer): void {
@@ -326,6 +339,7 @@ export class GameScene extends Phaser.Scene {
       move.dx = this.moveX = outward[exit.side].x;
       move.dy = this.moveY = outward[exit.side].y;
     }
+    attempt.bumpSounded &&= motion.blocked;
     attempt.game.apply(move);
   }
 
@@ -342,6 +356,8 @@ export class GameScene extends Phaser.Scene {
         duration: 55, yoyo: true, ease: "Sine.easeOut", onComplete: () => this.finishMove(attempt, result),
       });
       attempt.bump.restart();
+      if (!attempt.bumpSounded) audio.play("gift_blocked");
+      attempt.bumpRequested = false;
       return;
     }
     attempt.tutorial?.close();
@@ -353,7 +369,11 @@ export class GameScene extends Phaser.Scene {
     const passedEdge = belt && ((image.x - x) * this.moveX + (image.y - y) * this.moveY) > 0;
     const arrive = () => {
       if (this.attempt !== attempt) return;
-      if (result.exitId === -1) { this.finishMove(attempt, result); return; }
+      if (result.exitId === -1) {
+        audio.play("gift_drop");
+        this.finishMove(attempt, result);
+        return;
+      }
       if (!belt) {
         attempt.board.gifts.delete(result.giftId);
         image.destroy();
@@ -393,10 +413,10 @@ export class GameScene extends Phaser.Scene {
             image.destroy();
             attempt.delivery.particleTint = color(palette(this).giftColors[belt.color]);
             attempt.delivery.explode(12, landX, landY);
+            audio.play("gift_delivery");
             if (isColorDone(attempt.game.state(), belt.color, attempt.level)) attempt.board.retireColor(belt.color, attempt.snow);
             else attempt.board.pose(belt, "idle");
             this.flash(attempt, 0.12);
-            if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(DELIVERY_NOTES);
             this.finishMove(attempt, result);
           },
         }),
@@ -413,6 +433,7 @@ export class GameScene extends Phaser.Scene {
     if (this.attempt !== attempt) return;
     if (!result.spawned.length) { this.movementDone(attempt); return; }
     const images = result.spawned.map(gift => this.addGift(attempt, gift).setAlpha(0));
+    audio.play("gift_spawn");
     this.tweens.add({
       targets: images, alpha: 1, duration: 150, ease: "Sine.easeOut",
       onComplete: () => this.movementDone(attempt),
@@ -448,6 +469,15 @@ export class GameScene extends Phaser.Scene {
   private queueTerminal(attempt: Attempt, status: GameStatus): void {
     if (this.attempt !== attempt) return;
     this.clearDrag();
+    if (status === GameStatus.Lost) {
+      audio.play("timer_timeout");
+      this.time.delayedCall(SFX_DURATION.timer_timeout, () => {
+        if (this.attempt !== attempt) return;
+        attempt.terminal = status;
+        this.showTerminal(attempt);
+      });
+      return;
+    }
     attempt.terminal = status;
     this.showTerminal(attempt);
   }
@@ -456,7 +486,11 @@ export class GameScene extends Phaser.Scene {
     if (attempt.animating || attempt.terminal === undefined) return;
     const terminal = attempt.terminal;
     attempt.terminal = undefined;
-    if (terminal === GameStatus.Lost) { this.showLose(attempt); return; }
+    if (terminal === GameStatus.Lost) {
+      audio.play("lose_jingle");
+      this.showLose(attempt);
+      return;
+    }
     if (attempt.reward) return;
     attempt.reward = attempt.ports.meta.clear(attempt.id);
     if (attempt.reward.coins > 0) {
@@ -464,11 +498,13 @@ export class GameScene extends Phaser.Scene {
       const endX = coin.x;
       const endY = coin.y;
       coin.setPosition(WIDTH / 2, 400).setVisible(true).setDepth(2);
+      audio.play("coins_to_wallet");
       this.tweens.add({
         targets: coin, x: endX, y: endY, duration: 540, ease: "Cubic.easeIn",
         onComplete: () => {
           coin.setVisible(false);
           attempt.balance.setText(String(attempt.ports.meta.state().coins));
+          audio.play("coins_to_wallet", "wallet");
         },
       });
     }
@@ -476,7 +512,7 @@ export class GameScene extends Phaser.Scene {
     attempt.celebrate.explode(48, WIDTH / 2 - 54, 385);
     attempt.celebrate.explode(48, WIDTH / 2 + 54, 385);
     this.flash(attempt, 0.24);
-    if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(CLEAR_NOTES);
+    audio.play("win_jingle");
     // Let the last conveyor clear the view before the result covers it.
     this.time.delayedCall(CONVEYOR_FAREWELL_MS, () => { if (this.attempt === attempt) this.showWin(attempt); });
   }
@@ -517,7 +553,7 @@ export class GameScene extends Phaser.Scene {
   private finishLoss(attempt: Attempt, retry: boolean, declinedReward: boolean): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
     const showInterstitial = declinedReward && meta.offerLossInterstitial(id, Date.now());
-    meta.finalizeLoss(attempt.metaId);
+    if (meta.finalizeLoss(attempt.metaId)) audio.play("life_lost");
     const canRetry = retry && meta.canPlay();
     const leave = () => this.leave(attempt, canRetry ? "Game" : "Menu", retry && !canRetry);
     if (!showInterstitial) { leave(); return; }
@@ -560,8 +596,9 @@ export class GameScene extends Phaser.Scene {
     this.tickTimer(attempt, true);
     if (!this.ready(attempt)) return;
     this.clearDrag();
+    audio.pauseMusic(true);
     attempt.dialogs.show(once => attempt.ports.ui.showPause(this,
-      once(() => {}), once(() => this.leave(attempt, "Game")),
+      once(() => audio.pauseMusic(false)), once(() => this.leave(attempt, "Game")),
       once(() => this.leave(attempt, "Menu"))));
   }
 
@@ -580,6 +617,7 @@ export class GameScene extends Phaser.Scene {
       }
       else {
         attempt.feedback.setText("Недостатньо монет");
+        audio.play("insufficient_coins");
         attempt.feedbackTimer?.remove(false);
         attempt.feedbackTimer = this.time.delayedCall(2200, () => { attempt.feedback.setText(""); });
       }
@@ -590,5 +628,6 @@ export class GameScene extends Phaser.Scene {
     attempt.timeUsed = true;
     attempt.timeButton?.disableInteractive().setText("+30 с · Використано");
     attempt.game.addTime(seconds);
+    audio.play("time_extended");
   }
 }

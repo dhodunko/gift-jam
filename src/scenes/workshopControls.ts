@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { audio } from "./audio/AudioBus";
 import { label, sprite } from "./presentation";
 
 export const WORKSHOP_INK = "#552b2c";
@@ -87,15 +88,16 @@ export function workshopButton(
     }
     if (view.input) view.input.cursor = "pointer";
     let pressed: number | undefined;
+    const activate = () => { audio.play("ui_tap"); run(); };
     view.on("pointerover", () => paint(true));
     view.on("pointerdown", (pointer: Phaser.Input.Pointer) => { if (pointer.primaryDown) pressed = pointer.id; });
     view.on("pointerout", () => { pressed = undefined; paint(false); });
     view.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (pressed !== pointer.id) return;
       pressed = undefined;
-      if (!pointer.wasCanceled) run();
+      if (!pointer.wasCanceled) activate();
     });
-    view.on("activate", run);
+    view.on("activate", activate);
     view.on("keyboard-focus", paint);
   }
   return view;
