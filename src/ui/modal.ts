@@ -19,6 +19,7 @@ interface Action {
   run?: () => void;
   primary?: boolean;
   staysOpen?: boolean;
+  disabled?: boolean;
 }
 
 interface ModalOptions {
@@ -26,6 +27,7 @@ interface ModalOptions {
   body?: string;
   footer?: string;
   badge?: { text: string; icon?: "coin" | "star" };
+  content?: { height: number; draw(root: Phaser.GameObjects.Container, top: number): void };
   actions: Action[];
 }
 
@@ -36,6 +38,7 @@ function popupText(scene: Phaser.Scene, value: string, width: number, size: numb
     fontStyle: bold ? "bold" : "normal",
     color: INK,
     align: "center",
+    resolution: 2,
     lineSpacing: 3,
     wordWrap: { width, useAdvancedWrap: true },
   }).setOrigin(0.5, 0);
@@ -45,6 +48,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const { width, height } = scene.scale.gameSize;
   const panelWidth = Math.min(width - 32, 342);
   const innerWidth = panelWidth - 2 * INSET;
+  const minButtonHeight = Math.max(BUTTON_MIN_HEIGHT, Math.ceil(44 * scene.scale.displayScale.y));
   const root = scene.add.container(width / 2, height / 2).setDepth(POPUP_DEPTH).setScrollFactor(0);
   const scrim = scene.add.rectangle(0, 0, width, height, 0x221614, 0.73).setScrollFactor(0).setInteractive();
   const panel = scene.add.graphics();
@@ -119,12 +123,12 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const buttons = options.actions.map((action, i) => {
     const graphics = scene.add.graphics();
     const label = popupText(scene, action.label, innerWidth - 28, 17, true).setOrigin(0.5);
-    const buttonHeight = Math.max(BUTTON_MIN_HEIGHT, label.height + 16);
+    const buttonHeight = Math.max(minButtonHeight, label.height + 16);
     const hit = scene.add.zone(0, 0, innerWidth, buttonHeight).setScrollFactor(0);
     root.add([graphics, label, hit]);
 
     let pressedBy: number | undefined;
-    if (action.run) {
+    if (action.run && !action.disabled) {
       hit.setInteractive({ useHandCursor: true });
       hit.on("pointerdown", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
         stop(pointer, x, y, event);
@@ -149,31 +153,34 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
 
   function paintButton(index: number) {
     const { action, label, hit, graphics, height: h } = buttons[index];
-    const fill = action.primary ? PINE : action.run ? 0xf3dfbc : 0xe7d8bf;
+    const active = action.run && !action.disabled;
+    const primary = active && action.primary;
+    const fill = primary ? PINE : active ? 0xf3dfbc : 0xe7d8bf;
     graphics.clear().fillStyle(fill).fillRoundedRect(-innerWidth / 2, hit.y - h / 2, innerWidth, h, 12);
-    graphics.lineStyle(2, action.primary ? 0x164333 : 0xd4b58b)
+    graphics.lineStyle(2, primary ? 0x164333 : 0xd4b58b)
       .strokeRoundedRect(-innerWidth / 2, hit.y - h / 2, innerWidth, h, 12);
-    label.setColor(action.primary ? "#fff8e8" : action.run ? INK : "#665443");
-    if (index === focused) {
-      graphics.lineStyle(2, action.primary ? 0xffd882 : 0x946026)
+    label.setColor(primary ? "#fff8e8" : active ? INK : "#665443");
+    if (active && index === focused) {
+      graphics.lineStyle(2, primary ? 0xffd882 : 0x946026)
         .strokeRoundedRect(-innerWidth / 2 + 4, hit.y - h / 2 + 4, innerWidth - 8, h - 8, 9);
     }
   }
 
-  const enabled = buttons.flatMap(({ action }, index) => action.run ? [index] : []);
+  const enabledActions = () => buttons.flatMap(({ action }, index) => action.run && !action.disabled ? [index] : []);
+  const enabled = enabledActions();
   let focused = enabled.find((index) => buttons[index].action.primary) ?? enabled[0];
 
   function focus(index: number) {
     const previous = focused;
     focused = index;
-    paintButton(previous);
-    paintButton(index);
+    if (previous !== undefined) paintButton(previous);
+    if (index !== undefined) paintButton(index);
   }
 
   function activate(index: number) {
     if (closed) return;
     const { action } = buttons[index];
-    if (!action.run) return;
+    if (!action.run || action.disabled) return;
     if (action.staysOpen) action.run();
     else finish(action.run);
   }
@@ -182,11 +189,12 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     if (!scene.input.enabled) return;
     if (event.key === "Tab") {
       event.preventDefault();
+      const enabled = enabledActions();
       const shift = event.shiftKey ? -1 : 1;
-      focus(enabled[(enabled.indexOf(focused) + shift + enabled.length) % enabled.length]);
+      if (enabled.length) focus(enabled[(enabled.indexOf(focused) + shift + enabled.length) % enabled.length]);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      if (!event.repeat) activate(focused);
+      if (!event.repeat && focused !== undefined) activate(focused);
     }
   };
   const keyboard = scene.input.keyboard;
@@ -200,6 +208,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   if (footer) panelHeight += footer.height + 14;
   if (body) panelHeight += body.height + 16;
   if (badge) panelHeight += 56 + 16;
+  if (options.content) panelHeight += options.content.height + 16;
   panelHeight += buttons.reduce((total, button) => total + button.height, 0) + (buttons.length - 1) * BUTTON_GAP;
 
   const left = -panelWidth / 2;
@@ -224,6 +233,10 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     badgeIcon?.setPosition(-badge.width / 2 - 9, y + 28);
     y += 56 + 16;
   }
+  if (options.content) {
+    options.content.draw(root, y);
+    y += options.content.height + 16;
+  }
   buttons.forEach((button, index) => {
     const center = y + button.height / 2;
     button.hit.setY(center);
@@ -236,6 +249,13 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   return {
     close, finish, cleanup,
     setActionLabel(index: number, label: string) { buttons[index].label.setText(label); },
+    disableAction(index: number) {
+      const button = buttons[index];
+      button.action.disabled = true;
+      button.hit.disableInteractive();
+      if (focused === index) focus(enabledActions()[0]);
+      else paintButton(index);
+    },
     setBadge(value: string) { badge?.setText(value); },
   };
 }

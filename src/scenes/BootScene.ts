@@ -6,6 +6,7 @@ import { scenePorts } from "./ports";
 import { frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
 import { paintPill, WORKSHOP_INK, workshopLogo } from "./workshopControls";
+import { MENU_ATLAS } from "../ui/menuPopups";
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -13,6 +14,14 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    const parent = this.scale.parent;
+    if (parent instanceof HTMLElement) {
+      parent.style.margin = "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+      parent.style.width = "calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right))";
+      parent.style.height = "calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))";
+      this.scale.getParentBounds();
+      this.scale.refresh();
+    }
     const snow = addWorkshopBackground(this);
     const logo = workshopLogo(this, WIDTH / 2, 287, 290);
     const track = this.add.graphics();
@@ -59,14 +68,16 @@ export class BootScene extends Phaser.Scene {
       this.load.off(Phaser.Loader.Events.COMPLETE, complete);
     });
     watchScene(this, suspended => { if (suspended) snow.pause(); else snow.resume(); });
+    const assets = `${import.meta.env.BASE_URL}assets/`;
+    this.load.atlas(MENU_ATLAS, `${assets}menu.png`, `${assets}menu.json`);
     if (scenePorts().atlasAvailable) {
-      const assets = `${import.meta.env.BASE_URL}assets/`;
       this.load.atlas("workshop", `${assets}workshop.png`, `${assets}workshop.json`);
       this.load.json("workshop-theme", `${assets}theme.json`);
     }
   }
 
   create(): void {
-    this.time.delayedCall(510, () => this.scene.start("Menu"));
+    const debugMap = import.meta.env.DEV && new URLSearchParams(window.location.search).get("map") === "1";
+    this.time.delayedCall(510, () => this.scene.start(debugMap ? "LevelMap" : "Menu"));
   }
 }

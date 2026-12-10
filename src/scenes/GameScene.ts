@@ -7,8 +7,9 @@ import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { Cues } from "./cues";
 import { dragRange, type DragRange } from "./dragRange";
-import { LAST_LEVEL, TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
-import { scenePorts, type ClearReward, type Popup, type ScenePorts } from "./ports";
+import { TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
+import { scenePorts, type Popup, type ScenePorts } from "./ports";
+import type { MenuClearReward } from "../meta";
 import { color, frameFor, label, palette, sprite } from "./presentation";
 import backdropUrl from "./workshop-backdrop.png";
 import { addWorkshopBackground, BACKDROP } from "./background";
@@ -20,6 +21,7 @@ type Text = Phaser.GameObjects.Text;
 
 interface Attempt {
   id: number;
+  metaId: number;
   ports: ScenePorts;
   game: Game;
   level: LevelData;
@@ -48,7 +50,9 @@ interface Attempt {
   terminal?: GameStatus;
   lastTick: number;
   tutorial?: Popup;
-  reward?: ClearReward;
+  reward?: MenuClearReward;
+  timeButton?: Text;
+  timeUsed?: boolean;
   feedbackTimer?: Phaser.Time.TimerEvent;
 }
 
@@ -94,9 +98,13 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const id = this.levelId;
     const ports = scenePorts();
+    const metaId = ports.meta.beginAttempt(id);
+    if (metaId === null) {
+      this.scene.start("Menu", {});
+      return;
+    }
     const level = ports.getLevel(id);
     const game = ports.createGame(level);
-    ports.meta.beginAttempt(id);
 
     this.cameras.main.setScroll(0, 0);
     const snowfall = addWorkshopBackground(this);
@@ -126,16 +134,20 @@ export class GameScene extends Phaser.Scene {
     board.layer.add([delivery, snow]);
 
     const attempt: Attempt = {
-      id, ports, game, level, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
+      id, metaId, ports, game, level, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
       timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, cues: new Cues(), timed: level.timeLimit > 0,
       bumpRequested: false,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
     workshopButton(this, 283, 91, 42, 42, "Ⅱ", { style: "red", run: () => this.pause(attempt) });
-    if (attempt.timed) workshopButton(this, 252, 774, 170, 46, `⏱ +30 с  ·  🪙 ${TIME_COST}`, {
-      fontSize: 17, run: () => this.buyTime(attempt),
-    });
+    if (attempt.timed) {
+      const stock = ports.meta.state().timeStock;
+      attempt.timeButton = workshopButton(this, 252, 774, 170, 46,
+        stock ? `+30 с · Запас ${stock}` : `+30 с · ${TIME_COST} монет`, {
+          fontSize: 17, run: () => this.buyTime(attempt),
+        });
+    }
 
     const initial = game.state();
     for (const gift of initial.gifts) if (!gift.delivered) this.addGift(attempt, gift);
@@ -502,23 +514,31 @@ export class GameScene extends Phaser.Scene {
 
   private showLose(attempt: Attempt): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
+    const hasStock = !attempt.timeUsed && meta.state().timeStock > 0;
     dialogs.show(once => ui.showLose(this, meta.canAd("time", id, Date.now()),
-      once(() => this.leave(attempt, "Game", id)),
+      once(() => this.finishLoss(attempt, true)),
       once(() => this.ad(attempt, "time", granted => {
-        if (granted) attempt.game.addTime(TIME_GRANT);
+        if (granted) this.grantTime(attempt, TIME_GRANT);
         else this.showLose(attempt);
       })),
-      once(() => this.leave(attempt, "LevelMap", id))));
+      once(() => this.finishLoss(attempt, false)),
+      hasStock ? once(() => {
+        const seconds = meta.useTimeStock(attempt.metaId);
+        if (seconds > 0) this.grantTime(attempt, seconds);
+        else this.showLose(attempt);
+      }) : undefined));
+  }
+
+  private finishLoss(attempt: Attempt, retry: boolean): void {
+    const { meta } = attempt.ports;
+    meta.finalizeLoss(attempt.metaId);
+    const canRetry = retry && meta.canPlay();
+    this.leave(attempt, canRetry ? "Game" : "Menu", retry && !canRetry);
   }
 
   private advance(attempt: Attempt): void {
-    if (attempt.id === LAST_LEVEL) {
-      const { meta, ui } = attempt.ports;
-      const stars = meta.state().stars.reduce((sum, count) => sum + count, 0);
-      attempt.dialogs.show(once => ui.showFinal(this, stars, once(() => this.leave(attempt, "Menu"))));
-      return;
-    }
-    this.ad(attempt, "interstitial", () => this.leave(attempt, "Game", attempt.id + 1));
+    if (attempt.ports.meta.currentLevel() === null) this.leave(attempt, "Menu");
+    else this.ad(attempt, "interstitial", () => this.leave(attempt, "Menu"));
   }
 
   private ad(attempt: Attempt, placement: "time" | "double" | "interstitial", done: (granted: boolean) => void): void {
@@ -536,12 +556,12 @@ export class GameScene extends Phaser.Scene {
     }), once(() => done(false))));
   }
 
-  private leave(attempt: Attempt, scene: "Game" | "LevelMap" | "Menu", levelId?: number): void {
+  private leave(attempt: Attempt, scene: "Game" | "Menu", offerLives = false): void {
     attempt.leaving = true;
     this.clearDrag();
     attempt.dialogs.close();
-    if (scene === "Game" && levelId === attempt.id) this.scene.restart({ levelId });
-    else this.scene.start(scene, { levelId });
+    if (scene === "Game") this.scene.restart({ levelId: attempt.id });
+    else this.scene.start("Menu", { clear: attempt.reward, offerLives });
   }
 
   private pause(attempt: Attempt): void {
@@ -550,19 +570,21 @@ export class GameScene extends Phaser.Scene {
     if (!this.ready(attempt)) return;
     this.clearDrag();
     attempt.dialogs.show(once => attempt.ports.ui.showPause(this,
-      once(() => {}), once(() => this.leave(attempt, "Game", attempt.id)),
+      once(() => {}), once(() => this.leave(attempt, "Game")),
       once(() => this.leave(attempt, "Menu"))));
   }
 
   private buyTime(attempt: Attempt): void {
-    if (!this.ready(attempt)) return;
+    if (attempt.timeUsed || !this.ready(attempt)) return;
     this.tickTimer(attempt, true);
     if (!this.ready(attempt)) return;
     this.clearDrag();
     const { meta, ui } = attempt.ports;
+    const seconds = meta.useTimeStock(attempt.metaId);
+    if (seconds > 0) { this.grantTime(attempt, seconds); return; }
     attempt.dialogs.show(once => ui.showPurchaseConfirm(this, `+30 с за ${TIME_COST} монет`, once(() => {
       if (meta.buyTime()) {
-        attempt.game.addTime(TIME_GRANT);
+        this.grantTime(attempt, TIME_GRANT);
         attempt.balance.setText(String(meta.state().coins));
       }
       else {
@@ -571,5 +593,11 @@ export class GameScene extends Phaser.Scene {
         attempt.feedbackTimer = this.time.delayedCall(2200, () => { attempt.feedback.setText(""); });
       }
     }), once(() => {})));
+  }
+
+  private grantTime(attempt: Attempt, seconds: number): void {
+    attempt.timeUsed = true;
+    attempt.timeButton?.disableInteractive().setText("+30 с · Використано");
+    attempt.game.addTime(seconds);
   }
 }

@@ -27,7 +27,7 @@ export function addWorkshopBackground(scene: Phaser.Scene): Phaser.GameObjects.P
     x: { min: 0, max: WIDTH }, y: -8,
     speedX: { min: -13, max: 13 }, speedY: { min: 64, max: 92 },
     lifespan: 10100, scale: { min: 0.32, max: 0.8 }, alpha: { start: 0.85, end: 0.3 },
-    frequency: 190, reserve: SNOW_LIMIT, maxParticles: SNOW_LIMIT, maxAliveParticles: SNOW_LIMIT,
+    frequency: 190, reserve: SNOW_LIMIT, maxAliveParticles: SNOW_LIMIT,
     advance: 6800,
   }).setDepth(-99);
 }

@@ -34,13 +34,15 @@ export function showWin(s: S, coins: number, canDouble: boolean, next: Act, doub
   });
 }
 
-export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act): Popup {
+export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act): Popup {
   return showModal(s, {
     title: "Час вийшов",
+    body: "Якщо завершити спробу, буде втрачено одне життя.",
     actions: [
-      { label: "Спробувати ще", run: retry, primary: true },
-      ...(canReward ? [{ label: "+30 с за рекламу", run: reward }] : []),
-      { label: "До мапи", run: exit },
+      ...(stock ? [{ label: "+30 с із запасу", run: stock, primary: true }] : []),
+      ...(canReward ? [{ label: "+30 с за рекламу", run: reward, primary: true }] : []),
+      { label: "Спробувати ще", run: retry },
+      { label: "До меню", run: exit },
     ],
   });
 }
@@ -60,11 +62,13 @@ export function showSettings(
   s: S,
   music: boolean,
   sfx: boolean,
-  change: (music: boolean, sfx: boolean) => void,
+  change: (music: boolean, sfx: boolean, reduceMotion?: boolean) => void,
   back: Act,
+  reduceMotion?: boolean,
 ): Popup {
   const musicLabel = () => music ? "Музика · Увімкнено" : "Музика · Вимкнено";
   const sfxLabel = () => sfx ? "Звуки · Увімкнено" : "Звуки · Вимкнено";
+  const motionLabel = () => `Менше анімацій · ${reduceMotion ? "Так" : "Ні"}`;
   const popup = showModal(s, {
     title: "Налаштування",
     footer: `build ${__BUILD__}`,
@@ -72,13 +76,18 @@ export function showSettings(
       { label: musicLabel(), staysOpen: true, run: () => {
         music = !music;
         popup.setActionLabel(0, musicLabel());
-        change(music, sfx);
+        change(music, sfx, reduceMotion);
       } },
       { label: sfxLabel(), staysOpen: true, run: () => {
         sfx = !sfx;
         popup.setActionLabel(1, sfxLabel());
-        change(music, sfx);
+        change(music, sfx, reduceMotion);
       } },
+      ...(reduceMotion === undefined ? [] : [{ label: motionLabel(), staysOpen: true, run: () => {
+        reduceMotion = !reduceMotion;
+        popup.setActionLabel(2, motionLabel());
+        change(music, sfx, reduceMotion);
+      } }]),
       { label: "Назад", run: back, primary: true },
     ],
   });
