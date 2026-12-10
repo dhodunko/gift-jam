@@ -89,7 +89,7 @@
   "game.time.cost": "+30 s · {cost}",
   "game.time.stock": "+30 s · Zapas {stock}",
   "game.time.used": "+30 s · Zużyto",
-  "game.tutorial": "Przeciągnij prezent w prawo → na taśmę z gwiazdką.",
+  "game.tutorial": "Przeciągnij prezent w prawo → na taśmę w tym samym kolorze.",
   "language.uk": "Ukraiński",
   "leaderboard.name.blizzard": "Zamieć",
   "leaderboard.name.caramel": "Karmelek",

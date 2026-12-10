@@ -89,7 +89,7 @@
   "game.time.cost": "+30 с · {cost}",
   "game.time.stock": "+30 с · Запас {stock}",
   "game.time.used": "+30 с · Використано",
-  "game.tutorial": "Потягни подарунок праворуч → до конвеєра із зіркою.",
+  "game.tutorial": "Потягни подарунок праворуч → до конвеєра того ж кольору.",
   "language.uk": "Українська",
   "leaderboard.name.blizzard": "Хуртовина",
   "leaderboard.name.caramel": "Карамелька",

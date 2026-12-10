@@ -36,12 +36,11 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame, 
   ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, x, y, w, h);
 }
 
-// Keep the colour badge upright while the belt and its chevrons face the exit.
-function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side: Side): string {
+function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number): string {
   const artWidth = Math.min(width, 2);
   const frame = imageFrame(scene, `belt-${color}-${artWidth}`);
   const density = Math.min(frame.cutHeight / CELL, Math.max(2, Math.ceil(scene.cameras.main.zoom)));
-  const key = `${frame.texture.key}-dock-${color}-${width}-${side}-${density}`;
+  const key = `${frame.texture.key}-dock-${color}-${width}-${density}`;
   if (scene.textures.exists(key)) return key;
   const w = width * CELL;
   const texture = scene.textures.createCanvas(key, w * density, CELL * density)!;
@@ -53,7 +52,7 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
   ctx.fill();
   ctx.fillStyle = "#f5ce8b";
   ctx.fillRect(2, 2, w - 4, CELL - 4);
-  // Repeat the outer roller strip on extra-wide docks so the badge stays circular.
+  // Repeat the outer roller strip on extra-wide docks.
   const extra = (width - artWidth) * CELL / 2;
   if (extra > 0) {
     const strip = frame.cutWidth / 4;
@@ -63,15 +62,6 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
       w - extra, 0, extra, CELL);
   }
   drawFrame(ctx, frame, extra, 0, artWidth * CELL, CELL);
-  ctx.save();
-  ctx.translate(w / 2, CELL / 2);
-  ctx.rotate(-side * Math.PI / 2);
-  ctx.beginPath();
-  ctx.arc(0, 0, 19, 0, Math.PI * 2);
-  ctx.clip();
-  const badgeWidth = artWidth * CELL;
-  drawFrame(ctx, frame, -badgeWidth / 2, -CELL / 2, badgeWidth, CELL);
-  ctx.restore();
   ctx.lineCap = ctx.lineJoin = "round";
   for (const x of [13, w - 13]) {
     ctx.beginPath();
@@ -170,7 +160,7 @@ export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): voi
   const density = Math.ceil(scene.cameras.main.zoom);
   const colors = palette(scene).giftColors;
   for (const { exit } of boardGeometry(level).docks) {
-    beltTexture(scene, exit.color, exit.width, exit.side);
+    beltTexture(scene, exit.color, exit.width);
     entranceTextures(scene, exit.width * CELL, colors[exit.color], density);
   }
   for (const gift of level.gifts) prepareGift(scene, gift);
@@ -261,7 +251,7 @@ export class BoardView {
         x += direction.x * depth;
         y += direction.y * CELL;
       }
-      const image = scene.add.image(x, y, beltTexture(scene, exit.color, exit.width, exit.side))
+      const image = scene.add.image(x, y, beltTexture(scene, exit.color, exit.width))
         .setDisplaySize(exit.width * CELL, depth).setAngle(exit.side * 90);
       const { receiverFrame } = dock;
       const sleigh = receiverFrame.startsWith("sleigh");

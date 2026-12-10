@@ -17,5 +17,6 @@
   Axis locks still apply. A drag counts once if it changes the anchor or crosses a matching exit.
   The campaign uses blocked routes and parking spaces to make free-path drags a traffic puzzle.
 - #34 (2 votes + captain approval): remove queued gift spawns and colour goals from #10. Win by delivering all gifts on the board.
+- #37 (accepted 3/3): remove colour badges from gifts and conveyors. Use matching colours and plain UI swatches. Tone-on-tone patterns are a separate task.
 - Open: meta tree decoration now or as an update.
 - Portrait only: landscape shows a rotate-phone overlay.

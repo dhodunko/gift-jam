@@ -3,7 +3,7 @@ import { fitText } from "../i18n/fitText";
 import type Phaser from "phaser";
 import { HEIGHT, WIDTH } from "./geometry";
 import type { Popup, PopupFunctions } from "./ports";
-import { button, keyboardButtons, label } from "./presentation";
+import { button, color, keyboardButtons, label } from "./presentation";
 
 type Action = { caption: string; run?: () => void; keepOpen?: boolean };
 
@@ -120,9 +120,10 @@ export const fixturePopups: PopupFunctions = {
     draw();
     return { close };
   },
-  showTutorial(s, hint) {
-    const text = label(s, WIDTH / 2, 168, hint, 16).setWordWrapWidth(325);
-    return { close: () => text.destroy() };
+  showTutorial(s, hint, _anchor, swatch) {
+    const text = label(s, WIDTH / 2 + (swatch ? 10 : 0), 168, hint, 16).setWordWrapWidth(swatch ? 305 : 325);
+    const dot = swatch ? s.add.circle((WIDTH - text.width) / 2, 168, 6, color(swatch)) : undefined;
+    return { close: () => { text.destroy(); dot?.destroy(); } };
   },
   showComingSoon: (s, back) => panel(s, t("seasons.title"), t("seasons.body"), [{ caption: t("action.back"), run: back }]),
   showFinal: (s, stars, menu) => panel(s, t("fixture.final"), t("fixture.finalStars", { stars }), [

@@ -89,7 +89,7 @@
   "game.time.cost": "+30 s · {cost}",
   "game.time.stock": "+30 s · Reserva {stock}",
   "game.time.used": "+30 s · Usado",
-  "game.tutorial": "Arrastra el regalo a la derecha → a la cinta con estrella.",
+  "game.tutorial": "Arrastra el regalo a la derecha → a la cinta del mismo color.",
   "language.uk": "Ucraniano",
   "leaderboard.name.blizzard": "Ventisca",
   "leaderboard.name.caramel": "Caramelo",

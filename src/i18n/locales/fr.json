@@ -89,7 +89,7 @@
   "game.time.cost": "+30 s · {cost}",
   "game.time.stock": "+30 s · Réserve {stock}",
   "game.time.used": "+30 s · Utilisé",
-  "game.tutorial": "Glisse le cadeau à droite → vers le tapis étoilé.",
+  "game.tutorial": "Glisse le cadeau à droite → vers le tapis de la même couleur.",
   "language.uk": "Ukrainien",
   "leaderboard.name.blizzard": "Blizzard",
   "leaderboard.name.caramel": "Caramel",

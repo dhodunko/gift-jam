@@ -1,19 +1,13 @@
 export const sheet = { width: 1024, height: 1024 };
-export const colors = [
-  { name: 'Red', symbol: 'star' },
-  { name: 'Blue', symbol: 'snowflake' },
-  { name: 'Green', symbol: 'bell' },
-  { name: 'Gold', symbol: 'tree' },
-  { name: 'Purple', symbol: 'heart' },
-];
+export const colors = ['Red', 'Blue', 'Green', 'Gold', 'Purple'];
 
 export const sprites = [
-  ...colors.flatMap(({ symbol }, color) => [
-    { key: `gift-${color}`, file: 'gift', x: 4 + color * 68, y: 4, color, symbol },
-    { key: `belt-${color}-1`, file: 'belt-narrow', scale: 3, x: 4 + color * 196, y: 820, color, symbol },
+  ...colors.flatMap((_, color) => [
+    { key: `gift-${color}`, file: 'gift', x: 4 + color * 68, y: 4, color },
+    { key: `belt-${color}-1`, file: 'belt-narrow', scale: 3, x: 4 + color * 196, y: 820, color },
     {
       key: `belt-${color}-2`, file: 'belt-wide',
-      scale: 3, x: color === 4 ? 4 : 516, y: color === 4 ? 620 : 4 + color * 196, color, symbol,
+      scale: 3, x: color === 4 ? 4 : 516, y: color === 4 ? 620 : 4 + color * 196, color,
     },
   ]),
   ...['idle', 'pack', 'cheer'].map((pose, index) => ({

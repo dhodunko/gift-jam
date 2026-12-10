@@ -25,7 +25,7 @@ export function showShop(s: S, coins: number, items: ShopItem[], owned: string[]
 export function showAdConfirm(s: S, placement: string, accept: Act, cancel: Act): Popup
 export function showFakeAd(s: S, done: (completed: boolean) => void): Popup
 export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Act): Popup
-export function showTutorial(s: S, hint: string): Popup
+export function showTutorial(s: S, hint: string, anchor?: () => { x: number; y: number }, swatch?: string): Popup
 export function showComingSoon(s: S, back: Act): Popup
 export function showFinal(s: S, stars: number, menu: Act): Popup
 ```

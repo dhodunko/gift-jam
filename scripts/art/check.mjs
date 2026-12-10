@@ -14,9 +14,7 @@ const atlas = JSON.parse(read('workshop.json'));
 const shared = readFileSync(new URL('../../src/shared/types.ts', import.meta.url), 'utf8');
 const enumBody = shared.match(/enum GiftColor\s*\{([^}]+)\}/)?.[1];
 const sharedColors = Array.from(enumBody.matchAll(/(\w+)\s*=\s*(\d+)/g), ([, name, index]) => [name, Number(index)]);
-const sharedSymbols = JSON.parse(shared.match(/COLOR_SYMBOL[^=]*=\s*(\[[^\]]+\])/)[1]);
-assert.deepEqual(colors.map(({ name }, index) => [name, index]), sharedColors, 'GiftColor order');
-assert.deepEqual(colors.map(({ symbol }) => symbol), sharedSymbols, 'COLOR_SYMBOL order');
+assert.deepEqual(colors.map((name, index) => [name, index]), sharedColors, 'GiftColor order');
 
 assert.equal(typeof theme.name, 'string');
 assert(theme.name.trim(), 'Theme name is empty');
@@ -118,12 +116,15 @@ for (const [index, frame] of covered.entries()) {
 assert.equal(visible.size, required.length, 'All atlas frames must have visible pixels');
 for (const [index, color] of theme.giftColors.entries()) {
   for (const size of [1, 2]) {
-    const { x, y } = atlas.frames[`belt-${index}-${size}`].frame;
+    const { x, y, w } = atlas.frames[`belt-${index}-${size}`].frame;
     // This point sits on the conveyor's flat accent between two roller seams.
     const scale = atlas.frames[`belt-${index}-${size}`].frame.h / 64;
     const offset = (y + 23 * scale) * stride + (x + 13 * scale) * 4;
     assert.equal(pixels.subarray(offset, offset + 4).toString('hex'), color.slice(1).toLowerCase() + 'ff',
       `Conveyor palette slot ${index}, width ${size}`);
+    const center = (y + 32 * scale) * stride + (x + w / 2) * 4;
+    assert.equal(pixels.subarray(center, center + 4).toString('hex'), color.slice(1).toLowerCase() + 'ff',
+      `Conveyor center uses the belt colour for slot ${index}, width ${size}`);
   }
 }
 for (const key of ['spark', 'snow', 'star']) {

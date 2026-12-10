@@ -2,7 +2,7 @@ import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "../scenes/audio/AudioBus";
 import { HEIGHT, WIDTH } from "../scenes/geometry";
-import { UI_FONT } from "../scenes/presentation";
+import { UI_FONT, WORKSHOP_ATLAS, color } from "../scenes/presentation";
 import { cameraScrollAtRest } from "../scenes/renderCamera";
 import { createDialogButton, dialogElf, type DialogButtonTone, type DialogElf } from "./dialogButtons";
 import { ScrollArea } from "./scroll";
@@ -119,8 +119,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     badgeBackground = scene.add.graphics();
     root.add([badgeBackground, badge]);
     if (icon) {
-      if (scene.textures.exists("workshop") && scene.textures.get("workshop").has(icon)) {
-        badgeIcon = scene.add.image(0, 0, "workshop", icon).setDisplaySize(23, 23);
+      if (scene.textures.exists(WORKSHOP_ATLAS) && scene.textures.get(WORKSHOP_ATLAS).has(icon)) {
+        badgeIcon = scene.add.image(0, 0, WORKSHOP_ATLAS, icon).setDisplaySize(23, 23);
       } else {
         const emblem = scene.add.graphics();
         if (icon === "coin") {
@@ -350,10 +350,13 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   };
 }
 
-export function showHint(scene: Phaser.Scene, hint: string, anchor?: () => { x: number; y: number }): Popup {
+export function showHint(
+  scene: Phaser.Scene, hint: string, anchor?: () => { x: number; y: number }, swatch?: string,
+): Popup {
   const hintWidth = Math.min(WIDTH - 32, 342);
   const root = scene.add.container().setDepth(POPUP_DEPTH - 1).setScrollFactor(0);
-  const label = popupText(scene, hint, hintWidth - 28, 16, true);
+  const swatchSpace = swatch ? 20 : 0;
+  const label = popupText(scene, hint, hintWidth - 28 - swatchSpace, 16, true).setX(swatchSpace / 2);
   const panelHeight = label.height + 24;
   const panel = scene.add.graphics();
   const layout = () => {
@@ -370,6 +373,7 @@ export function showHint(scene: Phaser.Scene, hint: string, anchor?: () => { x: 
     }
   };
   root.add([panel, label.setY(12)]);
+  if (swatch) root.add(scene.add.circle(-label.width / 2, panelHeight / 2, 6, color(swatch)));
   layout();
   if (anchor) scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
 
