@@ -283,6 +283,21 @@ describe("rewarded ads", () => {
 });
 
 describe("interstitial ads", () => {
+  it.each([false, true])("paces prompts across nine 30-second wins (consent: %s)", consent => {
+    const store = memoryStore({ [SAVE_KEY]: JSON.stringify({ version: 1, unlockedLevel: 6 }) });
+    const prompts: number[] = [];
+    for (let levelId = 6; levelId <= 14; levelId++) {
+      const meta = createMeta(store);
+      const now = (levelId - 5) * 30000;
+      expect(complete(meta, levelId)).toEqual(FIRST_REWARD);
+      if (!meta.offerInterstitial(levelId, now)) continue;
+      prompts.push(levelId);
+      if (consent) expect(meta.beginInterstitial(levelId, now)).toBe(true);
+    }
+    expect(prompts).toEqual([6, 12]);
+    if (!consent) expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
+  });
+
   it("requires a completed transition between levels 6 and 29", () => {
     const meta = createMeta(campaignStore());
     expect(complete(meta, 5)).toEqual(FIRST_REWARD);
@@ -319,22 +334,25 @@ describe("interstitial ads", () => {
     });
   });
 
-  it("leaves eligibility after a decline and records an early-closed showing", () => {
+  it("keeps declines out of impression history and records an early-closed showing", () => {
     const store = campaignStore();
     const meta = createMeta(store);
     complete(meta, 6);
-    expect(meta.canAd("interstitial", 6, 0)).toBe(true);
+    expect(meta.offerInterstitial(6, 0)).toBe(true);
     expect(store.getItem(INTERSTITIAL_KEY)).toBeNull();
     const reloaded = createMeta(store);
-    complete(reloaded, 6);
-    expect(reloaded.beginInterstitial(6, 0)).toBe(true);
-    expect(finish(reloaded, "interstitial", 6, false)).toBe(false);
-    expect(finish(reloaded, "interstitial", 6)).toBe(false);
-    expect(reloaded.canAd("interstitial", 6, 180000)).toBe(false);
+    complete(reloaded, 8);
+    expect(reloaded.offerInterstitial(8, 180000)).toBe(false);
+    complete(reloaded, 9);
+    expect(reloaded.offerInterstitial(9, 180000)).toBe(true);
+    expect(reloaded.beginInterstitial(9, 181000)).toBe(true);
+    expect(finish(reloaded, "interstitial", 9, false)).toBe(false);
+    expect(finish(reloaded, "interstitial", 9)).toBe(false);
+    expect(reloaded.canAd("interstitial", 9, 361000)).toBe(false);
     const afterClose = createMeta(store);
-    complete(afterClose, 9);
-    expect(afterClose.canAd("interstitial", 9, 179999)).toBe(false);
-    expect(afterClose.canAd("interstitial", 9, 180000)).toBe(true);
+    complete(afterClose, 12);
+    expect(afterClose.offerInterstitial(12, 360999)).toBe(false);
+    expect(afterClose.offerInterstitial(12, 361000)).toBe(true);
   });
 
   it("suppresses only the attempt with a completed rewarded ad", () => {

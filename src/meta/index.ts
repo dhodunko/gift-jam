@@ -2,15 +2,16 @@ import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import {
   INTERSTITIAL_KEY,
+  INTERSTITIAL_PROMPT_KEY,
   SAVE_KEY,
   isLevelId,
   isTimestamp,
-  normalizeImpression,
+  normalizeInterstitial,
   normalizeSave,
   readRecord,
   writeRecord,
 } from "./storage";
-import type { InterstitialImpression, SaveStore } from "./storage";
+import type { InterstitialRecord, SaveStore } from "./storage";
 
 export type { SaveStore } from "./storage";
 
@@ -35,6 +36,7 @@ export interface Meta {
   buyTime(): boolean;
   purchase(id: string, confirmed: boolean, done: (granted: boolean) => void): void;
   canAd(placement: string, levelId: number, nowMs: number): boolean;
+  offerInterstitial(levelId: number, nowMs: number): boolean;
   beginInterstitial(levelId: number, nowMs: number): boolean;
   finishAd(
     placement: string,
@@ -54,11 +56,19 @@ interface Attempt {
   interstitialShown: boolean;
 }
 
+function hasInterstitialGap(last: InterstitialRecord | null, levelId: number, nowMs: number): boolean {
+  const { levelGap, intervalMs } = economy.interstitial;
+  return last === null
+    || (levelId - last.levelId >= levelGap && nowMs - last.shownAtMs >= intervalMs);
+}
+
 class OfflineMeta implements Meta {
   private readonly save: SaveData;
   private readonly saveWritable: boolean;
   private readonly impressionWritable: boolean;
-  private lastImpression: InterstitialImpression | null;
+  private readonly promptWritable: boolean;
+  private lastImpression: InterstitialRecord | null;
+  private lastPrompt: InterstitialRecord | null;
   private attempt: Attempt | null = null;
 
   constructor(private readonly store: SaveStore) {
@@ -67,8 +77,12 @@ class OfflineMeta implements Meta {
     this.saveWritable = saveRecord.writable;
 
     const impressionRecord = readRecord(store, INTERSTITIAL_KEY);
-    this.lastImpression = normalizeImpression(impressionRecord.data);
+    this.lastImpression = normalizeInterstitial(impressionRecord.data);
     this.impressionWritable = impressionRecord.writable;
+
+    const promptRecord = readRecord(store, INTERSTITIAL_PROMPT_KEY);
+    this.lastPrompt = normalizeInterstitial(promptRecord.data);
+    this.promptWritable = promptRecord.writable;
   }
 
   state(): SaveData {
@@ -152,15 +166,22 @@ class OfflineMeta implements Meta {
     if (placement === "double") return attempt.cleared && attempt.pendingDouble;
     if (placement !== "interstitial" || !isTimestamp(nowMs)) return false;
 
-    const { firstLevel, levelGap, intervalMs } = economy.interstitial;
+    const { firstLevel } = economy.interstitial;
     if (!attempt.cleared || attempt.interstitialShown || this.save.noAds
       || attempt.rewardedTimeUsed || attempt.rewardedDoubleUsed
       || levelId < firstLevel || levelId >= economy.campaign.lastLevel) {
       return false;
     }
-    const last = this.lastImpression;
-    return last === null
-      || (levelId - last.levelId >= levelGap && nowMs - last.shownAtMs >= intervalMs);
+    return hasInterstitialGap(this.lastImpression, levelId, nowMs);
+  }
+
+  offerInterstitial(levelId: number, nowMs: number): boolean {
+    if (!this.canAd("interstitial", levelId, nowMs) || !hasInterstitialGap(this.lastPrompt, levelId, nowMs)) {
+      return false;
+    }
+    this.lastPrompt = { version: 1, levelId, shownAtMs: nowMs };
+    if (this.promptWritable) writeRecord(this.store, INTERSTITIAL_PROMPT_KEY, this.lastPrompt);
+    return true;
   }
 
   beginInterstitial(levelId: number, nowMs: number): boolean {
