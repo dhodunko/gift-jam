@@ -163,7 +163,7 @@
   "menu.noAds": "Sans pub",
   "menu.noAdsInfo": "Supprime les pubs entre les niveaux. Les pubs avec récompense restent disponibles.",
   "menu.noLives": "Plus de vies · {lives}/{max}",
-  "menu.place": "Placer !",
+  "menu.place": "Placer !\n{item}",
   "menu.refillFor": "Recharger pour {price}",
   "menu.soon": "Bientôt",
   "menu.teams": "Équipes",

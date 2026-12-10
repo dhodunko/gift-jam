@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { coinAmount, formatNumber, getLocale, plural, t } from "../i18n";
+import { coinAmount, formatNumber, getLocale, onLocaleChange, plural, t } from "../i18n";
 import { audio } from "./audio/AudioBus";
 import { CoinPurchaseResult, type MenuShopItem, type MilestoneReward, type Reward } from "../meta";
 import economy from "../meta/economy.json";
@@ -532,7 +532,7 @@ export class MenuScene extends Phaser.Scene {
         else if (stage === treeStage && !ready) caption.setText(t("menu.treeFinished"));
         else if (furnitureNext) {
           const name = t(`menu.furniture.${stage + 1}`);
-          caption.setText(ready ? `${t("menu.place")}\n${name}` : name);
+          caption.setText(ready ? t("menu.place", { item: name }) : name);
         } else caption.setText(t(ready ? "menu.decorate" : "menu.nextDecoration"));
         fitText(caption, 10, DECOR_SIZE - 6);
         const furnitureIcon = `icon_stage_${stage + 1}`;
@@ -628,6 +628,7 @@ export class MenuScene extends Phaser.Scene {
       });
       group(80, 0, 40);
       drawDecoration();
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, onLocaleChange(drawDecoration));
       flyPoint();
 
       refreshHud();

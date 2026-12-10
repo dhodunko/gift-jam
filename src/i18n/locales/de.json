@@ -163,7 +163,7 @@
   "menu.noAds": "Werbefrei",
   "menu.noAdsInfo": "Entfernt Werbung zwischen Leveln. Werbung für Belohnungen bleibt verfügbar.",
   "menu.noLives": "Keine Leben · {lives}/{max}",
-  "menu.place": "Aufstellen!",
+  "menu.place": "Aufstellen!\n{item}",
   "menu.refillFor": "Für {price} auffüllen",
   "menu.soon": "Bald verfügbar",
   "menu.teams": "Teams",

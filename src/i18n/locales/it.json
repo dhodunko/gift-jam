@@ -163,7 +163,7 @@
   "menu.noAds": "Senza pubblicità",
   "menu.noAdsInfo": "Rimuove la pubblicità tra livelli. Quella con premio resta disponibile.",
   "menu.noLives": "Nessuna vita · {lives}/{max}",
-  "menu.place": "Sistema!",
+  "menu.place": "Sistema!\n{item}",
   "menu.refillFor": "Ricarica per {price}",
   "menu.soon": "In arrivo",
   "menu.teams": "Squadre",

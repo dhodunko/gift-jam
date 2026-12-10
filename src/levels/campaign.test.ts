@@ -9,13 +9,13 @@ const ids = Array.from({ length: 30 }, (_, index) => index + 1);
 const campaignLevels = ids.map((id) => getLevel(id));
 
 describe("campaign content", () => {
-  it("has the canonical colour symbols and 30 distinct Ukrainian titles and boards", () => {
+  it("has the canonical colour symbols and 30 distinct title keys and boards", () => {
     expect(COLOR_SYMBOL).toEqual(["star", "snowflake", "bell", "tree", "heart"]);
     expect(campaignLevels.map(({ id }) => id)).toEqual(ids);
     expect(new Set(campaignLevels.map(({ name }) => name)).size).toBe(ids.length);
     const layouts = new Set<string>();
-    for (const { grid, gifts, exits, name } of campaignLevels) {
-      expect(name).toMatch(/^[А-Яа-яІіЇїЄєҐґ\s’'-]+$/u);
+    for (const { id, grid, gifts, exits, name } of campaignLevels) {
+      expect(name).toBe(`level.name.${id}`);
       // Ignore colours, IDs and array order when checking distinct layouts.
       const key = JSON.stringify([
         grid,

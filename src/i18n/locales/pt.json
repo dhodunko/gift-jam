@@ -163,7 +163,7 @@
   "menu.noAds": "Sem anúncios",
   "menu.noAdsInfo": "Remove anúncios entre níveis. Anúncios com recompensa continuam disponíveis.",
   "menu.noLives": "Sem vidas · {lives}/{max}",
-  "menu.place": "Colocar!",
+  "menu.place": "Colocar!\n{item}",
   "menu.refillFor": "Repor por {price}",
   "menu.soon": "Em breve",
   "menu.teams": "Equipes",

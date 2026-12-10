@@ -163,7 +163,7 @@
   "menu.noAds": "Bez reklam",
   "menu.noAdsInfo": "Usuwa reklamy między poziomami. Reklamy z nagrodą nadal są dostępne.",
   "menu.noLives": "Brak żyć · {lives}/{max}",
-  "menu.place": "Ustaw!",
+  "menu.place": "Ustaw!\n{item}",
   "menu.refillFor": "Uzupełnij za {price}",
   "menu.soon": "Wkrótce",
   "menu.teams": "Drużyny",

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getLevel } from "../levels";
 import { createMeta, type SaveStore } from "../meta";
 import { SAVE_KEY } from "../meta/storage";
 import { detectLocale, getLocale, initLocale, LANGUAGES, onLocaleChange, plural, setLocale, t } from ".";
@@ -18,6 +19,7 @@ describe("localization", () => {
       for (const [key, source] of Object.entries(uk)) {
         expect(catalog[key].trim(), `${file} ${key}`).not.toBe("");
         expect(placeholders(catalog[key]), `${file} ${key}`).toEqual(placeholders(source));
+        if (file !== "./locales/uk.json") expect(catalog[key], `${file} ${key}`).not.toMatch(/\p{Script=Cyrillic}/u);
       }
     }
   });
@@ -70,6 +72,24 @@ describe("localization", () => {
     await setLocale("de");
     expect(meta.leaderboard().rows[0].name).toBe("Schneeflocke");
     expect(meta.leaderboard().rows.find(row => row.isPlayer)?.name).toBe("Maria");
+  });
+
+  it("resolves decoration states and campaign titles in the current language", async () => {
+    const meta = createMeta({
+      getItem: key => key === SAVE_KEY ? JSON.stringify({ version: 1, earnedDecorationPoints: 40, placedDecorationStage: 8 }) : null,
+      setItem: () => {},
+    });
+    const { name } = getLevel(13);
+    await setLocale("uk");
+    expect(meta.decoration().completedLabel).toBe("Ялинку прикрашено!");
+    expect(t(name)).toBe("Отвір у столі");
+
+    await setLocale("de");
+    expect(meta.decoration().completedLabel).toBe("Baum geschmückt!");
+    expect(t("menu.treeFinished")).toBe("Baum fertig!\nJetzt Möbel");
+    expect(t("menu.place", { item: t("menu.furniture.8") })).toBe("Aufstellen!\nLampenregal");
+    expect(t(name)).toBe(catalogs["./locales/de.json"][name]);
+    for (let id = 1; id <= 30; id++) expect(t(getLevel(id).name)).not.toBe(getLevel(id).name);
   });
 
   it("keeps the latest choice when an earlier lazy import finishes", async () => {
