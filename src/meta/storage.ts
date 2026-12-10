@@ -1,0 +1,116 @@
+import type { SaveData } from "../shared/types";
+import economy from "./economy.json";
+
+export interface SaveStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const SAVE_KEY = "gift-jam/save/v1";
+export const INTERSTITIAL_KEY = "gift-jam/interstitial/v1";
+const VERSION = 1;
+const { firstLevel, lastLevel } = economy.campaign;
+
+export interface InterstitialImpression {
+  version: 1;
+  levelId: number;
+  shownAtMs: number;
+}
+
+export function isLevelId(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value)
+    && value >= firstLevel && value <= lastLevel;
+}
+
+export function isTimestamp(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+export function readRecord(store: SaveStore, key: string): {
+  data: Record<string, unknown>;
+  writable: boolean;
+} {
+  let raw: string | null;
+  try {
+    raw = store.getItem(key);
+  } catch {
+    // The saved version is unknown if storage cannot be read.
+    return { data: {}, writable: false };
+  }
+  if (raw === null) return { data: {}, writable: true };
+
+  let data: Record<string, unknown>;
+  try {
+    data = asRecord(JSON.parse(raw));
+  } catch {
+    return { data: {}, writable: true };
+  }
+  if (typeof data.version === "number" && data.version > VERSION) {
+    return { data: {}, writable: false };
+  }
+  return { data, writable: true };
+}
+
+export function writeRecord(
+  store: SaveStore,
+  key: string,
+  data: SaveData | InterstitialImpression,
+): void {
+  try {
+    store.setItem(key, JSON.stringify(data));
+  } catch {
+    // Keep the committed session state when storage is denied or full.
+  }
+}
+
+export function normalizeSave(data: Record<string, unknown>): SaveData {
+  const stars = Array<number>(lastLevel + 1).fill(0);
+  const savedStars = Array.isArray(data.stars) ? data.stars : [];
+  const savedClears = Array.isArray(data.firstClearRewarded) ? data.firstClearRewarded : [];
+  for (const id of savedClears) {
+    if (isLevelId(id)) stars[id] = economy.firstClear.stars;
+  }
+
+  let unlockedLevel = typeof data.unlockedLevel === "number" && Number.isInteger(data.unlockedLevel)
+    ? Math.min(lastLevel, Math.max(firstLevel, data.unlockedLevel))
+    : firstLevel;
+  const firstClearRewarded: number[] = [];
+  for (let id = firstLevel; id <= lastLevel; id++) {
+    if (savedStars[id] === economy.firstClear.stars) stars[id] = economy.firstClear.stars;
+    if (stars[id] === 0) continue;
+    firstClearRewarded.push(id);
+    unlockedLevel = Math.max(unlockedLevel, Math.min(lastLevel, id + 1));
+  }
+
+  const settings = asRecord(data.settings);
+  const coins = data.coins;
+  return {
+    version: VERSION,
+    unlockedLevel,
+    stars,
+    coins: typeof coins === "number" && Number.isSafeInteger(coins) && coins >= 0
+      ? coins
+      : economy.initial.coins,
+    noAds: data.noAds === true,
+    starterPackBought: data.starterPackBought === true,
+    settings: {
+      music: typeof settings.music === "boolean" ? settings.music : economy.initial.music,
+      sfx: typeof settings.sfx === "boolean" ? settings.sfx : economy.initial.sfx,
+    },
+    firstClearRewarded,
+  };
+}
+
+export function normalizeImpression(data: Record<string, unknown>): InterstitialImpression | null {
+  const { levelId, shownAtMs } = data;
+  if (data.version !== VERSION || !isLevelId(levelId) || !isTimestamp(shownAtMs)) return null;
+  if (levelId < economy.interstitial.firstLevel || levelId >= lastLevel) return null;
+  return { version: VERSION, levelId, shownAtMs };
+}
