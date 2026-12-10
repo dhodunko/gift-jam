@@ -4,6 +4,10 @@ import { backgroundForLevel } from "./levelBackground";
 describe("backgroundForLevel", () => {
   const levels = Array.from({ length: 60 }, (_, index) => index + 1);
 
+  it("starts with the warm, snow and night level pairs", () => {
+    expect(levels.slice(0, 6).map(backgroundForLevel)).toEqual(["warm", "warm", "snow", "snow", "night", "night"]);
+  });
+
   it("chooses the same background when levels are visited in a different order", () => {
     const inOrder = levels.map(backgroundForLevel);
     for (const level of [...levels].reverse()) {

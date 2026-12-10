@@ -1,4 +1,5 @@
 import { backgroundForLevel, type LevelBackground } from "./levelBackground";
+import { BOARD_THEMES, WORKSHOP_CELL_COLOR } from "./boardTheme";
 import { forcedLevelBackground } from "../cheats";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
@@ -40,6 +41,26 @@ function imageFrame(scene: Phaser.Scene, name: string): Phaser.Textures.Frame {
 
 function drawFrame(ctx: CanvasRenderingContext2D, frame: Phaser.Textures.Frame, x: number, y: number, w: number, h: number): void {
   ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, x, y, w, h);
+}
+
+function tintTile(frame: Phaser.Textures.Frame, sourceColor: string, targetColor: string): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = frame.cutWidth;
+  canvas.height = frame.cutHeight;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  drawFrame(ctx, frame, 0, 0, canvas.width, canvas.height);
+  const source = Phaser.Display.Color.HexStringToColor(sourceColor);
+  const target = Phaser.Display.Color.HexStringToColor(targetColor);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = pixels;
+  // Shift the base colour and retain the grain, bevel shading and original alpha.
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = target.red + (data[i] - source.red) * 0.65;
+    data[i + 1] = target.green + (data[i + 1] - source.green) * 0.65;
+    data[i + 2] = target.blue + (data[i + 2] - source.blue) * 0.65;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return canvas;
 }
 
 function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number): string {
@@ -125,6 +146,10 @@ function tableTexture(scene: Phaser.Scene, level: LevelData, variant: LevelBackg
   const texture = scene.textures.createCanvas(key, width * density, atlasHeight * density)!;
   const tile = imageFrame(scene, "tile");
   const hole = imageFrame(scene, "hole");
+  const theme = BOARD_THEMES[variant];
+  const cellArt = tintTile(tile, tile.texture.key === "workshop" ? WORKSHOP_CELL_COLOR : palette(scene).board, theme.cell);
+  const holeArt = variant === "warm" ? undefined
+    : tintTile(hole, hole.texture.key === "workshop" ? BOARD_THEMES.warm.hole : "#101d25", theme.hole);
   const ctx = texture.context;
   ctx.scale(density, density);
   ctx.translate(padding, padding);
@@ -140,8 +165,11 @@ function tableTexture(scene: Phaser.Scene, level: LevelData, variant: LevelBackg
   });
   grid.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
-      if (row[x] === "." || row[x] === "#") {
-        drawFrame(texture.context, row[x] === "." ? tile : hole, x * CELL, y * CELL, CELL, CELL);
+      if (row[x] === ".") {
+        ctx.drawImage(cellArt, x * CELL, y * CELL, CELL, CELL);
+      } else if (row[x] === "#") {
+        if (holeArt) ctx.drawImage(holeArt, x * CELL, y * CELL, CELL, CELL);
+        else drawFrame(ctx, hole, x * CELL, y * CELL, CELL, CELL);
       }
     }
   });
@@ -187,11 +215,12 @@ function prepareGift(scene: Phaser.Scene, gift: GiftDef): void {
 }
 
 export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): void {
+  const variant = forcedLevelBackground() ?? backgroundForLevel(level.id);
   const density = Math.ceil(scene.cameras.main.zoom);
   const colors = palette(scene).giftColors;
   for (const { exit, mouthWidth } of boardGeometry(level).docks) {
     beltTexture(scene, exit.color, exit.width);
-    entranceTextures(scene, mouthWidth, colors[exit.color], density);
+    entranceTextures(scene, mouthWidth, colors[exit.color], density, variant);
   }
   for (const gift of level.gifts) prepareGift(scene, gift);
 }
@@ -276,11 +305,11 @@ export class BoardView {
       // Extend both tracks through a shared mounting plate to separate their heads.
       if (docks.some(other => other !== dock && Math.abs(other.x - x) < (other.w + dock.w) / 2
         && Math.abs(other.y - y) < (other.h + dock.h) / 2)) {
-        plate = scene.add.rectangle(x, y, dock.w, dock.h, 0xb78152);
+        plate = scene.add.rectangle(x, y, dock.w, dock.h, BOARD_THEMES[variant].plate);
         const trackWidth = direction.x ? depth : 7;
         const trackHeight = direction.y ? CELL : 7;
         track = scene.add.container(x, y, [
-          scene.add.rectangle(0, 0, trackWidth, trackHeight, 0x795234),
+          scene.add.rectangle(0, 0, trackWidth, trackHeight, BOARD_THEMES[variant].track),
           scene.add.rectangle(0, 0, direction.x ? trackWidth : 3, direction.y ? trackHeight : 3,
             Phaser.Display.Color.HexStringToColor(colors[exit.color]).color),
         ]);
@@ -311,7 +340,7 @@ export class BoardView {
       const receiver = scene.add.container(0, 0, [receiverArt, ...parcels])
         .setSize(receiverArt.displayWidth, receiverArt.displayHeight);
       const { mouthX, mouthY } = dock;
-      const art = entranceTextures(scene, dock.mouthWidth, colors[exit.color], density);
+      const art = entranceTextures(scene, dock.mouthWidth, colors[exit.color], density, variant);
       const mouth = scene.add.image(mouthX, mouthY, art.mouth).setAngle(exit.side * 90).setScale(1 / density);
       const mouthGlow = scene.add.image(mouthX, mouthY, art.glow)
         .setAngle(exit.side * 90).setScale(1 / density).setAlpha(0.76).setVisible(false);

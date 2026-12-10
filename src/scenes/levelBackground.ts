@@ -30,7 +30,6 @@ export function backgroundForLevel(level: number): LevelBackground {
 }
 
 export interface LevelTheme {
-  boardRim: readonly [shadow: string, frame: string, highlight: string, lip: string];
   ink: string;
   stroke: string;
   feedback: string;
@@ -44,19 +43,16 @@ export interface LevelTheme {
 
 export const LEVEL_THEMES: Record<LevelBackground, LevelTheme> = {
   warm: {
-    boardRim: ["rgba(84, 47, 48, 0.5)", "#87543d", "#ffe1a6", "#40262b"],
     ink: "#48292c", stroke: "#fff0d4", feedback: "#512d29",
     timerChip: 0xffedc5, timerTrack: 0xcd9c6c, timerFill: 0x8f2835,
   },
   night: {
-    boardRim: ["rgba(25, 24, 42, 0.65)", "#c09472", "#ffe1b0", "#201927"],
     ink: "#fff2d1", stroke: "#292238", feedback: "#fff2d1",
     hud: { fill: 0x362b43, border: 0x201927, highlight: 0x997c9e },
     timerChip: 0x211a32, timerTrack: 0x695471, timerFill: 0xffd394,
     pause: { fill: 0x683e52, border: 0x291a29, highlight: 0xcf8d98 },
   },
   snow: {
-    boardRim: ["rgba(72, 101, 122, 0.4)", "#607d90", "#f8fcff", "#233c50"],
     ink: "#233c50", stroke: "#f8fcff", feedback: "#233c50",
     hud: { fill: 0xf1f8ff, border: 0x7695ae, highlight: 0xffffff },
     timerChip: 0xffffff, timerTrack: 0xb6cddd, timerFill: 0x8f2835,
