@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import Phaser from "phaser";
 import backdropUrl from "./workshop-backdrop.png";
 import { addWorkshopBackground, BACKDROP } from "./background";
-import { HEIGHT, LAST_LEVEL, WIDTH } from "./geometry";
+import { HEIGHT, WIDTH } from "./geometry";
 import { scenePorts } from "./ports";
 import { WORKSHOP_ATLAS, frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
@@ -100,10 +100,8 @@ export class BootScene extends Phaser.Scene {
       },
     ];
     if (current !== null) {
-      for (let id = current; id <= Math.min(current + 1, LAST_LEVEL); id++) {
-        const { level } = playLevel(id);
-        jobs.push(() => prepareTable(this, level), () => prepareBoardTextures(this, level));
-      }
+      const { level } = playLevel(current);
+      jobs.push(() => prepareTable(this, level), () => prepareBoardTextures(this, level));
     }
     let next = 0;
     const warm = () => {

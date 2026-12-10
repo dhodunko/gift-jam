@@ -42,10 +42,12 @@ async function start(): Promise<void> {
 
   const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
   const renderScale = selectRenderScale(window.devicePixelRatio, hardwareConcurrency, deviceMemory);
+  const touchDevice = window.matchMedia?.("(pointer: coarse)").matches === true && navigator.maxTouchPoints > 0;
 
   const game = new Phaser.Game({
     audio: { noAudio: true },
     type: Phaser.AUTO,
+    disablePreFX: touchDevice,
     parent: "game",
     backgroundColor: "#f3d9b1",
     scale: {

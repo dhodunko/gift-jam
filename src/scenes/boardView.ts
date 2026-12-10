@@ -454,7 +454,11 @@ export class BoardView {
   }
 
   highlight(gift?: GiftDef): void {
-    if (this.glow && this.selected?.preFX) this.selected.preFX.remove(this.glow);
+    const preFX = this.selected?.preFX;
+    if (this.glow && preFX) {
+      preFX.remove(this.glow);
+      if (preFX.list.length === 0) preFX.disable();
+    }
     this.glow = undefined;
     this.selected = undefined;
     this.highlightMouths(gift?.color);
@@ -470,7 +474,8 @@ export class BoardView {
     this.giftOutline.setTexture(selectionTexture(this.scene, gift, false)).setVisible(true);
     this.giftShadow.setTexture(selectionTexture(this.scene, gift, true)).setVisible(true);
     this.moveSelection(selected.x, selected.y);
-    if (this.scene.game.renderer.type === Phaser.WEBGL && selected.preFX) {
+    const { game } = this.scene;
+    if (!game.config.disablePreFX && game.renderer.type === Phaser.WEBGL && selected.preFX) {
       selected.preFX.setPadding(8);
       this.glow = selected.preFX.addGlow(0xffdf99, 2, 0, false);
     }
