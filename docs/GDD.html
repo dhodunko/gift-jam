@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GDD — Gift Jam (Jingle Devs)</title>
+<meta name="claude:search" content="Чернетка геймдизайн-документа веб-пазла для хакатону: подарунки ковзають по сітці до арок свого кольору в майстерні Санти. Документ з правилами, рівнями, економікою, монетизацією, LiveOps і ролями; кожен пункт позначено для голосування командою.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working team brief, warm but businesslike; decisions first.
+   IDEA: a workshop order ticket pinned above the packing table.
+   PICTURE: the puzzle board itself — gifts on a grid, coloured arches on the edges.
+   COLOUR and TYPE: pine green field, festive red accent, gold detail; Rubik + Nunito.
+   LAYOUT: one column of sections, vote chips marking what the team decides. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a15);--ink:light-dark(#14201a,#eef3ef);--mute:light-dark(#53625a,#a7b6ad);--pine:#1f5c42;--pine2:light-dark(#e7f1ec,#16271f);--red:#d4283a;--gold:#e0a526;--line:light-dark(#d7e2dc,#2a3a32)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px;margin-top:0}h3{font-size:18px}
+.hero{background:var(--pine);color:#f4fbf7;padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.hero .in{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center}
+.hero p{max-width:60ch;font-size:17px}
+.hero .st{display:inline-block;background:var(--gold);color:#2a1d00;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;margin-bottom:14px}
+.fig{position:relative;aspect-ratio:1/1;max-width:440px;width:100%;margin:auto}
+.fig svg{width:100%;height:100%}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px);border-bottom:1px solid var(--line)}
+.band>.in{max-width:820px;margin:auto}
+.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;max-width:820px;margin:auto;font-size:15px}
+.scroll a{color:var(--pine);font-weight:700;text-decoration:none}
+:root[data-theme=dark] .scroll a,.dk .scroll a{color:#7fd1a8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .scroll a{color:#7fd1a8}}
+.nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+@media(max-width:900px){.nav{position:static}}
+ul,ol{padding-left:1.2em}li{margin:.25em 0}
+.v{display:inline-block;font:700 13px/1 Nunito,sans-serif;color:#fff;background:var(--red);border-radius:6px;padding:4px 8px;vertical-align:2px;margin-left:6px;white-space:nowrap}
+.ok{background:var(--pine)}
+.opt{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0;background:var(--pine2)}
+.opt b.r{color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Rubik,sans-serif;font-weight:500}
+td.n{text-align:right;white-space:nowrap}
+.note{color:var(--mute);font-size:14px}
+@media(max-width:700px){.hero .in{grid-template-columns:1fr}.fig{max-width:340px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:700}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="hero"><div class="in">
+<div>
+<span class="st">GDD v2 · Gift Jam · команда Jingle Devs</span>
+<h1>Подарунки переплуталися — розсортуй їх по арках доставки</h1>
+<p>Веб-пазл про майстерню Санти: на дерев'яному столі-сітці лежать подарунки різних кольорів і розмірів. Тягнеш подарунок — він ковзає, доки не впреться. Виходить лише через арку свого кольору. Блоки заважають один одному, тож думаєш, у якому порядку звільняти проходи.</p>
+<p>Основа — ідея Єгора та нотатки дзвінка 10.12. Зелені позначки — прийнято всіма трьома.</p>
+</div>
+<div class="fig" aria-label="Схема поля: сітка 6 на 6, подарунки різних кольорів, арки на краях">
+<svg viewBox="0 0 440 440" role="img">
+<defs>
+<linearGradient id="wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98e55"/><stop offset="1" stop-color="#a86f3d"/></linearGradient>
+<g id="bow"><path d="M-9 -4 q-8 -10 0 -10 q6 0 9 8 q3 -8 9 -8 q8 0 0 10z" fill="#fff" opacity=".9"/></g>
+</defs>
+<rect x="40" y="40" width="360" height="360" rx="18" fill="url(#wd)"/>
+<g stroke="#8a5a30" stroke-opacity=".35">
+<path d="M100 40V400M160 40V400M220 40V400M280 40V400M340 40V400M40 100H400M40 160H400M40 220H400M40 280H400M40 340H400"/>
+</g>
+<!-- arches -->
+<g stroke-width="10" fill="none" stroke-linecap="round">
+<path d="M104 40 a26 26 0 0 1 52 0" stroke="#d4283a"/>
+<path d="M400 224 a26 26 0 0 1 0 52" stroke="#2f7bd6"/>
+<path d="M224 400 a26 26 0 0 0 52 0" stroke="#e0a526"/>
+<path d="M40 164 a26 26 0 0 0 0 52" stroke="#2fa36b"/>
+</g>
+<!-- gifts -->
+<g>
+<rect x="104" y="104" width="52" height="112" rx="9" fill="#d4283a"/><rect x="125" y="104" width="10" height="112" fill="#fff" opacity=".8"/><use href="#bow" x="130" y="114"/>
+<rect x="164" y="164" width="112" height="52" rx="9" fill="#2f7bd6"/><rect x="164" y="185" width="112" height="10" fill="#fff" opacity=".8"/><use href="#bow" x="220" y="180"/>
+<rect x="224" y="284" width="52" height="52" rx="9" fill="#e0a526"/><rect x="245" y="284" width="10" height="52" fill="#fff" opacity=".8"/><use href="#bow" x="250" y="294"/>
+<rect x="44" y="284" width="112" height="52" rx="9" fill="#2fa36b"/><rect x="44" y="305" width="112" height="10" fill="#fff" opacity=".8"/><use href="#bow" x="100" y="300"/>
+<rect x="284" y="224" width="52" height="112" rx="9" fill="#e0a526"/><rect x="305" y="224" width="10" height="112" fill="#fff" opacity=".8"/><use href="#bow" x="310" y="234"/>
+<rect x="164" y="44" width="52" height="52" rx="9" fill="#5b4636"/>
+</g>
+<path d="M190 70 l0 0" />
+<g fill="#fff" font-family="Rubik" font-size="13"><text x="222" y="232" text-anchor="middle">→ синя арка</text></g>
+</svg>
+</div>
+</div></header>
+
+<nav class="nav"><div class="scroll">
+<a href="#core">Правила</a><a href="#twist">Твіст</a><a href="#levels">Рівні</a><a href="#eco">Економіка</a><a href="#money">Монетизація</a><a href="#meta">Мета і LiveOps</a><a href="#art">Арт</a><a href="#tech">Техніка</a><a href="#roles">Ролі</a><a href="#open">Рішення</a><a href="#time">Терміни</a>
+</div></nav>
+
+<section class="band" id="core"><div class="in">
+<h2>Правила і керування <span class="v ok">з ідеї Єгора</span></h2>
+<ul>
+<li>Поле — дискретна сітка, але не завжди квадрат: зрізані кути, «дірки» (колона, комин), L- чи хрест-подібна форма, або два окремі столи з проміжком — подарунок не перетинає проміжок, у кожної частини свої конвеєри. Подарунки займають 1–3 клітинки, прямокутні.</li>
+<li>Тягнеш пальцем або мишею по горизонталі чи вертикалі; блок ковзає до першої перешкоди. Без обертання, без діагоналей, крізь блоки й стіни не проходить.</li>
+<li>Виходи — конвеєри Санти на краях поля, кожен свого кольору й розміру. Подарунок виходить, лише якщо збігається колір і він не ширший за вихід. Чужий вихід — це стіна.</li>
+<li>Перемога — всі подарунки доставлено. Поразка — скінчився таймер. Перший рівень без таймера; пауза і прихована вкладка зупиняють час.</li>
+<li>Кольори дублюються символами (зірка, сніжинка, дзвіночок, ялинка) — щоб грали й дальтоніки.</li>
+<li>Відчуття: підсвітка вибраного подарунка і його арки, легкий «тук» при упорі, іскри й дзвіночок при доставці, святкове завершення рівня.</li>
+</ul>
+</div></section>
+
+<section class="band" id="twist"><div class="in">
+<h2>Твіст механіки <span class="v ok">прийнято: колір + розмір</span></h2>
+<p>Ідея механіки — 20 балів, найважливіший критерій. Чистий клон референсу (Block Out!) ризикує отримати тут 1–2 з 5. Потрібне одне своє правило, яке легко пояснити за 5 секунд.</p>
+<p><b>Уточнення Єгора:</b> виходи — конвеєри Санти на краях поля, кожен свого кольору й розміру. Подарунок виходить, лише якщо збігається колір і він не ширший за вихід. Фарбувати подарунки не можна.</p>
+<div class="opt"><b class="r">1. Конвеєр-замовлення.</b> На конвеєрі табло з чергою (спершу 2 малих червоних, потім великий червоний); подарунок не по черзі не приймається. Порядок доставки стає частиною головоломки.</div>
+<div class="opt"><b>2. Без додаткового правила.</b> Лише колір і розмір виходу.</div>
+</div></section>
+
+<section class="band" id="levels"><div class="in">
+<h2>Рівні <span class="v ok">прийнято</span></h2>
+<p>Пропоную <b>30 рівнів</b> (правила хакатону орієнтують на 25–30; у промпті Єгора — 40). Спершу 8–12 добре відполірованих, потім добиваємо до 30. Кожен рівень — JSON; автоматичний розв'язувач перевіряє, що рівень проходиться без покупок і реклами.</p>
+<table class="stack"><thead><tr><th>Рівні</th><th>Що вчимо</th></tr></thead><tbody>
+<tr><td>1–5</td><td>Тягнути, колір = арка, звільнити прохід. Рівень 1 — інтерактивний туторіал без таймера.</td></tr>
+<tr><td>6–12</td><td>Більше подарунків, різні розміри, залежність ходів.</td></tr>
+<tr><td>13–20</td><td>Вузькі виходи під розмір, нерухомі ящики, неквадратні поля (зрізані кути, дірки).</td></tr>
+<tr><td>21–27</td><td>Поле з двох окремих частин, L- і хрест-подібні поля, подарунки, що рухаються лише по одній осі (стрілки).</td></tr>
+<tr><td>28–30</td><td>Фінальні головоломки. Після 30 — фінальний екран.</td></tr>
+</tbody></table>
+<p class="note">Складні й легкі рівні чергуємо. Перефарбування того самого поля новим рівнем не вважається.</p>
+</div></section>
+
+<section class="band" id="eco"><div class="in">
+<h2>Економіка <span class="v ok">з дзвінка: без бустерів</span></h2>
+<p>Бустери прибрали — для хакатону занадто складно. Єдина покупна допомога — <b>додатковий час</b>.</p>
+<table class="stack"><thead><tr><th>Що</th><th>Значення</th></tr></thead><tbody>
+<tr><td>Старт</td><td>200 монет</td></tr>
+<tr><td>Перше проходження</td><td>+50 монет і 1 зірка (повтор — без нагороди)</td></tr>
+<tr><td>«+30 секунд»</td><td>100 монет або rewarded-реклама (раз за спробу)</td></tr>
+</tbody></table>
+<p class="note">Цифри — стартове припущення; баланс доводимо пізніше.</p>
+</div></section>
+
+<section class="band" id="money"><div class="in">
+<h2>Монетизація <span class="v ok">прийнято: гібрид</span></h2>
+<p>Реклама та купівля додаткового часу. Усе — симуляція, без справжніх платежів чи рекламних SDK.</p>
+<ul>
+<li><b>Rewarded</b> (лише добровільно): +30 секунд після поразки один раз за спробу; ×2 нагорода за перше проходження. Закрив рекламу раніше — нагороди немає.</li>
+<li><b>Interstitial</b>: лише між рівнями, не на 1–5 рівнях, не частіше ніж раз на 3 рівні і раз на 3 хвилини, не одразу після rewarded.</li>
+<li><b>Магазин</b>: 2 пакети монет, додатковий час за монети, одноразовий стартовий набір (500 монет), No Ads — вимикає interstitial, rewarded лишається.</li>
+</ul>
+<p class="note">З відгуків на референс: гравців дратує реклама після кожного рівня і нав'язлива пропозиція купити продовження в останню секунду. Тому реклама — лише за згодою гравця.</p>
+</div></section>
+
+<section class="band" id="meta"><div class="in">
+<h2>Мета і LiveOps</h2>
+<h3>Мета: прикрашаємо ялинку <span class="v">відкрите: зараз чи як оновлення</span></h3>
+<p>Зірка за кожне перше проходження; кожні 5 зірок відкривають прикрасу. 6 прикрас за 30 рівнів, ялинка — на головному екрані.</p>
+<h3>LiveOps: сезони Санти <span class="v ok">прийнято</span></h3>
+<p>Ідея Єгора: Санта живе й поза Різдвом. Зима — майстерня й подарунки; весна — рибалка чи гриби (сортуємо улов у кошики); літо — пляж (валізи на багажну стрічку). Механіка та сама, змінюються предмети, фон і головний екран.</p>
+<ul>
+<li>Тижневі події з особливими рівнями й нагородою-прикрасою.</li>
+<li>Сезонний пропуск: безкоштовна та платна доріжки нагород.</li>
+<li>Щоденний виклик на час і лідерборд друзів.</li>
+</ul>
+<p class="note">Для хакатону робимо зиму, а сезони показуємо на слайді і, якщо встигнемо, тизером на мапі рівнів.</p>
+</div></section>
+
+<section class="band" id="art"><div class="in">
+<h2>Арт-напрям</h2>
+<ul>
+<li>Подарунки — коробки зі стрічками; арки — з кольоровими вогниками; поле — дерев'яний пакувальний стіл; перешкоди — ящики та кучугури.</li>
+<li>Фон — затишна майстерня, ялинка, гірлянди, засніжене вікно. Декор не перекриває поле.</li>
+<li>Стиль — якісна casual mobile: м'які об'єми, округлі форми, теплі тіні. 2D з об'ємом, без 3D.</li>
+<li>Біля кожного конвеєра — ельфи, що пакують подарунки; десь стоять сани Санти. Вгорі — маскот рівня: Санта, олень або сніговик, випадково на кожен рівень.</li>
+<li>Палітра UI: хвойний зелений, святковий червоний, золото, кремовий.</li>
+<li>Без emoji як ігрових асетів. Увесь інтерфейс — українською.</li>
+</ul>
+</div></section>
+
+<section class="band" id="tech"><div class="in">
+<h2>Техніка <span class="v ok">прийнято</span></h2>
+<ul>
+<li><b>Phaser 3 + Vite + TypeScript</b>: готові анімації, звук і вхід для touch та миші; збирається за хвилини.</li>
+<li>Хостинг — GitHub Pages: кожен merge сам деплоїться, лінк приходить у канал, баги пишемо в тред білда.</li>
+<li>Логіка правил окремо від рендеру; рівні — JSON; розв'язувач для перевірки рівнів.</li>
+<li>Прогрес, монети, покупки й налаштування — у localStorage; перезавантаження не дублює нагород.</li>
+<li>Пріоритет — портретний телефон, на десктопі поле теж зручне.</li>
+</ul>
+</div></section>
+
+<section class="band" id="roles"><div class="in">
+<h2>Ролі <span class="v ok">прийнято</span></h2>
+<table class="stack"><thead><tr><th>Хто</th><th>Що робить</th></tr></thead><tbody>
+<tr><td>Денис</td><td>Lead: архітектура, агенти й субагенти, merge, QA-агенти (автофікс багів, тест на телефоні), баланс-агент.</td></tr>
+<tr><td>Єгор</td><td>Геймдизайн: правила, рівні й баланс (підтверджує зміни балансу), монетизація, LiveOps для презентації.</td></tr>
+<tr><td>Стас</td><td>Арт і UI: напрям і референси, 2–3 скетчі до 12:00, перевірка вигляду білдів, слайди презентації.</td></tr>
+</tbody></table>
+<p class="note">Єгор і Стас переглядають кожен білд і пишуть проблеми в тред білда.</p>
+</div></section>
+
+<section class="band" id="open"><div class="in">
+<h2>Прийняті рішення</h2>
+<table class="stack"><thead><tr><th>Що</th><th>Рішення</th></tr></thead><tbody>
+<tr><td>Назва гри</td><td><b>Gift Jam</b> ✅ усі троє</td></tr>
+<tr><td>Назва команди</td><td><b>Jingle Devs</b> ✅ усі троє</td></tr>
+<tr><td>Обсяг</td><td>30 рівнів з розв'язувачем, баланс пізніше ✅</td></tr>
+<tr><td>Стек</td><td>Phaser 3 + Vite + TypeScript, GitHub Pages ✅</td></tr>
+<tr><td>Ролі</td><td>Денис — Lead; Єгор — геймдизайн; Стас — арт і UI ✅</td></tr>
+<tr><td>Тема</td><td>Зима в грі, сезони — у LiveOps-плані ✅</td></tr>
+<tr><td>Основа механіки</td><td>Ідея Єгора ✅ усі троє</td></tr>
+<tr><td>Твіст</td><td>Без додаткового правила: колір + розмір виходу ✅</td></tr>
+<tr><td>Монетизація</td><td>Гібрид: реклама + купівля часу, без бустерів ✅</td></tr>
+<tr><td>Стиль арту</td><td>Голосуємо: A / B / C (скетчі в Slack)</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band" id="time"><div class="in">
+<h2>Терміни</h2>
+<table><tbody>
+<tr><td class="n">12:00</td><td>Ідея та 2–3 скетчі в #hackathon (публікує капітан)</td></tr>
+<tr><td class="n">15:30</td><td>Заморожуємо фічі, далі лише баги й полірування</td></tr>
+<tr><td class="n">16:30</td><td>Фінальний деплой і повна перевірка</td></tr>
+<tr><td class="n">17:00</td><td>Лінк на гру в #hackathon</td></tr>
+</tbody></table>
+</div></section>
+</body>
+</html>

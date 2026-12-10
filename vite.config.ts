@@ -1,0 +1,16 @@
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  base: "/gift-jam/",
+  define: {
+    __BUILD__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? "dev"),
+  },
+  build: {
+    target: "es2020",
+    chunkSizeWarningLimit: 1600,
+    rollupOptions: {
+      // Phaser in its own long-cached chunk; game code stays small and changes often.
+      output: { manualChunks: { phaser: ["phaser"] } },
+    },
+  },
+});
