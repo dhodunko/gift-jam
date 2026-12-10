@@ -134,3 +134,28 @@ export function workshopLogo(scene: Phaser.Scene, x: number, y: number, width: n
   }
   return logo;
 }
+
+export function gameTrimTexture(scene: Phaser.Scene, part: "header" | "wallet" | "timer" | "urgent"): string {
+  const density = Math.ceil(scene.cameras.main.zoom);
+  const key = `workshop-game-trim-${part}-${density}`;
+  if (scene.textures.exists(key)) return key;
+  const graphics = new Phaser.GameObjects.Graphics(scene).scaleCanvas(density, density);
+  const width = part === "header" ? 294 : part === "wallet" ? 112 : 92;
+  const height = part === "header" ? 54 : 44;
+  if (part === "timer" || part === "urgent") {
+    graphics.fillStyle(part === "urgent" ? 0x8f2835 : 0xffedc5).fillRoundedRect(2, 2, width, height, 13);
+    if (part === "timer") {
+      graphics.lineStyle(2, 0x552b2c).strokeCircle(14, 21, 8)
+        .lineBetween(14, 16, 14, 21).lineBetween(14, 21, 18, 23);
+    }
+  } else {
+    paintPill(graphics, width / 2 + 2, height / 2 + 2, width, height);
+  }
+  graphics.generateTexture(key, (width + 4) * density, (height + 8) * density);
+  graphics.destroy();
+  return key;
+}
+
+export function prepareGameTrim(scene: Phaser.Scene): void {
+  for (const part of ["header", "wallet", "timer", "urgent"] as const) gameTrimTexture(scene, part);
+}
