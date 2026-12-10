@@ -4,12 +4,12 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 
 | Function | Caller inputs and actions |
 | --- | --- |
-| `showWin` | Earned coins, double eligibility, next, double, then optional decoration points, earned stars, and reduce motion |
+| `showWin` | Earned coins, double eligibility, next, double, then optional decoration points, earned stars, reduce motion, and previous coins for the count-up |
 | `showLose` | Rewarded time eligibility, retry, reward, menu exit, and an optional stored-time action |
 | `showPause` | Resume, restart, and menu |
 | `showSettings` | Current music and SFX flags, immediate change callback, back, and an optional reduce-motion flag |
 | `showShop` | Balance, Meta catalog, owned item IDs, selected ID callback, and back |
-| `showAdConfirm` | Placement (`time`, `double`, or `interstitial`), accept, and cancel |
+| `showAdConfirm` | Placement (`time` or `interstitial`), accept, and cancel |
 | `showFakeAd` | Completion callback receiving `true` after three visible seconds or `false` on early close |
 | `showPurchaseConfirm` | Localized offer label, accept, and cancel. For coin purchases, end the label with the price as in `+30 с за 100 монет` or `+30 с · 100 монет`. Mock shop offers pass the item label. |
 | `showTimePurchase` | Current coin balance, price, accept, and cancel for adding 30 seconds during play |
