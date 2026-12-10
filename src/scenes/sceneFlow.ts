@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { showRotatePrompt } from "../ui/rotatePrompt";
 import type { Popup } from "./ports";
 
 type Guard = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => void;
@@ -60,8 +61,15 @@ export function watchScene(
   let blurred = !document.hasFocus();
   let suspended: boolean | undefined;
   let pausedAt: number | undefined;
+  let rotatePrompt: HTMLElement | undefined;
   const refresh = () => {
-    const inactive = document.hidden || blurred;
+    const landscape = window.innerWidth > window.innerHeight;
+    if (landscape) rotatePrompt ??= showRotatePrompt();
+    else if (rotatePrompt) {
+      rotatePrompt.remove();
+      rotatePrompt = undefined;
+    }
+    const inactive = document.hidden || blurred || landscape;
     if (inactive === suspended) return;
     suspended = inactive;
     scene.input.enabled = !inactive;
@@ -83,21 +91,31 @@ export function watchScene(
   };
   const blur = () => { blurred = true; refresh(); };
   const focus = () => { blurred = false; refresh(); };
-  const orientation = () => scene.scale.refresh();
+  const orientation = () => {
+    scene.scale.refresh();
+    refresh();
+  };
   const screenOrientation = window.screen.orientation;
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("blur", blur);
   window.addEventListener("focus", focus);
+  window.addEventListener("resize", refresh);
   if (layout) scene.scale.on(Phaser.Scale.Events.RESIZE, layout);
   if (screenOrientation) screenOrientation.addEventListener("change", orientation);
   else window.addEventListener("orientationchange", orientation);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+  const stop = () => {
+    scene.events.off(Phaser.Scenes.Events.SHUTDOWN, stop);
+    scene.events.off(Phaser.Scenes.Events.DESTROY, stop);
     document.removeEventListener("visibilitychange", refresh);
     window.removeEventListener("blur", blur);
     window.removeEventListener("focus", focus);
+    window.removeEventListener("resize", refresh);
+    rotatePrompt?.remove();
     if (layout) scene.scale.off(Phaser.Scale.Events.RESIZE, layout);
     if (screenOrientation) screenOrientation.removeEventListener("change", orientation);
     else window.removeEventListener("orientationchange", orientation);
-  });
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+  scene.events.once(Phaser.Scenes.Events.DESTROY, stop);
   refresh();
 }

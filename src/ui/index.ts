@@ -15,11 +15,10 @@ export interface ShopItem {
 // Display balances and awards using Ukrainian digit grouping.
 const numbers = new Intl.NumberFormat("uk-UA");
 const plurals = new Intl.PluralRules("uk-UA");
-const coinForms = { one: "монета", few: "монети" } as const;
 
-function coinAmount(coins: number): string {
+function coinAmount(coins: number, one = "монета"): string {
   const plural = plurals.select(coins);
-  const unit = plural === "one" || plural === "few" ? coinForms[plural] : "монет";
+  const unit = plural === "one" ? one : plural === "few" ? "монети" : "монет";
   return `${numbers.format(coins)} ${unit}`;
 }
 
@@ -68,6 +67,7 @@ export function showSettings(
   const sfxLabel = () => sfx ? "Звуки · Увімкнено" : "Звуки · Вимкнено";
   const popup = showModal(s, {
     title: "Налаштування",
+    footer: `build ${__BUILD__}`,
     actions: [
       { label: musicLabel(), staysOpen: true, run: () => {
         music = !music;
@@ -163,9 +163,16 @@ export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
 }
 
 export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Act): Popup {
+  const coinOffer = label.match(/^(.+?) (?:за|·) (\d+(?:[ \u00a0\u202f]\d{3})*) монет(?:а|и|у)?$/u);
+  let body = `${label}\n\nСимуляція — кошти не списуються`;
+  if (coinOffer) {
+    const [, item, amount] = coinOffer;
+    const price = coinAmount(Number(amount.replace(/\s/gu, "")), "монету");
+    body = `${item}\n\nСписати ${price}?`;
+  }
   return showModal(s, {
     title: "Підтвердити покупку?",
-    body: `${label}\n\nСимуляція — кошти не списуються`,
+    body,
     actions: [
       { label: "Підтвердити", run: accept, primary: true },
       { label: "Скасувати", run: cancel },

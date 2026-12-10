@@ -7,7 +7,7 @@ import { exitFace } from "./geometry";
 import { DialogFlow, watchScene } from "./sceneFlow";
 
 vi.mock("phaser", () => ({
-  default: { Scenes: { Events: { SHUTDOWN: "shutdown" } }, Scale: { Events: { RESIZE: "resize" } } },
+  default: { Scenes: { Events: { SHUTDOWN: "shutdown", DESTROY: "destroy" } }, Scale: { Events: { RESIZE: "resize" } } },
 }));
 
 describe("conveyor faces", () => {
@@ -104,7 +104,7 @@ describe("isolated play loop fixture", () => {
   });
 });
 
-it("suspends the scene clock on blur and hide, and detaches resize and visibility listeners on shutdown", () => {
+it.each(["shutdown", "destroy"])("suspends on blur and hide and detaches listeners on %s", endEvent => {
   const doc = Object.assign(new EventTarget(), { hidden: false, hasFocus: () => true });
   const orientation = new EventTarget();
   const win = Object.assign(new EventTarget(), { screen: { orientation } });
@@ -138,7 +138,7 @@ it("suspends the scene clock on blur and hide, and detaches resize and visibilit
     orientation.dispatchEvent(new Event("change"));
     expect(scale.refresh).toHaveBeenCalledTimes(1);
     expect(layout).toHaveBeenCalledTimes(1);
-    events.emit("shutdown");
+    events.emit(endEvent);
     orientation.dispatchEvent(new Event("change"));
     scale.emit("resize");
     win.dispatchEvent(new Event("blur"));

@@ -13,3 +13,4 @@
 - #10: level goals panel (icons + counts) and queued gifts appearing in freed cells, only on some levels from 13, one hidden layer.
 - #11: next to each conveyor's elf stands Santa's sleigh or Santa's sack (random festive colour/shape); when a colour is done the sleigh drives off / sack disappears, the elf leaves, the conveyor vanishes with an effect.
 - Open: meta tree decoration now or as an update.
+- Portrait only: landscape shows a rotate-phone overlay.
