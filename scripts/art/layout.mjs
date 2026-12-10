@@ -1,4 +1,4 @@
-export const sheet = { width: 512, height: 512 };
+export const sheet = { width: 1024, height: 1024 };
 export const colors = [
   { name: 'Red', symbol: 'star' },
   { name: 'Blue', symbol: 'snowflake' },
@@ -10,10 +10,10 @@ export const colors = [
 export const sprites = [
   ...colors.flatMap(({ symbol }, color) => [
     { key: `gift-${color}`, file: 'gift', x: 4 + color * 68, y: 4, color, symbol },
-    { key: `belt-${color}-1`, file: 'belt-narrow', x: 4 + color * 68, y: 72, color, symbol },
+    { key: `belt-${color}-1`, file: 'belt-narrow', scale: 3, x: 4 + color * 196, y: 820, color, symbol },
     {
       key: `belt-${color}-2`, file: 'belt-wide',
-      x: 4 + (color % 3) * 132, y: 140 + Math.floor(color / 3) * 68, color, symbol,
+      scale: 3, x: color === 4 ? 4 : 516, y: color === 4 ? 620 : 4 + color * 196, color, symbol,
     },
   ]),
   ...['idle', 'pack', 'cheer'].map((pose, index) => ({
@@ -32,9 +32,9 @@ export const sprites = [
   { key: 'button-secondary', x: 324, y: 260 },
   { key: 'logo', x: 4, y: 400 },
   { key: 'sleigh', x: 232, y: 400 },
-  { key: 'sleigh-0', x: 400, y: 108, color: 0 },
-  { key: 'sleigh-1', x: 400, y: 158, color: 2 },
-  { key: 'sack-0', x: 458, y: 210, color: 0 },
-  { key: 'sack-1', x: 458, y: 268, color: 1 },
+  { key: 'sleigh-0', scale: 2, x: 4, y: 516, color: 0 },
+  { key: 'sleigh-1', scale: 2, x: 202, y: 516, color: 2 },
+  { key: 'sack-0', scale: 2, x: 396, y: 516, color: 0 },
+  { key: 'sack-1', scale: 2, x: 396, y: 634, color: 1 },
   { key: 'tree', x: 380, y: 400 },
 ];
