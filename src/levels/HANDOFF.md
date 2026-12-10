@@ -4,8 +4,10 @@ Import `getLevel(id, enableTwist = false)` from `src/levels/index.ts`. It return
 detached level for integer IDs 1–30. Starting gifts cover 70–85% of playable
 tiles. Levels 1–3 teach straight deliveries in 2–3 drags, with two rightward
 deliveries to one conveyor on the untimed level 1. Levels 4–5 take 4–6 drags.
-Timed levels use 9 seconds per optimal move plus 10 seconds, with a minimum
-of 40 seconds for levels 2–3.
+Decision #33 sets each countdown to 65% of the previous budget (9 seconds per
+optimal move plus 10 seconds, with a 40-second minimum on levels 2–3), rounded
+to whole seconds. The new minimum is 22 seconds for modes requiring at least
+three moves and 14 seconds for shorter timed modes.
 
 Decision #13 allows a drag to follow a free path and turn corners. Starting
 with level 6, the optimal route in every level needs at least one parking move.

@@ -235,7 +235,9 @@ describe("campaign solver and replay", () => {
       replay(stored, "stored solution");
       expect(stored).toHaveLength(path.length);
       if (id >= 6) expect(path.some(move => move.to && !move.deliver)).toBe(true);
-      const expectedTimer = id === 1 ? 0 : Math.max(id <= 3 ? 40 : 0, 9 * path.length + 10);
+      const previousTimer = Math.max(id <= 3 ? 40 : 0, 9 * path.length + 10);
+      const minimumTimer = path.length >= 3 ? 22 : 14;
+      const expectedTimer = id === 1 ? 0 : Math.max(minimumTimer, Math.round(previousTimer * 0.65));
       expect(level.timeLimit).toBe(expectedTimer);
     });
   }
