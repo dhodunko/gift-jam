@@ -24,6 +24,14 @@
       "y": 2,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": 3,
+      "color": 2,
+      "x": 1,
+      "y": 4,
+      "w": 1,
+      "h": 1
     }
   ],
   "exits": [
@@ -40,13 +48,25 @@
       "side": 0,
       "offset": 4,
       "width": 1
+    },
+    {
+      "id": 3,
+      "color": 2,
+      "side": 3,
+      "offset": 4,
+      "width": 1
     }
   ],
-  "timeLimit": 60,
+  "timeLimit": 50,
   "solution": [
     {
       "giftId": 1,
       "dx": 1,
+      "dy": 0
+    },
+    {
+      "giftId": 3,
+      "dx": -1,
       "dy": 0
     },
     {

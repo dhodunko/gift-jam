@@ -76,7 +76,7 @@
       "width": 1
     }
   ],
-  "timeLimit": 75,
+  "timeLimit": 60,
   "solution": [
     {
       "giftId": 3,
