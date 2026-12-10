@@ -4,6 +4,8 @@
 
 Scenes and UI share the gesture-unlocked Web Audio bus in `src/scenes/audio/AudioBus.ts`. Menu and the debug map select `menu_loop`, and Game selects `game_loop` after accepting an attempt. Settings update the bus immediately, and `watchScene` forwards suspension. Cue and music IDs in `src/scenes/audio/ids.ts` match future Unity clip names. Both beds and all cues are generated in code. Unity-ready OGG exports are in `art/audio/`, including the urgent timer variant. To use an optional Suno track, place it at `public/assets/audio/music.mp3` before building. The bus loads it after the first gesture when music is enabled.
 
+The delivery launch uses the 55 ms `belt_whoosh` variant of `gift_delivery`. Its Unity clip is `art/audio/gift_delivery_belt_whoosh.ogg`. The landing bell plays when the gift reaches its receiver slot.
+
 ## Entry and lifecycle
 
 The entry point supplies the Core, campaign, `MenuMeta` port and UI. Boot loads the menu and workshop atlases from the Vite base URL and starts Menu. Menu starts the level returned by `currentLevel()`. Game accepts `{ levelId }` and opens a fresh attempt. It settles a loss on retry or exit and uses stored time before charging coins or offering rewarded time. Wins return to Menu with the first-clear decoration reward after any interstitial.

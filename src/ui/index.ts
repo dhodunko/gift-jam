@@ -23,6 +23,7 @@ export function showWin(
     elf: "dialog_elf_happy",
     resultCue: true,
     body: decorationPoints > 0 ? `+${plural("amount.decoration", decorationPoints)}` : undefined,
+    footer: t("win.elfQuip"),
     badge: { text: rewardText(coins), icon: "coin" },
     content: { height: 58, draw: (root, top) => drawWinStars(root, top, stars, reduceMotion || previousCoins !== undefined) },
     actions: [
@@ -48,6 +49,7 @@ export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit
     elf: "dialog_elf_sad",
     resultCue: true,
     body: t("loss.body"),
+    footer: t("loss.elfQuip"),
     actions: [
       ...(stock ? [{ label: t("time.stock"), run: stock, primary: true }] : []),
       ...(canReward ? [{ label: t("time.ad"), run: reward, primary: true, tone: "neutral" as const }] : []),

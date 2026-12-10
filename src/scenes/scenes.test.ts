@@ -8,6 +8,7 @@ import { isColorDone } from "./colorProgress";
 import { fixturePorts } from "./fixtures";
 import { GameScene } from "./GameScene";
 import { exitFace } from "./geometry";
+import { isLastSecondWin } from "./lastSecondWin";
 import { DialogFlow, watchScene } from "./sceneFlow";
 
 vi.mock("phaser", () => ({
@@ -18,6 +19,18 @@ vi.mock("phaser", () => ({
     Scale: { Events: { RESIZE: "resize" } },
   },
 }));
+
+describe("last-second win feedback", () => {
+  it.each([
+    [true, 0.9, true],
+    [true, 1, true],
+    [true, 1.1, false],
+    [true, 0, false],
+    [false, 0.9, false],
+  ])("uses the relief star with timed=%s and %s seconds left", (timed, timeLeft, expected) => {
+    expect(isLastSecondWin(timed, timeLeft)).toBe(expected);
+  });
+});
 
 describe("conveyor faces", () => {
   const exit = { id: 1, color: GiftColor.Red, side: Side.Top, offset: 1, width: 2 };

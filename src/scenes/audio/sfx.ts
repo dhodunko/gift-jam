@@ -1,7 +1,7 @@
 import { SFX_DURATION, type SfxId } from "./ids";
 import { bells, musicBox, pizzicato, render, type Note, type Voice } from "./synth";
 
-type Variant = "urgent" | "wallet" | "perfect_win" | "second_star" | "third_star";
+type Variant = "urgent" | "wallet" | "perfect_win" | "second_star" | "third_star" | "belt_whoosh";
 type Recipe = (variant?: Variant) => readonly Voice[];
 
 const fixed = (...voices: Voice[]): Recipe => () => voices;
@@ -27,6 +27,9 @@ const warning = fixed(["sine", 698, 698, 90, 0.068]);
 const urgent = fixed(["sine", 880, 880, 90, 0.068]);
 const coinSweep = fixed(["sine", 660, 1175, 540, 0.037]);
 const walletClink = fixed(["triangle", 1568, 1319, 120, 0.068]);
+const deliveryBell = fixed(["sine", 880, 880, 190, 0.076], ["sine", 1319, 1319, 190, 0.053, 70]);
+const beltWhooshMs = 55;
+const beltWhoosh = fixed(["sine", 440, 170, beltWhooshMs, 0.042]);
 
 export const sfx: Record<SfxId, Recipe> = {
   ui_tap: fixed(["triangle", 880, 660, 32, 0.055]),
@@ -38,7 +41,7 @@ export const sfx: Record<SfxId, Recipe> = {
   cell_tick: fixed(["triangle", 820, 510, 26, 0.030]),
   gift_drop: fixed(["triangle", 215, 95, 90, 0.082]),
   gift_blocked: fixed(["triangle", 165, 78, 110, 0.097]),
-  gift_delivery: fixed(["sine", 880, 880, 190, 0.076], ["sine", 1319, 1319, 190, 0.053, 70]),
+  gift_delivery: variant => variant === "belt_whoosh" ? beltWhoosh() : deliveryBell(),
   color_complete: fixed(["sine", 1047, 1047, 190, 0.052, 100], ["triangle", 1568, 392, 360, 0.036, 220]),
   booster: fixed(["triangle", 370, 990, 190, 0.062], ["sine", 740, 1480, 150, 0.036, 65]),
   booster_laugh: fixed(["triangle", 330, 270, 90, 0.044], ["triangle", 355, 275, 90, 0.04, 100],
@@ -73,6 +76,8 @@ export const sfx: Record<SfxId, Recipe> = {
 };
 
 export function renderSfx(context: AudioContext, id: SfxId, variant?: Variant): AudioBuffer {
-  const duration = id === "coins_to_wallet" ? (variant === "wallet" ? 120 : 540) : SFX_DURATION[id];
+  let duration: number = SFX_DURATION[id];
+  if (id === "coins_to_wallet") duration = variant === "wallet" ? 120 : 540;
+  if (id === "gift_delivery" && variant === "belt_whoosh") duration = beltWhooshMs;
   return render(context, duration, sfx[id](variant));
 }

@@ -22,6 +22,7 @@ import { color, frameFor, label, palette, sprite } from "./presentation";
 import { addWorkshopBackdrop, addWorkshopSnow, addWorkshopTree, LEVEL_BACKDROPS } from "./background";
 import { gameTrimTexture, workshopButton } from "./workshopControls";
 import { DialogFlow, watchScene } from "./sceneFlow";
+import { isLastSecondWin } from "./lastSecondWin";
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 type Text = Phaser.GameObjects.Text;
@@ -42,6 +43,8 @@ interface Attempt {
   timerFill: Phaser.GameObjects.Rectangle;
   urgent: boolean;
   timerWarning: Text;
+  timerRelief: Phaser.GameObjects.Image;
+  reduceMotion: boolean;
   balance: Text;
   rewardCoin: Phaser.GameObjects.Image;
   feedback: Text;
@@ -140,6 +143,7 @@ export class GameScene extends Phaser.Scene {
     const timerFill = this.add.rectangle(124, 104, 72, 2, theme.timerFill).setOrigin(0).setVisible(level.timeLimit > 0);
     const timer = label(this, 166, 88, "", 22, theme.ink).setStroke(theme.stroke, 3).setFontFamily("monospace");
     const timerWarning = label(this, 126, 88, "!", 16, "#fff4db").setVisible(false);
+    const timerRelief = sprite(this, "star", timerWarning.x, timerWarning.y).setDisplaySize(14, 14).setVisible(false);
     const board = new BoardView(this, level, this.background, reduceMotion, boosterBoardBottom(save.boostersUnlocked));
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
     const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
@@ -163,7 +167,7 @@ export class GameScene extends Phaser.Scene {
         attempt.boosters?.suspend(attempt.hidden, attempt.dialogs.busy);
         board.setEntrancePaused(attempt.dialogs.busy || attempt.status !== GameStatus.Playing);
       }),
-      timer, timerSlot, timerTrack, timerFill, urgent: false, timerWarning,
+      timer, timerSlot, timerTrack, timerFill, urgent: false, timerWarning, timerRelief, reduceMotion,
       balance, rewardCoin, feedback, flash, bump, timed: level.timeLimit > 0,
       bumpRequested: false, bumpSounded: false, boostersEnabled: BOOSTER_KINDS.some(kind => save.boostersUnlocked[kind]),
       status: GameStatus.Playing, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
@@ -497,8 +501,13 @@ export class GameScene extends Phaser.Scene {
       const parcel = belt.parcels[Math.min(delivered, belt.parcels.length) - 1];
       const landX = belt.receiver.x + parcel.x;
       const landY = belt.receiver.y + parcel.y;
+      const horizontal = outward[belt.side].x !== 0;
+      const scaleX = attempt.reduceMotion ? 1 : horizontal ? 1.12 : 0.90;
+      const scaleY = attempt.reduceMotion ? 1 : horizontal ? 0.90 : 1.12;
+      audio.play("gift_delivery", "belt_whoosh");
       this.tweens.add({
-        targets: image, x: launchX, y: launchY, scale: launchScale, duration: 90, ease: "Quad.easeOut",
+        targets: image, x: launchX, y: launchY, scaleX: launchScale * scaleX, scaleY: launchScale * scaleY,
+        duration: 90, ease: "Quad.easeOut",
         onComplete: () => this.tweens.addCounter({
           from: 0, to: 1, duration: 240,
           onUpdate: tween => {
@@ -506,7 +515,11 @@ export class GameScene extends Phaser.Scene {
             const arc = 4 * progress * (1 - progress);
             image.setPosition(Phaser.Math.Linear(launchX, landX, progress),
               Phaser.Math.Linear(launchY, landY, progress) - 0.48 * CELL * arc);
-            image.setAngle(20 * arc).setScale(launchScale * (1 - 0.88 * progress ** 2));
+            const scale = launchScale * (1 - 0.88 * progress ** 2);
+            image.setAngle(20 * arc).setScale(
+              scale * Phaser.Math.Linear(scaleX, 1, progress),
+              scale * Phaser.Math.Linear(scaleY, 1, progress),
+            );
           },
           onComplete: () => {
             if (this.attempt !== attempt) return;
@@ -608,6 +621,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (attempt.reward) return;
+    if (isLastSecondWin(attempt.timed, attempt.timeLeft)) {
+      attempt.timerWarning.setVisible(false);
+      attempt.timerRelief.setVisible(true);
+      if (!attempt.reduceMotion) {
+        attempt.timer.setScale(1.10);
+        this.tweens.add({ targets: attempt.timer, scale: 1, duration: 180, ease: "Back.Out" });
+      }
+    }
     const { meta } = attempt.ports;
     const stars = starsForClear(attempt.level.timeLimit, attempt.timeLeft);
     attempt.reward = meta.clear(attempt.id, stars);
