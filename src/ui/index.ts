@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { showHint, showModal, type Popup } from "./modal";
+import { drawWinStars } from "./winStars";
 
 export type { Popup } from "./modal";
 
@@ -22,19 +23,21 @@ function coinAmount(coins: number, one = "монета"): string {
   return `${numbers.format(coins)} ${unit}`;
 }
 
-export function showWin(s: S, coins: number, canDouble: boolean, next: Act, double: Act, decorationPoints = 0): Popup {
+export function showWin(
+  s: S, coins: number, canDouble: boolean, next: Act, double: Act, decorationPoints = 0, stars = 1, reduceMotion = false,
+): Popup {
   return showModal(s, {
     title: "Рівень пройдено!",
-    star: true,
     elf: "dialog_elf_happy",
     resultCue: true,
     body: decorationPoints > 0
       ? `Усі подарунки доставлено.\n+${numbers.format(decorationPoints)} ${decorationPoints === 1 ? "очко" : "очки"} прикрашання`
       : "Усі подарунки доставлено.",
     badge: { text: coins ? `+${coinAmount(coins)}` : coinAmount(coins), icon: "coin" },
+    content: { height: 58, draw: (root, top) => drawWinStars(root, top, stars, reduceMotion) },
     actions: [
       { label: "Далі", run: next, primary: true },
-      ...(canDouble ? [{ label: "Подвоїти нагороду", run: double }] : []),
+      ...(canDouble ? [{ label: "Подвоїти нагороду", run: double, video: true }] : []),
     ],
   });
 }

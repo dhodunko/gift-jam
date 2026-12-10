@@ -1,7 +1,7 @@
 import { SFX_DURATION, type SfxId } from "./ids";
 import { bells, musicBox, pizzicato, render, type Note, type Voice } from "./synth";
 
-type Variant = "urgent" | "wallet";
+type Variant = "urgent" | "wallet" | "perfect_win" | "second_star" | "third_star";
 type Recipe = (variant?: Variant) => readonly Voice[];
 
 const fixed = (...voices: Voice[]): Recipe => () => voices;
@@ -13,6 +13,15 @@ function sting(notes: Note[], bass: [number, number][], shimmer: number[], gain 
     ...shimmer.map(beat => bells(beat, gain * 0.42)),
   );
 }
+
+function starChime(pitch: number): readonly Voice[] {
+  return [["sine", 1319 * pitch, 1568 * pitch, 130, 0.046], ["sine", 2093 * pitch, 2093 * pitch, 140, 0.025, 50]];
+}
+
+const winJingle = sting(
+  [[0, 64, 220], [0.5, 67, 210], [1, 72, 280], [1.5, 76, 310], [2, 74, 290], [2.5, 77, 310],
+    [3.5, 76, 925], [3.5, 79, 860], [3.5, 84, 900]],
+  [[0, 48], [1, 52], [2, 55], [3.5, 48]], [0.5, 1.5, 3.5, 3.75]);
 
 const warning = fixed(["sine", 698, 698, 90, 0.068]);
 const urgent = fixed(["sine", 880, 880, 90, 0.068]);
@@ -40,7 +49,7 @@ export const sfx: Record<SfxId, Recipe> = {
   decoration_stage_up: sting(
     [[0, 60, 230], [0.5, 64, 250], [1, 67, 280], [1.5, 72, 430], [2.5, 76, 660]],
     [[0, 48], [2, 55]], [0.5, 2.5]),
-  decoration_accent: fixed(["sine", 1319, 1568, 130, 0.046], ["sine", 2093, 2093, 140, 0.025, 50]),
+  decoration_accent: variant => starChime(variant === "third_star" ? 1.5 : variant === "second_star" ? 1.25 : 1),
   tree_completed: sting(
     [[0, 60, 230], [0.5, 64, 250], [1, 67, 250], [1.5, 72, 280], [2, 76, 280], [2.5, 79, 380],
       [3.5, 77, 250], [4, 72, 855], [4, 76, 720], [4, 79, 740]],
@@ -50,10 +59,9 @@ export const sfx: Record<SfxId, Recipe> = {
     [[0, 48], [1, 55], [2.5, 48]], [2.5, 2.75]),
   life_lost: fixed(["sine", 215, 120, 105, 0.081], ["sine", 165, 83, 115, 0.062, 120]),
   life_refilled: fixed(["sine", 330, 523, 115, 0.070], ["sine", 523, 784, 135, 0.053, 115]),
-  win_jingle: sting(
-    [[0, 64, 220], [0.5, 67, 210], [1, 72, 280], [1.5, 76, 310], [2, 74, 290], [2.5, 77, 310],
-      [3.5, 76, 925], [3.5, 79, 860], [3.5, 84, 900]],
-    [[0, 48], [1, 52], [2, 55], [3.5, 48]], [0.5, 1.5, 3.5, 3.75]),
+  win_jingle: variant => variant === "perfect_win"
+    ? winJingle().map(([wave, start, end, duration, gain, offset]) => [wave, start, end, duration, gain * 1.35, offset])
+    : winJingle(),
   lose_jingle: sting(
     [[0, 72, 340], [0.75, 69, 325], [1.5, 67, 380], [2, 64, 375], [2.75, 60, 726], [2.75, 64, 675]],
     [[0, 45], [1.5, 55], [2.75, 48]], [0, 2.75], 0.053),

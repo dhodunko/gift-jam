@@ -4,6 +4,9 @@ const ATLAS = "dialog";
 const MIN_HEIGHT = 48;
 const CORNER_SIZE = 28;
 const CORNER_OVERHANG = 8;
+const VIDEO_TEXTURE = "dialog-video";
+const VIDEO_WIDTH = 24;
+const VIDEO_GAP = 8;
 const corners = ["corner_holly", "corner_candy", "corner_star"] as const;
 const frames = {
   positive: "btn_positive",
@@ -33,9 +36,20 @@ export function dialogElf(scene: Phaser.Scene, frame: DialogElf) {
   }
 }
 
+function videoIcon(scene: Phaser.Scene) {
+  if (!scene.textures.exists(VIDEO_TEXTURE)) {
+    const graphics = scene.make.graphics({}, false);
+    graphics.fillStyle(0x422835).fillRoundedRect(0, 0, 48, 36, 8)
+      .fillStyle(0xfff4db).fillTriangle(19, 9, 19, 27, 33, 18);
+    graphics.generateTexture(VIDEO_TEXTURE, 48, 36);
+    graphics.destroy();
+  }
+  return scene.add.image(0, 0, VIDEO_TEXTURE).setDisplaySize(VIDEO_WIDTH, 18);
+}
+
 export function createDialogButton(
   scene: Phaser.Scene, root: Phaser.GameObjects.Container, width: number, index: number,
-  action: { label: string; tone?: DialogButtonTone; primary?: boolean; checked?: boolean },
+  action: { label: string; tone?: DialogButtonTone; primary?: boolean; checked?: boolean; video?: boolean },
   layout: "row" | "close" | "standard" | "switch" = "standard",
 ) {
   const toggle = layout === "switch";
@@ -44,12 +58,14 @@ export function createDialogButton(
   const neutral = frame === frames.neutral;
   const corner = corners[index % corners.length];
   const hasCorner = layout === "standard" && atlas?.has(corner);
+  const video = layout === "standard" && action.video ? videoIcon(scene) : undefined;
+  const videoSpace = video ? VIDEO_WIDTH + VIDEO_GAP : 0;
   const leftAligned = layout === "row" || toggle;
   const label = scene.add.text(0, 0, action.label, {
     fontFamily: "Arial, sans-serif", fontSize: layout === "row" ? 16 : layout === "close" ? 26 : 17, fontStyle: "bold",
     color: neutral ? "#422835" : "#FFF4DB",
     align: leftAligned ? "left" : "center", resolution: scene.cameras.main.zoom, lineSpacing: 3,
-    wordWrap: { width: layout === "close" ? width : width - (layout === "row" ? 128 : toggle ? 106 : hasCorner ? 44 : 28), useAdvancedWrap: true },
+    wordWrap: { width: layout === "close" ? width : width - (layout === "row" ? 128 : toggle ? 106 : hasCorner ? 44 : 28) - videoSpace, useAdvancedWrap: true },
   }).setOrigin(leftAligned ? 0 : 0.5, 0.5);
   const height = Math.max(layout === "close" ? 44 : toggle ? 52 : MIN_HEIGHT,
     Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY), label.height + (layout === "close" ? 4 : 16));
@@ -72,6 +88,7 @@ export function createDialogButton(
   }).setOrigin(0.5) : undefined;
   if (state) root.add(state);
   if (decoration) root.add(decoration);
+  if (video) root.add(video);
   root.add([label, hit]);
 
   return {
@@ -90,6 +107,10 @@ export function createDialogButton(
       }
       decoration?.setY(top + CORNER_SIZE / 2 - CORNER_OVERHANG).setAlpha(active ? 1 : 0.5);
       label.setY(hit.y - 2).setAlpha(active ? 1 : 0.8);
+      if (video) {
+        label.setX(hit.x + videoSpace / 2);
+        video.setPosition(label.x - label.width / 2 - VIDEO_GAP - VIDEO_WIDTH / 2, label.y).setAlpha(label.alpha);
+      }
       if (state) {
         const track = left + width - 84;
         graphics.fillStyle(action.checked ? 0x245b46 : 0x675450).fillRoundedRect(track, hit.y - 14, 68, 28, 14);
