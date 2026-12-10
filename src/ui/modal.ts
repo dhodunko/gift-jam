@@ -384,7 +384,11 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       else paintButton(index);
     },
     setBody(value: string) { body?.setText(value); },
-    setBadge(value: string) { badge?.setText(value); },
+    setBadge(value: string) {
+      if (!badge) return;
+      badge.setText(value);
+      badgeIcon?.setX(-badge.width / 2 - 9);
+    },
   };
 }
 

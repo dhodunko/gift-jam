@@ -2,14 +2,21 @@ import { EventEmitter } from "eventemitter3";
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { createGame } from "../core";
+import { createMeta } from "../meta";
 import { GameEvent, GameStatus, GiftColor, Side, type LevelData } from "../shared/types";
 import { isColorDone } from "./colorProgress";
 import { fixturePorts } from "./fixtures";
+import { GameScene } from "./GameScene";
 import { exitFace } from "./geometry";
 import { DialogFlow, watchScene } from "./sceneFlow";
 
 vi.mock("phaser", () => ({
-  default: { Scenes: { Events: { SHUTDOWN: "shutdown", DESTROY: "destroy" } }, Scale: { Events: { RESIZE: "resize" } } },
+  default: {
+    Scene: class {},
+    Plugins: { ScenePlugin: class {} },
+    Scenes: { Events: { SHUTDOWN: "shutdown", DESTROY: "destroy" } },
+    Scale: { Events: { RESIZE: "resize" } },
+  },
 }));
 
 describe("conveyor faces", () => {
@@ -101,6 +108,53 @@ describe("dialog callbacks", () => {
     dialogs.close();
     complete(true);
     expect(grant.mock.calls).toEqual([[true]]);
+  });
+});
+
+describe("win reward", () => {
+  it.each([
+    { result: "completed", completed: true, noAds: false },
+    { result: "failed", completed: false, noAds: false },
+    { result: "No Ads", completed: false, noAds: true },
+  ])("doubles once and reopens the win dialog ($result)", ({ completed, noAds }) => {
+    const scene = new GameScene();
+    const meta = createMeta({ getItem: () => null, setItem: () => {} });
+    if (noAds) meta.purchase("noAds", true, vi.fn());
+    meta.beginAttempt(1);
+    const reward = meta.clear(1, 3);
+    const balance = meta.state().coins;
+    const popup = { close: vi.fn() };
+    const ui = {
+      ...fixturePorts.ui,
+      showWin: vi.fn(fixturePorts.ui.showWin).mockReturnValue(popup),
+      showFakeAd: vi.fn(fixturePorts.ui.showFakeAd).mockReturnValue(popup),
+      showAdConfirm: vi.fn(fixturePorts.ui.showAdConfirm).mockReturnValue(popup),
+    };
+    const attempt = {
+      id: 1, reward, dialogs: new DialogFlow(), balance: { setText: vi.fn() },
+      ports: { ...fixturePorts, meta, ui },
+    } as unknown as Parameters<typeof scene["showWin"]>[0];
+
+    scene["showWin"](attempt, 3);
+    const claim = ui.showWin.mock.calls[0][4];
+    claim();
+    claim();
+    expect(ui.showAdConfirm).not.toHaveBeenCalled();
+    expect(ui.showFakeAd).toHaveBeenCalledTimes(noAds ? 0 : 1);
+    if (!noAds) {
+      expect(meta.state().coins).toBe(balance);
+      const complete = ui.showFakeAd.mock.calls[0][1];
+      complete(completed);
+      complete(completed);
+    }
+    expect(meta.state().coins).toBe(balance + reward.coins);
+    expect(attempt.reward).toEqual({ ...reward, coins: reward.coins * 2, canDouble: false });
+    expect(meta.decoration().points).toBe(reward.decorationPoints);
+    expect(meta.getStars(1)).toBe(3);
+    expect(ui.showWin).toHaveBeenCalledTimes(2);
+    expect(ui.showWin).toHaveBeenLastCalledWith(
+      scene, reward.coins * 2, false, expect.any(Function), expect.any(Function), reward.decorationPoints, 3, false, reward.coins,
+    );
   });
 });
 

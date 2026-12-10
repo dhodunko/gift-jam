@@ -596,7 +596,7 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(CONVEYOR_FAREWELL_MS, () => { if (this.attempt === attempt) this.showWin(attempt, stars); });
   }
 
-  private showWin(attempt: Attempt, stars: number, animateStars = true): void {
+  private showWin(attempt: Attempt, stars: number, previousCoins?: number): void {
     const { ports: { meta, ui }, id, dialogs } = attempt;
     const reward = attempt.reward!;
     dialogs.show(once => ui.showWin(this, reward.coins,
@@ -607,8 +607,8 @@ export class GameScene extends Phaser.Scene {
           attempt.reward = { ...reward, coins: reward.coins * 2, canDouble: false };
           attempt.balance.setText(String(meta.state().coins));
         }
-        this.showWin(attempt, stars, false);
-      })), reward.decorationPoints, stars, !animateStars || meta.state().settings.reduceMotion));
+        this.showWin(attempt, stars, reward.coins);
+      })), reward.decorationPoints, stars, meta.state().settings.reduceMotion, previousCoins));
   }
 
   private showLose(attempt: Attempt): void {
@@ -653,12 +653,20 @@ export class GameScene extends Phaser.Scene {
     const now = Date.now();
     const eligible = interstitial ? meta.offerInterstitial(id, now) : meta.canAd(placement, id, now);
     if (!eligible) { done(false); return; }
+    const finishAd = (completed: boolean) => {
+      if (interstitial) { done(completed); return; }
+      // The double is guaranteed once accepted, even if the mock ad closes early.
+      dialogs.wait<boolean>(resolve => meta.finishAd(placement, id, Date.now(), completed || placement === "double", resolve), done);
+    };
+    const playAd = () => dialogs.show(once => ui.showFakeAd(this, once(finishAd)));
+    if (placement === "double") {
+      if (meta.state().noAds) finishAd(false);
+      else playAd();
+      return;
+    }
     dialogs.show(once => ui.showAdConfirm(this, placement, once(() => {
       if (interstitial && !meta.beginInterstitial(id, Date.now())) { done(false); return; }
-      dialogs.show(finish => ui.showFakeAd(this, finish(completed => {
-        if (interstitial) { done(completed); return; }
-        dialogs.wait<boolean>(resolve => meta.finishAd(placement, id, Date.now(), completed, resolve), done);
-      })));
+      playAd();
     }), once(() => done(false))));
   }
 
