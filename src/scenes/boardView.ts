@@ -1,3 +1,5 @@
+import { LEVEL_THEMES, backgroundForLevel, type LevelBackground } from "./levelBackground";
+import { forcedLevelBackground } from "../cheats";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { Side, type Cell, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
@@ -87,9 +89,9 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
 // warm without retaining a canvas and GPU upload for every campaign layout.
 const tableCache = new WeakMap<Phaser.Textures.TextureManager, Set<string>>();
 
-function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height: number): string {
+function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height: number, variant: LevelBackground): string {
   const density = Math.ceil(scene.cameras.main.zoom);
-  const key = `workshop-table-${density}-${grid.join("/")}`;
+  const key = `workshop-table-${variant}-${density}-${grid.join("/")}`;
   let recent = tableCache.get(scene.textures);
   if (!recent) tableCache.set(scene.textures, recent = new Set());
   recent.delete(key);
@@ -108,16 +110,17 @@ function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height
   ctx.translate(8, 8);
   // Paint each molding layer across all cells before the next. Adjacent edges
   // disappear under the tiles while islands and concave corners keep their rim.
-  for (const [padding, fill] of [[8, "#754631"], [6, "#bd8658"], [3, "#ffe1a6"]] as const) {
+  const [shadow, frame, highlight] = LEVEL_THEMES[variant].boardRim;
+  for (const [padding, fill] of [[8, shadow], [6, frame], [3, highlight]] as const) {
     ctx.fillStyle = fill;
+    ctx.beginPath();
     grid.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         if (row[x] === " ") continue;
-        ctx.beginPath();
         ctx.roundRect(x * CELL - padding, y * CELL - padding, CELL + 2 * padding, CELL + 2 * padding, padding);
-        ctx.fill();
       }
     });
+    ctx.fill();
   }
   grid.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
@@ -131,7 +134,8 @@ function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height
 }
 
 export function prepareTable(scene: Phaser.Scene, level: LevelData): void {
-  tableTexture(scene, level.grid, boardWidth(level.grid) * CELL, level.grid.length * CELL);
+  tableTexture(scene, level.grid, boardWidth(level.grid) * CELL, level.grid.length * CELL,
+    forcedLevelBackground() ?? backgroundForLevel(level.id));
 }
 
 const HIGHLIGHT_PADDING = 3;
@@ -224,13 +228,13 @@ export class BoardView {
   private top = -8;
   private bottom: number;
 
-  constructor(private readonly scene: Phaser.Scene, level: LevelData) {
+  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground) {
     this.width = boardWidth(level.grid) * CELL;
     this.height = level.grid.length * CELL;
     this.right = this.width + 8;
     this.bottom = this.height + 8;
     this.layer = scene.add.container();
-    const table = tableTexture(scene, level.grid, this.width, this.height);
+    const table = tableTexture(scene, level.grid, this.width, this.height, variant);
     this.layer.add(scene.add.image(-8, -8, table).setOrigin(0).setScale(1 / Math.ceil(scene.cameras.main.zoom)));
     const { compactSides, docks } = boardGeometry(level);
     this.compactSides = compactSides;

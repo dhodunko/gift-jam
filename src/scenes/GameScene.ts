@@ -1,10 +1,11 @@
+import { backgroundForLevel, LEVEL_THEMES, type LevelBackground } from "./levelBackground";
 import { coinAmount, t } from "../i18n";
 import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { SFX_DURATION } from "./audio/ids";
 import type { Board, ReachablePlacement } from "../core/board";
-import { startLevelTiming } from "../cheats";
+import { forcedLevelBackground, startLevelTiming } from "../cheats";
 import { playLevel } from "./playLevel";
 import { starsForClear } from "../core/stars";
 import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
@@ -17,8 +18,8 @@ import { cameraScrollAtRest } from "./renderCamera";
 import { scenePorts, type Popup, type ScenePorts } from "./ports";
 import type { MenuClearReward } from "../meta";
 import { color, frameFor, label, palette, sprite } from "./presentation";
-import { addWorkshopBackdrop, addWorkshopSnow, addWorkshopTree } from "./background";
-import { gameTrimTexture, workshopButton, WORKSHOP_INK } from "./workshopControls";
+import { addWorkshopBackdrop, addWorkshopSnow, addWorkshopTree, LEVEL_BACKDROPS } from "./background";
+import { gameTrimTexture, workshopButton } from "./workshopControls";
 import { DialogFlow, watchScene } from "./sceneFlow";
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
@@ -79,12 +80,14 @@ interface Drag {
 }
 
 const SNAP_MS = 80;
+const availableBackdrops = Object.keys(import.meta.glob("/public/assets/level_bg_*.png"));
 // 54 ambient flakes, 26 delivery sparks, 24 sack flakes and 96 stars.
 const PARTICLES = { ambient: 54, delivery: 26, sack: 24, win: 96 };
 
 export class GameScene extends Phaser.Scene {
   private attempt?: Attempt;
   private drag?: Drag;
+  private background: LevelBackground = "warm";
   private levelId = 1;
   private moveX = 0;
   private moveY = 0;
@@ -94,7 +97,15 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { levelId?: number } = {}): void {
     this.levelId = data.levelId ?? 1;
+    this.background = forcedLevelBackground() ?? backgroundForLevel(this.levelId);
     this.finishTiming = startLevelTiming(this.levelId);
+  }
+
+  preload(): void {
+    const key = LEVEL_BACKDROPS[this.background];
+    if (!this.textures.exists(key) && availableBackdrops.includes(`/public/assets/${key}.png`)) {
+      this.load.image(key, `${import.meta.env.BASE_URL}assets/${key}.png`);
+    }
   }
 
   create(): void {
@@ -113,23 +124,25 @@ export class GameScene extends Phaser.Scene {
     audio.setSettings(music, sfx);
     audio.setMusic("game_loop");
 
-    addWorkshopBackdrop(this);
+    if (!this.textures.exists(LEVEL_BACKDROPS[this.background])) this.background = "warm";
+    const theme = LEVEL_THEMES[this.background];
+    addWorkshopBackdrop(this, LEVEL_BACKDROPS[this.background]);
     const density = Math.ceil(this.cameras.main.zoom);
-    this.add.image(11, 62, gameTrimTexture(this, "header")).setOrigin(0).setScale(1 / density);
-    fitText(label(this, 67, 91, t("game.level", { level: id }), 19, WORKSHOP_INK), 94, 13);
-    const timerSlot = this.add.image(112, 67, gameTrimTexture(this, "timer")).setOrigin(0).setScale(1 / density);
-    const timerTrack = this.add.rectangle(124, 104, 72, 2, 0xcd9c6c).setOrigin(0).setVisible(level.timeLimit > 0);
-    const timerFill = this.add.rectangle(124, 104, 72, 2, 0x8f2835).setOrigin(0).setVisible(level.timeLimit > 0);
-    const timer = label(this, 166, 88, "", 22, WORKSHOP_INK).setFontFamily("monospace");
+    this.add.image(11, 62, gameTrimTexture(this, "header", this.background)).setOrigin(0).setScale(1 / density);
+    fitText(label(this, 67, 91, t("game.level", { level: id }), 19, theme.ink).setStroke(theme.stroke, 3), 94, 13);
+    const timerSlot = this.add.image(112, 67, gameTrimTexture(this, "timer", this.background)).setOrigin(0).setScale(1 / density);
+    const timerTrack = this.add.rectangle(124, 104, 72, 2, theme.timerTrack).setOrigin(0).setVisible(level.timeLimit > 0);
+    const timerFill = this.add.rectangle(124, 104, 72, 2, theme.timerFill).setOrigin(0).setVisible(level.timeLimit > 0);
+    const timer = label(this, 166, 88, "", 22, theme.ink).setStroke(theme.stroke, 3).setFontFamily("monospace");
     const timerWarning = label(this, 126, 88, "!", 16, "#fff4db").setVisible(false);
-    const board = new BoardView(this, level);
+    const board = new BoardView(this, level, this.background);
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
     const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
-    this.add.image(coinX - 58, 750, gameTrimTexture(this, "wallet")).setOrigin(0).setScale(1 / density);
+    this.add.image(coinX - 58, 750, gameTrimTexture(this, "wallet", this.background)).setOrigin(0).setScale(1 / density);
     sprite(this, "coin", coinX - 28, 774).setDisplaySize(26, 26);
-    const balance = label(this, coinX + 10, 774, String(save.coins), 20, WORKSHOP_INK);
+    const balance = label(this, coinX + 10, 774, String(save.coins), 20, theme.ink).setStroke(theme.stroke, 3);
     const rewardCoin = sprite(this, "coin", coinX - 28, 774).setDisplaySize(30, 30).setVisible(false);
-    const feedback = label(this, WIDTH / 2, 823, "", 16, "#512d29");
+    const feedback = label(this, WIDTH / 2, 823, "", 16, theme.feedback).setStroke(theme.stroke, 3);
     const { x: scrollX, y: scrollY } = cameraScrollAtRest(this);
     const flash = this.add.rectangle(WIDTH / 2 - scrollX, HEIGHT / 2 - scrollY, WIDTH, HEIGHT, 0xffe8a8)
       .setAlpha(0).setScrollFactor(0);
@@ -146,12 +159,14 @@ export class GameScene extends Phaser.Scene {
       status: GameStatus.Playing, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
-    workshopButton(this, 288, 91, 42, 42, "", { icon: "pause", style: "red", run: () => this.pause(attempt) });
+    workshopButton(this, 288, 91, 42, 42, "", {
+      icon: "pause", style: "red", colors: theme.pause, iconColor: theme.pauseIcon, run: () => this.pause(attempt),
+    });
     if (attempt.timed) {
       const stock = save.timeStock;
       attempt.timeButton = workshopButton(this, 252, 774, 170, 46,
         stock ? t("game.time.stock", { stock }) : t("game.time.cost", { cost: coinAmount(TIME_COST) }), {
-          fontSize: 17, run: () => this.buyTime(attempt),
+          fontSize: 17, colors: theme.hud, ink: theme.ink, stroke: theme.stroke, run: () => this.buyTime(attempt),
         });
     }
 
@@ -202,7 +217,7 @@ export class GameScene extends Phaser.Scene {
         const character = sprite(this, mascot, 345, 85).setDisplaySize(69, 69);
         // Put delayed decoration behind dialogs and the reward flash.
         character.setDepth(-1);
-        attempt.snowfall = addWorkshopSnow(this, PARTICLES.ambient);
+        attempt.snowfall = addWorkshopSnow(this, PARTICLES.ambient, this.background);
         if (!reduceMotion) this.tweens.add({
           targets: [tree.setAlpha(0), character.setAlpha(0), attempt.snowfall.setAlpha(0)],
           alpha: 1, duration: 110, ease: "Sine.Out",
@@ -264,12 +279,13 @@ export class GameScene extends Phaser.Scene {
       const urgent = attempt.timed && seconds <= 10;
       attempt.timer.setText(attempt.timed ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "∞");
       if (urgent !== attempt.urgent) {
+        const theme = LEVEL_THEMES[this.background];
         attempt.urgent = urgent;
-        attempt.timer.setColor(urgent ? "#fff4db" : WORKSHOP_INK);
+        attempt.timer.setColor(urgent ? "#fff4db" : theme.ink).setStroke(urgent ? "#542029" : theme.stroke, 3);
         attempt.timerWarning.setVisible(urgent);
-        attempt.timerSlot.setTexture(gameTrimTexture(this, urgent ? "urgent" : "timer"));
-        attempt.timerTrack.setFillStyle(urgent ? 0x611d26 : 0xcd9c6c);
-        attempt.timerFill.setFillStyle(urgent ? 0xfff4db : 0x8f2835);
+        attempt.timerSlot.setTexture(gameTrimTexture(this, urgent ? "urgent" : "timer", this.background));
+        attempt.timerTrack.setFillStyle(urgent ? 0x611d26 : theme.timerTrack);
+        attempt.timerFill.setFillStyle(urgent ? 0xfff4db : theme.timerFill);
       }
       if (attempt.timed) attempt.timerFill.setDisplaySize(72 * Math.min(1, seconds / attempt.level.timeLimit), 2);
     }

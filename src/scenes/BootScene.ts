@@ -1,3 +1,5 @@
+import { forcedLevelBackground } from "../cheats";
+import { backgroundForLevel } from "./levelBackground";
 import { t } from "../i18n";
 import Phaser from "phaser";
 import backdropUrl from "./workshop-backdrop.png";
@@ -94,7 +96,7 @@ export class BootScene extends Phaser.Scene {
       () => {
         for (const frame of ["tree", "santa", "reindeer", "snowman", "coin", "spark", "snow", "star",
           "sleigh-0", "sleigh-1", "sack-0", "sack-1", "elf-idle", "elf-pack", "elf-cheer"]) frameFor(this, frame);
-        prepareGameTrim(this);
+        if (current !== null) prepareGameTrim(this, forcedLevelBackground() ?? backgroundForLevel(current));
       },
     ];
     if (current !== null) {

@@ -1,3 +1,4 @@
+import { LEVEL_THEMES, type LevelBackground } from "./levelBackground";
 import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
@@ -10,9 +11,15 @@ const BROWN = 0x985837;
 
 type Icon = "play" | "pause" | "coin" | "gear" | "left" | "right" | "lock";
 
+export interface PillColors {
+  fill: number;
+  border: number;
+  highlight: number;
+}
+
 export function paintPill(
   face: Phaser.GameObjects.Graphics, x: number, y: number, width: number, height: number,
-  style: "cream" | "red" | "locked" = "cream", focused = false,
+  style: "cream" | "red" | "locked" = "cream", focused = false, colors?: PillColors,
 ): void {
   const left = x - width / 2;
   const top = y - height / 2;
@@ -20,10 +27,10 @@ export function paintPill(
   const red = style === "red";
   const locked = style === "locked";
   face.fillStyle(0x753c2b, 0.36).fillRoundedRect(left, top + 4, width, height, radius);
-  face.fillStyle(red ? RED : locked ? 0xd9b58f : CREAM).fillRoundedRect(left, top, width, height, radius);
-  face.lineStyle(focused ? 3 : 1.6, focused ? 0xfffbeb : red ? 0x7e292c : BROWN)
+  face.fillStyle(colors?.fill ?? (red ? RED : locked ? 0xd9b58f : CREAM)).fillRoundedRect(left, top, width, height, radius);
+  face.lineStyle(focused ? 3 : 1.6, focused ? 0xfffbeb : colors?.border ?? (red ? 0x7e292c : BROWN))
     .strokeRoundedRect(left, top, width, height, radius);
-  face.lineStyle(1, red ? 0xf99079 : 0xfff4d5, 0.75)
+  face.lineStyle(1, colors?.highlight ?? (red ? 0xf99079 : 0xfff4d5), 0.75)
     .strokeRoundedRect(left + 3, top + 3, width - 6, height - 6, radius - 3);
 }
 
@@ -64,20 +71,24 @@ export function drawIcon(g: Phaser.GameObjects.Graphics, icon: Icon, x: number, 
 
 export function workshopButton(
   scene: Phaser.Scene, x: number, y: number, width: number, height: number, caption: string,
-  options: { icon?: Icon; style?: "cream" | "red" | "locked"; run?: () => void; fontSize?: number },
+  options: {
+    icon?: Icon; style?: "cream" | "red" | "locked"; run?: () => void; fontSize?: number;
+    colors?: PillColors; ink?: string; stroke?: string; iconColor?: number;
+  },
 ): Phaser.GameObjects.Text {
   const { icon, run, style = run ? "cream" : "locked", fontSize = 19 } = options;
   const face = scene.add.graphics();
   const textX = caption && icon ? x + 12 : x;
   const red = style === "red";
-  const view = label(scene, textX, y, caption, fontSize, red ? "#fff4db" : WORKSHOP_INK);
+  const view = label(scene, textX, y, caption, fontSize, options.ink ?? (red ? "#fff4db" : WORKSHOP_INK));
+  if (options.stroke) view.setStroke(options.stroke, 3);
   fitText(view, width - (icon && caption ? 42 : 20), 12);
   const paint = (focused: boolean) => {
     face.clear();
-    paintPill(face, x, y, width, height, style, focused);
+    paintPill(face, x, y, width, height, style, focused, options.colors);
     if (icon) {
       const iconX = caption ? textX - view.width / 2 - 17 : x;
-      drawIcon(face, icon, iconX, y, red ? 0xfff4db : run ? 0x863832 : 0x936d58);
+      drawIcon(face, icon, iconX, y, options.iconColor ?? (red ? 0xfff4db : run ? 0x863832 : 0x936d58));
     }
   };
 
@@ -137,27 +148,28 @@ export function workshopLogo(scene: Phaser.Scene, x: number, y: number, width: n
   return logo;
 }
 
-export function gameTrimTexture(scene: Phaser.Scene, part: "header" | "wallet" | "timer" | "urgent"): string {
+export function gameTrimTexture(scene: Phaser.Scene, part: "header" | "wallet" | "timer" | "urgent", variant: LevelBackground = "warm"): string {
   const density = Math.ceil(scene.cameras.main.zoom);
-  const key = `workshop-game-trim-${part}-${density}`;
+  const key = `workshop-game-trim-${variant}-${part}-${density}`;
   if (scene.textures.exists(key)) return key;
+  const theme = LEVEL_THEMES[variant];
   const graphics = new Phaser.GameObjects.Graphics(scene).scaleCanvas(density, density);
   const width = part === "header" ? 294 : part === "wallet" ? 112 : 92;
   const height = part === "header" ? 54 : 44;
   if (part === "timer" || part === "urgent") {
-    graphics.fillStyle(part === "urgent" ? 0x8f2835 : 0xffedc5).fillRoundedRect(2, 2, width, height, 13);
+    graphics.fillStyle(part === "urgent" ? 0x8f2835 : theme.timerChip).fillRoundedRect(2, 2, width, height, 13);
     if (part === "timer") {
-      graphics.lineStyle(2, 0x552b2c).strokeCircle(14, 21, 8)
+      graphics.lineStyle(2, Phaser.Display.Color.HexStringToColor(theme.ink).color).strokeCircle(14, 21, 8)
         .lineBetween(14, 16, 14, 21).lineBetween(14, 21, 18, 23);
     }
   } else {
-    paintPill(graphics, width / 2 + 2, height / 2 + 2, width, height);
+    paintPill(graphics, width / 2 + 2, height / 2 + 2, width, height, "cream", false, theme.hud);
   }
   graphics.generateTexture(key, (width + 4) * density, (height + 8) * density);
   graphics.destroy();
   return key;
 }
 
-export function prepareGameTrim(scene: Phaser.Scene): void {
-  for (const part of ["header", "wallet", "timer", "urgent"] as const) gameTrimTexture(scene, part);
+export function prepareGameTrim(scene: Phaser.Scene, variant: LevelBackground): void {
+  for (const part of ["header", "wallet", "timer", "urgent"] as const) gameTrimTexture(scene, part, variant);
 }
