@@ -40,19 +40,26 @@ export function showMenuShop(
   scene: Phaser.Scene, coins: number, lives: number, maxLives: number, stock: number,
   items: MenuShopItem[], message: string, select: (item: MenuShopItem) => void, close: Close,
 ): Popup {
+  const numbers = new Intl.NumberFormat("uk-UA");
+  const coinPacks = items.filter(item => item.coins > 0 && item.id !== "starter");
+  const boosts = items.filter(item => item.id === "starter" || item.costCoins !== null);
+  const standalone = items.filter(item => !coinPacks.includes(item) && !boosts.includes(item));
+  const row = (item: MenuShopItem, group?: string) => {
+    const full = item.id === "lives" && lives >= maxLives;
+    const detail = item.purchased ? "Придбано" : full ? "Життя повні" : item.costCoins !== null ?
+      `${numbers.format(item.costCoins)} монет` : item.coins ? `+${numbers.format(item.coins)} монет` : "Демо";
+    const note = item.purchased || full ? undefined : item.costCoins === null && item.coins > 0 ? "Демо" :
+      item.costCoins !== null && item.costCoins > coins ? "Бракує монет" : undefined;
+    return { group, tone: "positive" as const, label: item.label, detail, note, run: item.purchased || full ? undefined : () => select(item) };
+  };
   return showModal(scene, {
     title: "Магазин",
-    body: `${coins} монет  ·  Життя ${lives}/${maxLives}\nЗапас +30 с · ${stock}${message ? `\n\n${message}` : ""}`,
+    body: `${numbers.format(coins)} монет  ·  Життя ${lives}/${maxLives}\nЗапас +30 с · ${stock}${message ? `\n\n${message}` : ""}`,
+    close,
     actions: [
-      ...items.map(item => {
-        const full = item.id === "lives" && lives >= maxLives;
-        const price = item.costCoins !== null ? `${item.costCoins} монет` :
-          item.coins ? `+${item.coins} монет · Демо` : "Демопокупка";
-        const status = item.purchased ? "Придбано" : full ? "Життя повні" :
-          item.costCoins !== null && item.costCoins > coins ? `${price} · Бракує монет` : price;
-        return { label: `${item.label}\n${status}`, run: item.purchased || full ? undefined : () => select(item), tone: "positive" as const };
-      }),
-      { label: "Закрити", run: close, primary: true, tone: "negative" },
+      ...coinPacks.map((item, i) => row(item, i === 0 ? "Монети" : undefined)),
+      ...boosts.map((item, i) => row(item, i === 0 ? "Підсилення" : undefined)),
+      ...standalone.map(item => row(item)),
     ],
   });
 }
@@ -72,34 +79,36 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
   let tween: Phaser.Tweens.Tween | undefined;
   const popup = showModal(scene, {
     title: "Колесо фортуни",
-    body: "Одне безкоштовне обертання на день",
+    body: options.spinsLeft > 0 ? "Сьогодні доступне 1 обертання" : "Сьогодні обертань більше немає",
     content: {
-      height: 300,
+      height: 318,
       draw(root, top) {
-        const y = top + 132;
+        const y = top + 152;
         disc = scene.add.container(0, y);
         disc.add(scene.add.image(0, 0, MENU_ATLAS, "wheel_disc").setScale(0.5));
         options.prizes.forEach((prize, index) => {
           const angle = index * Math.PI * 2 / options.prizes.length - Math.PI / 2;
-          const x = Math.cos(angle) * 85;
-          const labelY = Math.sin(angle) * 85;
+          const x = Math.cos(angle) * 94;
+          const labelY = Math.sin(angle) * 94;
           const quantity = scene.add.text(x, labelY, String(prize.coins || prize.lives), {
-            fontFamily: "Arial, sans-serif", fontSize: 15, fontStyle: "bold",
-            color: "#fff8dd", stroke: "#563029", strokeThickness: 4, resolution: scene.cameras.main.zoom,
+            fontFamily: "Arial, sans-serif", fontSize: 16, fontStyle: "bold",
+            color: "#fff8dd", resolution: scene.cameras.main.zoom,
           }).setOrigin(0.5);
-          disc.add(quantity);
+          const backing = scene.add.graphics().fillStyle(0x432722)
+            .fillRoundedRect(x - quantity.width / 2 - 5, labelY - 10, quantity.width + 10, 20, 6);
+          disc.add([backing, quantity]);
         });
-        result = scene.add.text(0, top + 281, options.spinsLeft > 0 ? "Призи · монети та життя" : "Сьогодні вже зіграно", {
-          fontFamily: "Arial, sans-serif", fontSize: 17, fontStyle: "bold", color: "#512d26",
-          resolution: scene.cameras.main.zoom,
+        result = scene.add.text(0, top + 298, options.spinsLeft > 0 ? "Призи · монети та життя" : "", {
+          fontFamily: "Arial, sans-serif", fontSize: 17, fontStyle: "bold", color: "#512d26", resolution: scene.cameras.main.zoom,
         }).setOrigin(0.5);
-        root.add([disc, scene.add.image(0, y - 111, MENU_ATLAS, "wheel_pointer").setScale(0.5), result]);
+        root.add([disc, scene.add.image(0, y - 136, MENU_ATLAS, "wheel_pointer").setScale(0.5), result]);
       },
     },
     actions: [
       { label: "Обертати", primary: true, disabled: options.spinsLeft === 0, staysOpen: true, run: () => {
         const spin = options.spin();
         popup.disableAction(0);
+        popup.setBody("Сьогодні обертань більше немає");
         if (!spin) {
           result.setText("Обертання недоступне");
           return;

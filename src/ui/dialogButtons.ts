@@ -36,19 +36,20 @@ export function dialogElf(scene: Phaser.Scene, frame: DialogElf) {
 export function createDialogButton(
   scene: Phaser.Scene, root: Phaser.GameObjects.Container, width: number, index: number,
   action: { label: string; tone?: DialogButtonTone; primary?: boolean },
+  layout: "row" | "close" | "standard" = "standard",
 ) {
   const atlas = scene.textures.exists(ATLAS) ? scene.textures.get(ATLAS) : undefined;
   const frame = dialogButtonFrame(action.tone, action.primary);
   const neutral = frame === frames.neutral;
   const corner = corners[index % corners.length];
-  const hasCorner = atlas?.has(corner);
+  const hasCorner = layout === "standard" && atlas?.has(corner);
   const label = scene.add.text(0, 0, action.label, {
-    fontFamily: "Arial, sans-serif", fontSize: 17, fontStyle: "bold",
+    fontFamily: "Arial, sans-serif", fontSize: layout === "row" ? 16 : layout === "close" ? 26 : 17, fontStyle: "bold",
     color: neutral ? "#422835" : "#FFF4DB",
-    align: "center", resolution: scene.cameras.main.zoom, lineSpacing: 3,
-    wordWrap: { width: width - (hasCorner ? 44 : 28), useAdvancedWrap: true },
-  }).setOrigin(0.5);
-  const height = Math.max(MIN_HEIGHT, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY), label.height + 16);
+    align: layout === "row" ? "left" : "center", resolution: scene.cameras.main.zoom, lineSpacing: 3,
+    wordWrap: { width: layout === "close" ? width : width - (layout === "row" ? 128 : hasCorner ? 44 : 28), useAdvancedWrap: true },
+  }).setOrigin(layout === "row" ? 0 : 0.5, 0.5);
+  const height = Math.max(layout === "close" ? 44 : MIN_HEIGHT, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY), label.height + (layout === "close" ? 4 : 16));
   const hit = scene.add.zone(0, 0, width, height).setScrollFactor(0);
   const graphics = scene.add.graphics();
   const renderer = scene.game.renderer;
@@ -69,10 +70,10 @@ export function createDialogButton(
     label, hit, height,
     paint(active: boolean, focused: boolean) {
       const top = hit.y - height / 2;
-      const left = -width / 2;
+      const left = hit.x - width / 2;
       graphics.clear();
       if (art) {
-        art.setY(hit.y).setAlpha(active ? 1 : 0.5);
+        art.setPosition(hit.x, hit.y).setAlpha(active ? 1 : 0.5);
       } else {
         const fill = neutral ? 0xf3dfbc : frame === frames.negative ? 0x993e40 : 0x245b46;
         graphics.fillStyle(fill, active ? 1 : 0.55).fillRoundedRect(left, top, width, height, 12);
