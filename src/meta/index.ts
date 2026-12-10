@@ -1,3 +1,4 @@
+import { coinAmount, t, type Locale } from "../i18n";
 import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import menu from "./menu.json";
@@ -166,6 +167,7 @@ export interface MenuMeta extends Meta {
   useTimeStock(attemptId: number): number;
   setSettings(music: boolean, sfx: boolean, reduceMotion?: boolean): void;
   setReduceMotion(reduceMotion: boolean): void;
+  setLocale(locale: Locale): void;
   profile(): Profile;
   setProfile(name: string, avatarIndex: number): boolean;
   leaderboard(): Leaderboard;
@@ -241,7 +243,11 @@ class OfflineMeta implements MenuMeta {
     const saveRecord = readRecord(store, SAVE_KEY);
     this.save = normalizeSave(saveRecord.data);
     this.saveWritable = saveRecord.writable;
-    if (saveRecord.data.earnedDecorationPoints === undefined || saveRecord.data.decorationPoints !== undefined) {
+    const previousSettings = saveRecord.data.settings;
+    const previousLocale = previousSettings && typeof previousSettings === "object" && "locale" in previousSettings
+      ? previousSettings.locale : undefined;
+    if (saveRecord.data.earnedDecorationPoints === undefined || saveRecord.data.decorationPoints !== undefined
+      || previousLocale !== this.save.settings.locale) {
       this.persistSave();
     }
 
@@ -270,12 +276,13 @@ class OfflineMeta implements MenuMeta {
   catalog(): MenuShopItem[] {
     const items: MenuShopItem[] = economy.shop.map(item => ({
       ...item,
+      label: item.id.startsWith("coins") ? coinAmount(item.coins) : t(`shop.offer.${item.id}`),
       costCoins: null,
       purchased: (item.id === "starter" && this.save.starterPackBought) || (item.id === "noAds" && this.save.noAds),
     }));
     items.push(
-      { id: "lives", label: menu.coinOffers.livesLabel, coins: 0, costCoins: lives.refillCost, priceUsdCents: null, purchased: false },
-      { id: "time", label: menu.coinOffers.timeLabel, coins: 0, costCoins: economy.time.cost, priceUsdCents: null, purchased: false },
+      { id: "lives", label: t("shop.offer.lives"), coins: 0, costCoins: lives.refillCost, priceUsdCents: null, purchased: false },
+      { id: "time", label: t("shop.offer.time"), coins: 0, costCoins: economy.time.cost, priceUsdCents: null, purchased: false },
     );
     return items;
   }
@@ -396,7 +403,13 @@ class OfflineMeta implements MenuMeta {
   setSettings(music: boolean, sfx: boolean, reduceMotion = this.save.settings.reduceMotion): void {
     const settings = this.save.settings;
     if (settings.music === music && settings.sfx === sfx && settings.reduceMotion === reduceMotion) return;
-    this.save.settings = { music, sfx, reduceMotion };
+    this.save.settings = { ...settings, music, sfx, reduceMotion };
+    this.persistSave();
+  }
+
+  setLocale(locale: Locale): void {
+    if (this.save.settings.locale === locale) return;
+    this.save.settings.locale = locale;
     this.persistSave();
   }
 

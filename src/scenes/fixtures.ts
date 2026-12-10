@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createMeta } from "../meta";
 import { GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
 import type { Game, GameState, LevelData, MoveResult } from "../shared/types";
@@ -6,7 +7,7 @@ import type { ScenePorts } from "./ports";
 
 function getLevel(id: number): LevelData {
   return {
-    id, name: id === 1 ? "Перші подарунки" : "Майстерня Санти",
+    id, name: id === 1 ? t("fixture.firstGifts") : t("fixture.workshop"),
     grid: [" .... ", "......", "..#...", "......", " .... "],
     gifts: [
       { id: 1, color: GiftColor.Red, x: 2, y: 1, w: 1, h: 1 },

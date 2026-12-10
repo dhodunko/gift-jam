@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import Phaser from "phaser";
 import backdropUrl from "./workshop-backdrop.png";
 import { addWorkshopBackground, BACKDROP } from "./background";
@@ -36,8 +37,8 @@ export class BootScene extends Phaser.Scene {
     const fill = this.add.graphics();
     const sleigh = sprite(this, "sleigh", 80, 451).setOrigin(0.5, 1);
     sleigh.setScale(71 / sleigh.width);
-    label(this, WIDTH / 2, 505, "Готуємо майстерню…", 19, WORKSHOP_INK);
-    label(this, WIDTH / 2, HEIGHT - 43, `Збірка ${__BUILD__}`, 14, WORKSHOP_INK);
+    label(this, WIDTH / 2, 505, t("boot.loading"), 19, WORKSHOP_INK);
+    label(this, WIDTH / 2, HEIGHT - 43, t("common.build", { build: __BUILD__ }), 14, WORKSHOP_INK);
 
     const meter = { value: 0 };
     let progressTween: Phaser.Tweens.Tween | undefined;

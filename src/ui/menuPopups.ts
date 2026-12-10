@@ -1,3 +1,6 @@
+import { coinAmount, plural, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
+import uk from "../i18n/locales/uk.json";
 import Phaser from "phaser";
 import type { MenuShopItem, Profile, WheelPrize } from "../meta";
 import { showModal, type Popup } from "./modal";
@@ -19,7 +22,7 @@ type Close = () => void;
 
 export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close): Popup {
   return showModal(scene, {
-    title: "Профіль",
+    title: t("profile.title"),
     content: {
       height: 194,
       draw(root, top) {
@@ -34,24 +37,29 @@ export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close)
           .fillRoundedRect(-146, top + 154, 292, 40, 9);
         root.add([
           avatar("avatar_frame"), avatar(avatarFrame(profile.avatarIndex)),
-          line(0, 88, profile.name, 22, "center"), stats,
-          line(-132, 128, "Пройдено рівнів", 17, "left"),
+          fitText(line(0, 88, profile.name === uk["profile.player"] ? t("profile.player") : profile.name, 22, "center"), 290, 15), stats,
+          line(-132, 128, t("profile.cleared"), 17, "left"),
           line(132, 128, `${profile.levelsCleared}/${profile.totalLevels}`, 17, "right"),
-          line(-132, 174, "Зірки", 17, "left"),
+          line(-132, 174, t("profile.stars"), 17, "left"),
           line(132, 174, String(profile.stars), 17, "right"),
         ]);
       },
     },
-    actions: [{ label: "Закрити", run: close, primary: true }],
+    actions: [{ label: t("action.close"), run: close, primary: true }],
   });
 }
+
+// MenuScene still passes display copy for purchase results until its localization pass.
+const legacyShopMessage = new Map([
+  [uk["shop.purchased"], "shop.purchased"], [uk["shop.insufficient"], "shop.insufficient"],
+  [uk["shop.stockFull"], "shop.stockFull"], [uk["shop.unavailable"], "shop.unavailable"],
+]);
 
 export function showMenuShop(
   scene: Phaser.Scene, coins: number, lives: number, maxLives: number, stock: number,
   items: MenuShopItem[], message: string, reduceMotion: boolean,
   select: (item: MenuShopItem) => void, back: Close,
 ): Popup {
-  const numbers = new Intl.NumberFormat("uk-UA");
   const prices = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const camera = scene.cameras.main;
   const offset = cameraScrollAtRest(scene);
@@ -73,17 +81,16 @@ export function showMenuShop(
   const line = (parent: Phaser.GameObjects.Container, left: number, top: number, value: string,
     size: number, width: number, color = "#512d26") => {
     const label = scene.add.text(left, top, value, {
-      fontFamily: "Arial, sans-serif", fontStyle: "bold", fontSize: size, color,
+      fontFamily: UI_FONT, fontStyle: "bold", fontSize: size, color,
       resolution: camera.zoom, wordWrap: { width, useAdvancedWrap: true },
     });
     parent.add(label);
     return label;
   };
-  line(root, -156, panelTop + 18, "Магазин", 28, 230);
+  fitText(line(root, -156, panelTop + 18, t("shop.title"), 28, 230), 230, 20);
   const balance = line(root, -156, panelTop + 59,
-    `${numbers.format(coins)} монет  ·  Життя ${lives}/${maxLives}
-Запас +30 с · ${stock}`, 16, 310);
-  const status = line(root, -156, balance.y + balance.height + 6, message || "Демо-покупки", 14, 310);
+    t("shop.summary", { coins: coinAmount(coins), lives, max: maxLives, stock }), 16, 310);
+  const status = line(root, -156, balance.y + balance.height + 6, message ? t(legacyShopMessage.get(message) ?? message) : t("shop.mock"), 14, 310);
   const top = status.y + status.height + 9;
   const viewportHeight = panelTop + panelHeight - 15 - top;
   const viewport = scene.add.zone(0, top + viewportHeight / 2, listWidth, viewportHeight)
@@ -183,7 +190,7 @@ export function showMenuShop(
     const buttonWidth = item.costCoins === null ? 118 : 134;
     const buttonRoot = scene.add.container(width / 2 - buttonWidth / 2 - 12, 0);
     card.add(buttonRoot);
-    const price = item.priceUsdCents === null ? `${numbers.format(item.costCoins ?? 0)} монет` :
+    const price = item.priceUsdCents === null ? coinAmount(item.costCoins ?? 0) :
       prices.format(item.priceUsdCents / 100);
     const button = createDialogButton(scene, buttonRoot, buttonWidth, buttons.length, {
       label: price, tone: disabled ? "neutral" : "positive",
@@ -200,11 +207,11 @@ export function showMenuShop(
     if (best) {
       face.fillStyle(0x925121).fillRoundedRect(left + 12, 10, 125, 24, 5)
         .fillTriangle(left + 133, 10, left + 148, 22, left + 133, 34);
-      line(card, left + 21, 14, "Найкраща ціна", 14, 124, "#fff6db");
+      line(card, left + 21, 14, t("shop.best"), 14, 124, "#fff6db");
     }
     if (best && item.bonusPercent) {
       face.fillStyle(0xffd77b).fillRoundedRect(left + 12, height - 47, 165, 25, 8);
-      line(card, left + 20, height - 42, `+${item.bonusPercent}% більше монет`, 14, 155);
+      line(card, left + 20, height - 42, t("shop.bonus", { percent: item.bonusPercent }), 14, 155);
     }
 
     if (pile && atlas?.has("coin")) {
@@ -237,19 +244,20 @@ export function showMenuShop(
     const titleX = left + (best || !pile ? 14 : starter ? 46 : 79);
     const titleWidth = best ? 195 : width / 2 - buttonWidth - 18 - titleX;
     const title = line(card, titleX, best ? 47 : starter ? 16 : 0,
-      !starter && pile ? `${numbers.format(item.coins)} монет` : item.label,
+      !starter && pile ? coinAmount(item.coins) : item.label,
       best ? 30 : 16, titleWidth);
+    fitText(title, titleWidth, 12);
     if (!best && !starter) title.y = (height - title.height) / 2 - (disabled ? 9 : 0);
     if (!best && item.bonusPercent) {
       title.y -= 9;
       line(card, titleX, title.y + title.height + 2, `+${item.bonusPercent}%`, 13, titleWidth);
     }
     if (starter) {
-      const detail = [`${numbers.format(item.coins)} монет`, item.refillLives ? "Повні життя" : "",
-        item.timeStock ? `${item.timeStock} × +30 с` : ""].filter(Boolean).join(" · ");
+      const detail = [coinAmount(item.coins), item.refillLives ? t("shop.fullLives") : "",
+        item.timeStock ? t("shop.timeStock", { count: item.timeStock }) : ""].filter(Boolean).join(" · ");
       line(card, left + 14, height - 42, detail, 13, 154);
     }
-    if (disabled) line(card, titleX, title.y + title.height + 2, item.purchased ? "Придбано" : "Життя повні", 13, 150);
+    if (disabled) line(card, titleX, title.y + title.height + 2, item.purchased ? t("shop.owned") : t("shop.livesFull"), 13, 150);
 
     if (!disabled) {
       const index = buttons.length;
@@ -275,7 +283,7 @@ export function showMenuShop(
   if (starter) pack(starter, 1, 0);
   const boosts = items.filter(item => item.costCoins !== null);
   if (boosts.length) {
-    line(catalog, -154, nextY + 4, "Підсилення", 19, 270);
+    line(catalog, -154, nextY + 4, t("shop.boosts"), 19, 270);
     nextY += 33;
     for (const item of boosts) pack(item, 0, 0);
   }
@@ -350,8 +358,8 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
   let result: Phaser.GameObjects.Text;
   let tween: Phaser.Tweens.Tween | undefined;
   const popup = showModal(scene, {
-    title: "Колесо фортуни",
-    body: options.spinsLeft > 0 ? "Сьогодні доступне 1 обертання" : "Сьогодні обертань більше немає",
+    title: t("wheel.title"),
+    body: options.spinsLeft > 0 ? t("wheel.available") : t("wheel.exhausted"),
     content: {
       height: 318,
       draw(root, top) {
@@ -370,19 +378,20 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
             .fillRoundedRect(x - quantity.width / 2 - 5, labelY - 10, quantity.width + 10, 20, 6);
           disc.add([backing, quantity]);
         });
-        result = scene.add.text(0, top + 298, options.spinsLeft > 0 ? "Призи · монети та життя" : "", {
+        result = scene.add.text(0, top + 298, options.spinsLeft > 0 ? t("wheel.prizes") : "", {
           fontFamily: UI_FONT, fontSize: 17, fontStyle: "bold", color: "#512d26", resolution: scene.cameras.main.zoom,
         }).setOrigin(0.5);
+        fitText(result, 282, 12);
         root.add([disc, scene.add.image(0, y - 136, MENU_ATLAS, "wheel_pointer").setScale(0.5), result]);
       },
     },
     actions: [
-      { label: "Обертати", primary: true, disabled: options.spinsLeft === 0, staysOpen: true, run: () => {
+      { label: t("wheel.spin"), primary: true, disabled: options.spinsLeft === 0, staysOpen: true, run: () => {
         const spin = options.spin();
         popup.disableAction(0);
-        popup.setBody("Сьогодні обертань більше немає");
+        popup.setBody(t("wheel.exhausted"));
         if (!spin) {
-          result.setText("Обертання недоступне");
+          result.setText(t("wheel.unavailable"));
           return;
         }
         const angle = -360 * spin.index / options.prizes.length;
@@ -390,9 +399,9 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
         const finish = () => {
           tween = undefined;
           options.finish();
-          const award = prize.coins ? `+${prize.coins} монет` :
-            spin.livesAdded ? `+${spin.livesAdded} життя` : "Життя вже повні";
-          result.setText(`Виграш · ${award}`);
+          const award = prize.coins ? `+${coinAmount(prize.coins)}` :
+            spin.livesAdded ? `+${plural("amount.lives", spin.livesAdded)}` : t("wheel.livesFull");
+          fitText(result.setText(t("wheel.award", { award })), 282, 12);
           audio.play("wheel_prize");
           if (spin.livesAdded > 0) scene.time.delayedCall(SFX_DURATION.wheel_prize, () => audio.play("life_refilled"));
         };
@@ -400,7 +409,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           disc.setAngle(angle);
           finish();
         } else {
-          result.setText("Колесо обертається…");
+          result.setText(t("wheel.spinning"));
           const sectorAngle = 360 / options.prizes.length;
           let sector = 0;
           let lastTick = -Infinity;
@@ -419,7 +428,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           });
         }
       } },
-      { label: "Закрити", run: options.close, tone: "negative" },
+      { label: t("action.close"), run: options.close, tone: "negative" },
     ],
   });
   popup.cleanup.push(() => {

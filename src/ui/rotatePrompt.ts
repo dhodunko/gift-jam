@@ -1,3 +1,4 @@
+import { onLocaleChange, SYSTEM_FONT, t } from "../i18n";
 export function showRotatePrompt(): HTMLElement {
   const overlay = document.createElement("div");
   overlay.setAttribute("role", "status");
@@ -13,7 +14,7 @@ export function showRotatePrompt(): HTMLElement {
     background: "#152534",
     color: "#fff3db",
     textAlign: "center",
-    font: "bold 22px Arial, sans-serif",
+    font: `bold 22px ${SYSTEM_FONT}`,
     touchAction: "none",
   });
 
@@ -31,7 +32,15 @@ export function showRotatePrompt(): HTMLElement {
     fontSize: "24px",
   });
   const message = document.createElement("div");
-  message.textContent = "Поверніть телефон вертикально";
+  const update = () => { message.textContent = t("orientation.portrait"); };
+  update();
+  const unsubscribe = onLocaleChange(update);
+  const observer = new MutationObserver(() => {
+    if (overlay.isConnected) return;
+    unsubscribe();
+    observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true });
   overlay.append(icon, message);
   document.body.append(overlay);
   return overlay;

@@ -1,3 +1,5 @@
+import { coinAmount, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { SFX_DURATION } from "./audio/ids";
@@ -120,7 +122,7 @@ export class GameScene extends Phaser.Scene {
     addWorkshopBackdrop(this);
     const density = Math.ceil(this.cameras.main.zoom);
     this.add.image(11, 62, gameTrimTexture(this, "header")).setOrigin(0).setScale(1 / density);
-    label(this, 67, 91, `Рівень ${id}`, 19, WORKSHOP_INK);
+    fitText(label(this, 67, 91, t("game.level", { level: id }), 19, WORKSHOP_INK), 94, 13);
     const timerSlot = this.add.image(112, 67, gameTrimTexture(this, "timer")).setOrigin(0).setScale(1 / density);
     const timerTrack = this.add.rectangle(124, 104, 72, 2, 0xcd9c6c).setOrigin(0).setVisible(level.timeLimit > 0);
     const timerFill = this.add.rectangle(124, 104, 72, 2, 0x8f2835).setOrigin(0).setVisible(level.timeLimit > 0);
@@ -157,7 +159,7 @@ export class GameScene extends Phaser.Scene {
     if (attempt.timed) {
       const stock = save.timeStock;
       attempt.timeButton = workshopButton(this, 252, 774, 170, 46,
-        stock ? `+30 с · Запас ${stock}` : `+30 с · ${TIME_COST} монет`, {
+        stock ? t("game.time.stock", { stock }) : t("game.time.cost", { cost: coinAmount(TIME_COST) }), {
           fontSize: 17, run: () => this.buyTime(attempt),
         });
     }
@@ -167,7 +169,7 @@ export class GameScene extends Phaser.Scene {
     this.renderState(attempt, initial);
     if (id === 1 && initial.moves === 0 && initial.status === GameStatus.Playing) {
       const firstGift = initial.gifts.reduce((rightmost, gift) => gift.x > rightmost.x ? gift : rightmost);
-      attempt.tutorial = ports.ui.showTutorial(this, "Потягни подарунок праворуч → до конвеєра із зіркою.",
+      attempt.tutorial = ports.ui.showTutorial(this, t("game.tutorial"),
         () => board.tutorialAnchor(firstGift));
     }
 
@@ -693,7 +695,7 @@ export class GameScene extends Phaser.Scene {
         attempt.balance.setText(String(meta.state().coins));
       }
       else {
-        attempt.feedback.setText("Недостатньо монет");
+        attempt.feedback.setText(t("shop.insufficient"));
         audio.play("insufficient_coins");
         attempt.feedbackTimer?.remove(false);
         attempt.feedbackTimer = this.time.delayedCall(2200, () => { attempt.feedback.setText(""); });
@@ -703,7 +705,9 @@ export class GameScene extends Phaser.Scene {
 
   private grantTime(attempt: Attempt, seconds: number): void {
     attempt.timeUsed = true;
-    attempt.timeButton?.disableInteractive().setText("+30 с · Використано");
+    if (attempt.timeButton) {
+      fitText(attempt.timeButton.disableInteractive().setText(t("game.time.used")), 150, 12);
+    }
     attempt.game.addTime(seconds);
     audio.play("time_extended");
   }

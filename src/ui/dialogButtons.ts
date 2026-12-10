@@ -1,3 +1,5 @@
+import { SYSTEM_FONT, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import type Phaser from "phaser";
 
 const ATLAS = "dialog";
@@ -51,7 +53,7 @@ function videoIcon(scene: Phaser.Scene) {
 export function createDialogButton(
   scene: Phaser.Scene, root: Phaser.GameObjects.Container, width: number, index: number,
   action: { label: string; tone?: DialogButtonTone; primary?: boolean; checked?: boolean; video?: boolean },
-  layout: "row" | "close" | "standard" | "switch" = "standard",
+  layout: "row" | "close" | "standard" | "switch" | "choice" = "standard",
 ) {
   const toggle = layout === "switch";
   const atlas = scene.textures.exists(ATLAS) ? scene.textures.get(ATLAS) : undefined;
@@ -62,12 +64,13 @@ export function createDialogButton(
   const video = layout === "standard" && action.video ? videoIcon(scene) : undefined;
   const videoSpace = video ? VIDEO_WIDTH + VIDEO_GAP : 0;
   const leftAligned = layout === "row" || toggle;
+  const textWidth = layout === "close" ? width : width - (layout === "row" ? 128 : toggle ? 106 : hasCorner ? 44 : 28);
   const label = scene.add.text(0, 0, action.label, {
-    fontFamily: "Arial, sans-serif", fontSize: layout === "row" ? 16 : layout === "close" ? 26 : 17, fontStyle: "bold",
+    fontFamily: SYSTEM_FONT, fontSize: layout === "row" || layout === "choice" ? 16 : layout === "close" ? 26 : 17, fontStyle: "bold",
     color: neutral ? "#422835" : "#FFF4DB",
     align: leftAligned ? "left" : "center", resolution: Math.max(2, scene.cameras.main.zoom), lineSpacing: 3,
-    wordWrap: { width: layout === "close" ? width : width - (layout === "row" ? 128 : toggle ? 106 : hasCorner ? 44 : 28) - videoSpace, useAdvancedWrap: true },
   }).setOrigin(leftAligned ? 0 : 0.5, 0.5);
+  fitText(label, textWidth - videoSpace, 12);
   const height = Math.max(layout === "close" ? 44 : toggle ? 52 : MIN_HEIGHT,
     Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY), label.height + (layout === "close" ? 4 : 16));
   const hit = scene.add.zone(0, 0, width, height).setScrollFactor(0);
@@ -84,7 +87,7 @@ export function createDialogButton(
   if (art) root.add(art);
   root.add(graphics);
   const state = toggle ? scene.add.text(0, 0, "", {
-    fontFamily: "Arial, sans-serif", fontSize: 14, fontStyle: "bold", color: "#fff4db",
+    fontFamily: SYSTEM_FONT, fontSize: 14, fontStyle: "bold", color: "#fff4db",
     resolution: Math.max(2, scene.cameras.main.zoom),
   }).setOrigin(0.5) : undefined;
   if (state) root.add(state);
@@ -116,7 +119,8 @@ export function createDialogButton(
         const track = left + width - 84;
         graphics.fillStyle(action.checked ? 0x245b46 : 0x675450).fillRoundedRect(track, hit.y - 14, 68, 28, 14);
         graphics.fillStyle(0xfff4db).fillCircle(track + (action.checked ? 54 : 14), hit.y, 10);
-        state.setPosition(track + (action.checked ? 23 : 45), hit.y).setText(action.checked ? "Так" : "Ні");
+        state.setPosition(track + (action.checked ? 23 : 45), hit.y).setText(t(action.checked ? "common.yes" : "common.no"));
+        fitText(state.setFontSize(14), 36, 11);
       }
       if (active && focused) {
         graphics.lineStyle(2, neutral ? 0x946026 : 0xffd882)

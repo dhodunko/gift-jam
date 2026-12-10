@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createMeta, type SaveStore } from "../meta";
+import { SAVE_KEY } from "../meta/storage";
+import { detectLocale, getLocale, initLocale, LANGUAGES, onLocaleChange, plural, setLocale, t } from ".";
+import uk from "./locales/uk.json";
+
+const catalogs = import.meta.glob<Record<string, string>>("./locales/*.json", { eager: true, import: "default" });
+const placeholders = (value: string) => [...new Set(value.match(/\{\w+\}/g))].sort();
+
+afterEach(async () => { await initLocale(null, [], () => {}); });
+
+describe("localization", () => {
+  it("ships only the supported catalogs with identical keys and placeholder names", () => {
+    expect(Object.keys(catalogs).sort()).toEqual(Object.keys(LANGUAGES).map(locale => `./locales/${locale}.json`).sort());
+    const keys = Object.keys(uk).sort();
+    for (const [file, catalog] of Object.entries(catalogs)) {
+      expect(Object.keys(catalog).sort(), file).toEqual(keys);
+      for (const [key, source] of Object.entries(uk)) {
+        expect(catalog[key].trim(), `${file} ${key}`).not.toBe("");
+        expect(placeholders(catalog[key]), `${file} ${key}`).toEqual(placeholders(source));
+      }
+    }
+  });
+
+  it.each([
+    [["uk-UA"], "uk"],
+    [["ru-RU"], "en"],
+    [["ru-RU", "uk"], "uk"],
+    [["pt-BR"], "pt"],
+    [["tr-TR"], "tr"],
+    [["ja-JP", "xx"], "en"],
+    [["de-AT", "uk-UA"], "de"],
+    [[], "en"],
+  ])("detects %j as %s", (languages, locale) => {
+    expect(detectLocale(languages)).toBe(locale);
+  });
+
+  it("loads the saved locale, interpolates copy and emits only on actual changes", async () => {
+    const save = vi.fn();
+    const changed = vi.fn();
+    const unsubscribe = onLocaleChange(changed);
+    try {
+      await initLocale("tr", ["uk-UA"], save);
+      expect(t("game.level", { level: 7 })).toBe("Seviye 7");
+      expect(t("missing.key")).toBe("missing.key");
+      expect(changed).toHaveBeenLastCalledWith("tr");
+      expect(save).not.toHaveBeenCalled();
+      expect(await setLocale("ru")).toBe(false);
+      await setLocale("tr");
+      expect(save).toHaveBeenLastCalledWith("tr");
+      expect(changed).toHaveBeenCalledTimes(1);
+      await setLocale("uk");
+      expect(t("map.page", { page: 1, total: 4 })).toBe("Сторінка 1 / 4");
+      expect(changed).toHaveBeenLastCalledWith("uk");
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("keeps the latest choice when an earlier lazy import finishes", async () => {
+    const slow = setLocale("nl");
+    const latest = setLocale("uk");
+    expect(await latest).toBe(true);
+    expect(await slow).toBe(false);
+    expect(getLocale()).toBe("uk");
+  });
+
+  it.each([
+    ["uk", [1, 2, 5, 11, 21], ["1 монета", "2 монети", "5 монет", "11 монет", "21 монета"]],
+    ["pl", [1, 2, 5, 12, 22], ["1 moneta", "2 monety", "5 monet", "12 monet", "22 monety"]],
+    ["en", [0, 1, 2], ["0 coins", "1 coin", "2 coins"]],
+    ["tr", [1, 2], ["1 jeton", "2 jeton"]],
+    ["pt", [0, 1, 2], ["0 moeda", "1 moeda", "2 moedas"]],
+  ])("formats %s plural categories", async (locale, counts, expected) => {
+    await setLocale(locale);
+    expect(counts.map(count => plural("amount.coins", count))).toEqual(expected);
+  });
+
+  it("migrates legacy settings and persists the choice alongside other preferences", async () => {
+    const records = new Map([[SAVE_KEY, JSON.stringify({
+      version: 1, coins: 810, earnedDecorationPoints: 0, settings: { music: false, sfx: true },
+    })]]);
+    const store: SaveStore = {
+      getItem: key => records.get(key) ?? null,
+      setItem: (key, value) => { records.set(key, value); },
+    };
+    const meta = createMeta(store);
+    expect(JSON.parse(records.get(SAVE_KEY)!).settings.locale).toBeNull();
+    await initLocale(meta.state().settings.locale, ["ru-RU", "pt-BR"], locale => meta.setLocale(locale));
+    expect(getLocale()).toBe("pt");
+    expect(meta.state().settings.locale).toBeNull();
+    await setLocale("fr");
+    meta.setSettings(false, false, true);
+    const reloaded = createMeta(store).state();
+    expect(reloaded.coins).toBe(810);
+    expect(reloaded.settings).toEqual({ locale: "fr", music: false, sfx: false, reduceMotion: true });
+    await initLocale(reloaded.settings.locale, ["uk-UA"], () => {});
+    expect(getLocale()).toBe("fr");
+  });
+});

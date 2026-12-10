@@ -1,3 +1,5 @@
+import { coinAmount, t } from "../i18n";
+import { fitText } from "../i18n/fitText";
 import type Phaser from "phaser";
 import { HEIGHT, WIDTH } from "./geometry";
 import type { Popup, PopupFunctions } from "./ports";
@@ -13,7 +15,7 @@ function panel(s: Phaser.Scene, title: string, detail: string, actions: Action[]
   shell.fillStyle(0x293a43).fillRoundedRect(23, top, WIDTH - 46, 190 + actions.length * 58, 22);
   shell.lineStyle(2, 0xe9c184, 0.9).strokeRoundedRect(23, top, WIDTH - 46, 190 + actions.length * 58, 22);
   const shield = s.add.zone(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT).setInteractive();
-  const headline = label(s, WIDTH / 2, top + 41, title, 24);
+  const headline = fitText(label(s, WIDTH / 2, top + 41, title, 24), 294, 16);
   const description = label(s, WIDTH / 2, top + 87, detail, 16).setWordWrapWidth(294);
   let closed = false;
   const buttons = actions.map(({ caption, run, keepOpen }, index) =>
@@ -37,68 +39,68 @@ function panel(s: Phaser.Scene, title: string, detail: string, actions: Action[]
 }
 
 export const fixturePopups: PopupFunctions = {
-  showWin: (s, coins, canDouble, next, double) => panel(s, "Усі подарунки доставлено!", `Нагорода · ${coins} монет`, [
-    { caption: "Далі", run: next },
-    ...(canDouble ? [{ caption: "Подвоїти нагороду", run: double }] : []),
+  showWin: (s, coins, canDouble, next, double) => panel(s, t("fixture.win"), t("fixture.reward", { coins: coinAmount(coins) }), [
+    { caption: t("action.next"), run: next },
+    ...(canDouble ? [{ caption: t("win.double"), run: double }] : []),
   ]),
-  showLose: (s, canReward, retry, reward, exit, stock) => panel(s, "Час вичерпано", "Ельфи ще чекають на подарунки", [
-    { caption: "Спробувати ще", run: retry },
-    ...(stock ? [{ caption: "+30 с із запасу", run: stock }] : canReward ? [{ caption: "+30 с за рекламу", run: reward }] : []),
-    { caption: "До меню", run: exit },
+  showLose: (s, canReward, retry, reward, exit, stock) => panel(s, t("loss.title"), t("fixture.loss"), [
+    { caption: t("action.retry"), run: retry },
+    ...(stock ? [{ caption: t("time.stock"), run: stock }] : canReward ? [{ caption: t("time.ad"), run: reward }] : []),
+    { caption: t("action.menu"), run: exit },
   ]),
-  showPause: (s, resume, restart, menu) => panel(s, "Пауза", "Майстерня зачекає", [
-    { caption: "Продовжити", run: resume }, { caption: "Почати знову", run: restart }, { caption: "До меню", run: menu },
+  showPause: (s, resume, restart, menu) => panel(s, t("pause.title"), t("fixture.pause"), [
+    { caption: t("action.resume"), run: resume }, { caption: t("fixture.restart"), run: restart }, { caption: t("action.menu"), run: menu },
   ]),
   showSettings(s, music, sfx, change, back) {
     let popup: Popup;
     const draw = () => {
       popup?.close();
-      popup = panel(s, "Налаштування", "Звук майстерні", [
-        { caption: `Музика · ${music ? "увімк." : "вимк."}`, keepOpen: true, run: () => {
+      popup = panel(s, t("settings.title"), t("fixture.sound"), [
+        { caption: `${t("settings.music")} · ${t(music ? "common.yes" : "common.no")}`, keepOpen: true, run: () => {
           music = !music;
           change(music, sfx);
           draw();
         } },
-        { caption: `Ефекти · ${sfx ? "увімк." : "вимк."}`, keepOpen: true, run: () => {
+        { caption: `${t("fixture.effects")} · ${t(sfx ? "common.yes" : "common.no")}`, keepOpen: true, run: () => {
           sfx = !sfx;
           change(music, sfx);
           draw();
         } },
-        { caption: "Назад", run: back },
+        { caption: t("action.back"), run: back },
       ]);
     };
     draw();
     return { close: () => popup.close() };
   },
-  showShop: (s, coins, items, owned, select, back) => panel(s, "Крамниця", `Баланс · ${coins} монет`, [
+  showShop: (s, coins, items, owned, select, back) => panel(s, t("shop.legacyTitle"), t("shop.balance", { coins: coinAmount(coins) }), [
     ...items.map(item => ({
       caption: item.label + (owned.includes(item.id) ? "  ✓" : item.coins ? `  +${item.coins}` : ""),
       run: owned.includes(item.id) ? undefined : () => select(item.id),
     })),
-    { caption: "Назад", run: back },
+    { caption: t("action.back"), run: back },
   ]),
   showPurchaseConfirm: (s, offer, accept, cancel) =>
-    panel(s, "Підтвердити покупку?", `${offer}\nСимуляція — кошти не списуються`, [
-      { caption: "Підтвердити", run: accept }, { caption: "Скасувати", run: cancel },
+    panel(s, t("purchase.title"), t("purchase.mock", { label: offer }), [
+      { caption: t("action.confirm"), run: accept }, { caption: t("action.cancel"), run: cancel },
     ]),
   showTimePurchase: (s, coins, price, accept, cancel) =>
-    panel(s, "Додати 30 секунд?", `Баланс · ${coins} монет`, [
-      { caption: `Додати за ${price} монет`, run: accept }, { caption: "Скасувати", run: cancel },
+    panel(s, t("time.purchase"), t("shop.balance", { coins: coinAmount(coins) }), [
+      { caption: t("time.buy", { price: coinAmount(price) }), run: accept }, { caption: t("action.cancel"), run: cancel },
     ]),
-  showAdConfirm: (s, placement, accept, cancel) => panel(s, "Переглянути рекламу?", ({
-    time: "Додаткові 30 секунд за повний перегляд",
-    double: "Подвоєння нагороди за повний перегляд",
-    interstitial: "Коротка перерва перед наступним рівнем",
+  showAdConfirm: (s, placement, accept, cancel) => panel(s, t("ad.title"), ({
+    time: t("fixture.adTime"),
+    double: t("fixture.adDouble"),
+    interstitial: t("fixture.adBreak"),
   })[placement] ?? "", [
-    { caption: "Переглянути", run: accept }, { caption: "Пропустити", run: cancel },
+    { caption: t("action.watch"), run: accept }, { caption: t("action.skip"), run: cancel },
   ]),
   showFakeAd(s, done) {
     let seconds = 3;
     let popup: Popup;
     const draw = () => {
       popup?.close();
-      popup = panel(s, "Рекламна пауза", `Залишилося: ${seconds} с`, [
-        { caption: "Закрити раніше", run: () => finish(false) },
+      popup = panel(s, t("fixture.adPause"), t("fixture.adRemaining", { seconds: t("amount.seconds", { count: seconds }) }), [
+        { caption: t("ad.earlyClose"), run: () => finish(false) },
       ]);
     };
     const timer = s.time.addEvent({ delay: 1000, repeat: 2, callback: () => {
@@ -121,8 +123,8 @@ export const fixturePopups: PopupFunctions = {
     const text = label(s, WIDTH / 2, 168, hint, 16).setWordWrapWidth(325);
     return { close: () => text.destroy() };
   },
-  showComingSoon: (s, back) => panel(s, "Сезони Санти", "Вже зовсім скоро", [{ caption: "Назад", run: back }]),
-  showFinal: (s, stars, menu) => panel(s, "Майстерня врятована!", `Зібрано зірок · ${stars} / 30`, [
-    { caption: "До меню", run: menu },
+  showComingSoon: (s, back) => panel(s, t("seasons.title"), t("seasons.body"), [{ caption: t("action.back"), run: back }]),
+  showFinal: (s, stars, menu) => panel(s, t("fixture.final"), t("fixture.finalStars", { stars }), [
+    { caption: t("action.menu"), run: menu },
   ]),
 };

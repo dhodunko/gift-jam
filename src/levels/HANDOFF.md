@@ -23,7 +23,7 @@ its own optimal route and timer.
 Edit the authored layouts in `src/levels/generate.mjs` and run
 `node src/levels/generate.mjs` with the project dependencies installed. The
 generator solves and replays each mode before writing `levels/level-01.json` through `levels/level-30.json`,
-which the runtime loads directly. It also writes the per-level stats in
+which the runtime loads directly. The generator reads Ukrainian level names from the i18n catalog. It also writes the per-level stats in
 `src/levels/DENSITY.md`. The ID 0 contract fixture is `levels/example.json`.
 
 The campaign gate checks board geometry, difficulty, timers and all 34

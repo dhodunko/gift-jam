@@ -1,3 +1,4 @@
+import { isLocale, type Locale } from "../i18n";
 import type { SaveData } from "../shared/types";
 import economy from "./economy.json";
 import menu from "./menu.json";
@@ -14,7 +15,7 @@ export interface MetaSaveData extends SaveData {
   placedDecorationStage: number;
   gameCompleted: boolean;
   timeStock: number;
-  settings: SaveData["settings"] & { reduceMotion: boolean };
+  settings: SaveData["settings"] & { reduceMotion: boolean; locale: Locale | null };
   profile: { name: string; avatarIndex: number };
   wheel: { day: number | null; spinsUsed: number };
   dailyReward: { lastClaimDay: number | null; day: number };
@@ -158,6 +159,7 @@ export function normalizeSave(data: Record<string, unknown>): MetaSaveData {
     settings: {
       music: typeof settings.music === "boolean" ? settings.music : economy.initial.music,
       sfx: typeof settings.sfx === "boolean" ? settings.sfx : economy.initial.sfx,
+      locale: isLocale(settings.locale) ? settings.locale : null,
       reduceMotion: typeof settings.reduceMotion === "boolean" ? settings.reduceMotion : economy.initial.reduceMotion,
     },
     firstClearRewarded,
