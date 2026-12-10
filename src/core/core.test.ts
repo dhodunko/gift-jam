@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+import { Axis, GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
+import type { ExitDef, GameState, GiftDef, LevelData, MoveResult } from "../shared/types";
+import { createGame, solve } from "./index";
+
+const { Red, Blue, Green, Gold } = GiftColor;
+
+function gift(id = 1, overrides: Partial<GiftDef> = {}): GiftDef {
+  return { id, color: Red, x: 0, y: 0, w: 1, h: 1, ...overrides };
+}
+
+function exit(overrides: Partial<ExitDef> = {}): ExitDef {
+  return { id: 7, color: Red, side: Side.Right, offset: 0, width: 1, ...overrides };
+}
+
+function level(overrides: Partial<LevelData> = {}): LevelData {
+  return { id: 1, name: "Core fixture", grid: ["...."], gifts: [gift()], exits: [exit()], timeLimit: 0, ...overrides };
+}
+
+const right = { giftId: 1, dx: 1, dy: 0 };
+const left = { giftId: 1, dx: -1, dy: 0 };
+const down = { giftId: 1, dx: 0, dy: 1 };
+
+describe("sliding and exits", () => {
+  it("slides the full footprint up to a gift and ignores its own overlapping cells", () => {
+    const game = createGame(level({
+      grid: [".......", "......."],
+      gifts: [gift(1, { w: 2, h: 2 }), gift(2, { x: 5, y: 1 })],
+    }));
+    expect(game.apply(right)).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 3, y: 0 }, exitId: -1, blocked: false });
+    expect(game.apply(right)).toMatchObject({ from: { x: 3, y: 0 }, to: { x: 3, y: 0 }, blocked: true, spawned: [] });
+    expect(game.state().moves).toBe(1);
+  });
+
+  it("accepts only unit commands allowed by the gift axis", () => {
+    const game = createGame(level({ grid: ["....", "...."], gifts: [gift(1, { axis: Axis.Horizontal })] }));
+    for (const move of [down, { ...right, dx: 2 }, { ...right, dx: 0 }, { ...right, dy: 1 }, { ...right, dx: NaN }]) {
+      expect(game.apply(move)).toMatchObject({ blocked: true, exitId: -1 });
+    }
+    expect(game.apply({ ...right, giftId: 99 })).toEqual({
+      giftId: 99, from: { x: -1, y: -1 }, to: { x: -1, y: -1 }, exitId: -1, blocked: true, spawned: [],
+    });
+    expect(game.apply(right).exitId).toBe(7);
+  });
+
+  it.each([
+    ["foreign", exit({ color: Blue, width: 2 })],
+    ["partial", exit({ offset: 1, width: 2 })],
+    ["narrow", exit()],
+  ])("stops at a %s exit", (_name, conveyor) => {
+    const game = createGame(level({ grid: ["....", "....", "...."], gifts: [gift(1, { h: 2 })], exits: [conveyor] }));
+    expect(game.apply(right)).toMatchObject({ to: { x: 3, y: 0 }, exitId: -1, blocked: false });
+    expect(game.apply(right).blocked).toBe(true);
+  });
+
+  it("uses gift height on a side exit and delivers a flush gift immediately", () => {
+    const game = createGame(level({
+      grid: ["....", "....", "...."], gifts: [gift(1, { x: 1, y: 1, w: 3, h: 2 })],
+      exits: [exit({ offset: 1, width: 2 })],
+    }));
+    expect(game.apply(right)).toMatchObject({ from: { x: 1, y: 1 }, to: { x: 1, y: 1 }, exitId: 7, blocked: false });
+    expect(game.state()).toMatchObject({ status: GameStatus.Won, moves: 1 });
+  });
+
+  it("uses gift width on a bottom exit and keeps the last legal anchor", () => {
+    const game = createGame(level({
+      grid: ["....", "....", "....", "...."], gifts: [gift(1, { x: 1, w: 2, h: 3, axis: Axis.Vertical })],
+      exits: [exit({ side: Side.Bottom, offset: 1, width: 2 })],
+    }));
+    expect(game.apply(right).blocked).toBe(true);
+    expect(game.apply(down)).toMatchObject({ to: { x: 1, y: 1 }, exitId: 7, blocked: false });
+  });
+
+  it.each(["#", " "])("stops at an interior %s before a nearer exit island", tile => {
+    const game = createGame(level({ grid: [`..${tile}..`] }));
+    expect(game.apply(right)).toMatchObject({ to: { x: 1, y: 0 }, exitId: -1 });
+    expect(game.apply(right).blocked).toBe(true);
+  });
+
+  it("finds aligned inset faces through spaces and missing cells", () => {
+    const game = createGame(level({ grid: ["....", "..  ", ".."], gifts: [gift(1, { y: 1, h: 2 })],
+      exits: [exit({ offset: 1, width: 2 })],
+    }));
+    expect(game.apply(right)).toMatchObject({ to: { x: 1, y: 1 }, exitId: 7 });
+  });
+
+  it.each([["misaligned faces", ["..", "..."]], ["a wall in front", ["..#", ".."]], ["an empty lane", ["..", "  "]]])(
+    "rejects a conveyor with %s even for a one-lane gift", (_name, grid) => {
+      const game = createGame(level({ grid, exits: [exit({ width: 2 })] }));
+      expect(game.apply(right)).toMatchObject({ to: { x: 1, y: 0 }, exitId: -1 });
+    },
+  );
+
+  it("scans from the top and left across outside spaces", () => {
+    const game = createGame(level({ grid: ["", " ..", " .."], gifts: [gift(1, { x: 2, y: 2 })],
+      exits: [exit({ side: Side.Left, offset: 2 }), exit({ id: 8, side: Side.Top, offset: 2 })],
+    }));
+    expect(game.apply({ ...down, dy: -1 })).toMatchObject({ to: { x: 2, y: 1 }, exitId: 8 });
+    const leftGame = createGame(level({ grid: ["", " ..", " .."], gifts: [gift(1, { x: 2, y: 2 })],
+      exits: [exit({ side: Side.Left, offset: 2 })],
+    }));
+    expect(leftGame.apply(left)).toMatchObject({ to: { x: 1, y: 2 }, exitId: 7 });
+  });
+});
+
+describe("goals and spawn queue", () => {
+  it("counts initial and queued gifts, waiting for the head before spawning in order", () => {
+    const game = createGame(level({
+      grid: ["....", "....", "...."], gifts: [gift(), gift(2, { y: 1, color: Blue })], exits: [],
+      spawns: [{ gift: gift(3, { color: Green }) }, { gift: gift(4, { y: 2, color: Gold }) }, { gift: gift(5, { y: 2 }) }],
+    }));
+    expect(game.state().remaining).toEqual([2, 1, 1, 1, 0]);
+    expect(game.apply({ ...right, giftId: 2 }).spawned).toEqual([]);
+    expect(game.apply(left).spawned).toEqual([]);
+    expect(game.apply(right).spawned.map(item => item.id)).toEqual([3, 4]);
+    expect(game.apply({ ...right, giftId: 4 }).spawned.map(item => item.id)).toEqual([5]);
+    expect(game.state().gifts.map(item => item.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("floors untracked colours at zero and wins with surplus gifts still on the board", () => {
+    const game = createGame(level({
+      grid: ["....", "....", "...."], gifts: [gift(), gift(2, { y: 1, color: Blue }), gift(3, { y: 2 })],
+      exits: [exit(), exit({ id: 8, offset: 1, color: Blue })], goals: [{ color: Red, count: 1 }],
+      spawns: [{ gift: gift(4) }],
+    }));
+    expect(game.apply({ ...right, giftId: 2 }).exitId).toBe(8);
+    expect(game.state()).toMatchObject({ remaining: [1, 0, 0, 0, 0], status: GameStatus.Playing });
+    expect(game.apply(right)).toMatchObject({ exitId: 7, spawned: [] });
+    expect(game.state()).toMatchObject({ remaining: [0, 0, 0, 0, 0], status: GameStatus.Won });
+    expect(game.state().gifts.filter(item => !item.delivered).map(item => item.id)).toEqual([3]);
+  });
+});
+
+describe("events and timer", () => {
+  it("emits bumps and orders delivery, state and win before ignoring terminal commands", () => {
+    const game = createGame(level({ timeLimit: 5 }));
+    const events: GameEvent[] = [];
+    for (const event of [GameEvent.MoveApplied, GameEvent.Delivered, GameEvent.StateChanged, GameEvent.LevelWon, GameEvent.LevelLost]) {
+      game.on(event, () => events.push(event));
+    }
+    game.apply(left);
+    expect(events).toEqual([GameEvent.MoveApplied]);
+    game.apply(right);
+    expect(events).toEqual([GameEvent.MoveApplied, GameEvent.MoveApplied, GameEvent.Delivered, GameEvent.StateChanged, GameEvent.LevelWon]);
+    expect(game.apply(left)).toMatchObject({ blocked: true, exitId: -1, spawned: [] });
+    expect(game.apply(right).blocked).toBe(true);
+    game.tick(99);
+    game.addTime(30);
+    expect(events).toHaveLength(5);
+    expect(game.state()).toMatchObject({ status: GameStatus.Won, timeLeft: 5, moves: 1 });
+  });
+
+  it("isolates inputs, snapshots and each listener's payload", () => {
+    const input = level({ spawns: [{ gift: gift(2) }] });
+    const game = createGame(input);
+    input.grid[0] = "#";
+    input.gifts[0].x = 99;
+    input.exits[0].color = Blue;
+    input.spawns![0].gift.x = 99;
+
+    const initial = game.state();
+    const moveEvents: MoveResult[] = [];
+    const stateEvents: GameState[] = [];
+    game.on(GameEvent.MoveApplied, payload => {
+      const result = payload as MoveResult;
+      result.from.x = 99;
+      result.to.x = 99;
+      if (result.spawned.length) result.spawned[0].x = 99;
+    });
+    game.on(GameEvent.MoveApplied, payload => moveEvents.push(payload as MoveResult));
+    game.on(GameEvent.Delivered, payload => moveEvents.push(payload as MoveResult));
+    game.on(GameEvent.StateChanged, payload => {
+      const state = payload as GameState;
+      state.gifts[0].x = 99;
+      state.remaining[Red] = 99;
+    });
+    game.on(GameEvent.StateChanged, payload => stateEvents.push(payload as GameState));
+
+    const result = game.apply(right);
+    expect(result).toMatchObject({ from: { x: 0 }, to: { x: 3 }, spawned: [{ id: 2, x: 0 }] });
+    result.spawned[0].x = 99;
+    expect(moveEvents[0]).toEqual(moveEvents[1]);
+    expect(moveEvents[0].spawned[0].x).toBe(0);
+    game.apply({ ...right, giftId: 2 });
+    expect(stateEvents[0]).toMatchObject({ gifts: [{ x: 3 }, { x: 0, delivered: false }], remaining: [1, 0, 0, 0, 0] });
+    expect(initial.gifts).toMatchObject([{ x: 0, delivered: false }]);
+    const won = game.state();
+    won.gifts[0].x = 99;
+    won.remaining[0] = 99;
+    expect(game.state()).toMatchObject({ status: GameStatus.Won, gifts: [{ x: 3 }, { x: 3 }], remaining: [0, 0, 0, 0, 0] });
+  });
+
+  it("consumes valid time, loses once per expiry and revives with added time", () => {
+    const game = createGame(level({ timeLimit: 3 }));
+    const events: string[] = [];
+    game.on(GameEvent.MoveApplied, () => events.push("move"));
+    game.on(GameEvent.StateChanged, payload => events.push(`time ${(payload as GameState).timeLeft}`));
+    game.on(GameEvent.LevelLost, () => events.push("lost"));
+    for (const invalid of [0, -1, Infinity, -Infinity, NaN]) {
+      game.tick(invalid);
+      game.addTime(invalid);
+    }
+    game.addTime(1);
+    game.tick(0.5);
+    game.tick(9);
+    game.tick(1);
+    expect(game.state()).toMatchObject({ timeLeft: 0, status: GameStatus.Lost });
+    expect(game.apply(right).blocked).toBe(true);
+    expect(game.apply(right).blocked).toBe(true);
+    game.addTime(30);
+    expect(game.state()).toMatchObject({ timeLeft: 30, status: GameStatus.Playing });
+    expect(game.apply(right).exitId).toBe(7);
+    expect(events).toEqual(["time 4", "time 3.5", "time 0", "lost", "time 30", "move", "time 30"]);
+  });
+
+  it("ignores timer commands on untimed levels", () => {
+    const game = createGame(level());
+    const events: unknown[] = [];
+    game.on(GameEvent.StateChanged, payload => events.push(payload));
+    game.on(GameEvent.LevelLost, payload => events.push(payload));
+    game.tick(100);
+    game.addTime(30);
+    expect(game.state()).toMatchObject({ timeLeft: 0, status: GameStatus.Playing });
+    expect(events).toEqual([]);
+  });
+});
+
+describe("solver", () => {
+  it("finds a deterministic shortest replay with queued gifts and a bounded expansion budget", () => {
+    const input = level({ timeLimit: 1, solution: [down], spawns: [{ gift: gift(2) }] });
+    expect(solve(input, 0)).toBeNull();
+    expect(solve(input, 1)).toBeNull();
+    const path = solve(input, 2);
+    expect(path).toEqual([right, { ...right, giftId: 2 }]);
+    expect(solve(input, 100)).toEqual(path);
+    const game = createGame(input);
+    for (const move of path ?? []) expect(game.apply(move).blocked).toBe(false);
+    expect(game.state().status).toBe(GameStatus.Won);
+  });
+
+  it("breaks ties by ascending gift id and left before right", () => {
+    const input = level({ grid: ["....", "...."], gifts: [gift(4, { y: 1 }), gift(1)],
+      exits: [exit({ width: 2 }), exit({ id: 8, side: Side.Left, width: 2 })],
+    });
+    expect(solve(input, 20)).toEqual([left, { ...left, giftId: 4 }]);
+  });
+
+  it("handles an already-won start and exhausts an impossible board with cycles", () => {
+    const complete = level({ goals: [] });
+    expect(createGame(complete).state().status).toBe(GameStatus.Won);
+    expect(solve(complete, 0)).toEqual([]);
+    expect(solve(level({ exits: [exit({ color: Blue })] }), 100)).toBeNull();
+  });
+});
