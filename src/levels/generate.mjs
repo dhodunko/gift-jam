@@ -6,6 +6,16 @@ const [red, blue, green, gold, purple] = [0, 1, 2, 3, 4];
 const [top, right, bottom, left] = [0, 1, 2, 3];
 const [horizontal, vertical] = [1, 2];
 
+// Decision #46 scales the rounded timers from the previous balance pass.
+const timerMultipliers = [
+  { firstLevel: 6, multiplier: 0.80 },
+  { firstLevel: 25, multiplier: 0.78 },
+  { firstLevel: 26, multiplier: 0.76 },
+  { firstLevel: 27, multiplier: 0.74 },
+  { firstLevel: 28, multiplier: 0.72 },
+  { firstLevel: 29, multiplier: 0.70 },
+];
+
 // The first two cells describe the spine and the third attaches at one end.
 // A three-cell elbow has four distinct silhouettes, each with two spine descriptions.
 const leftSpineTop = [[0, 0], [0, 1], [1, 0]];
@@ -133,14 +143,22 @@ function makeGift([color, x, y, w = 1, h = 1, axis, footprint], id) {
   };
 }
 
+function campaignTimeLimit(id, moves) {
+  if (id === 1) return 0;
+  const originalTimeLimit = Math.max(id <= 3 ? 40 : 0, 9 * moves + 10);
+  const previousTimeLimit = Math.max(moves >= 3 ? 22 : 14, Math.round(originalTimeLimit * 0.65));
+  const band = timerMultipliers.findLast(({ firstLevel }) => id >= firstLevel);
+  if (!band) return previousTimeLimit;
+
+  const minimumTimeLimit = Math.max(12, Math.ceil(1.3 * moves + 4));
+  return Math.max(minimumTimeLimit, Math.round(previousTimeLimit * band.multiplier));
+}
+
 function solveLevel(level) {
   const label = `Level ${level.id}`;
   const solution = solve(level, 100_000);
   if (!solution) throw new Error(`${label} has no solution within the solver budget`);
-  const moves = solution.length;
-  const previousTimeLimit = Math.max(level.id <= 3 ? 40 : 0, 9 * moves + 10);
-  const minimumTimeLimit = moves >= 3 ? 22 : 14;
-  const timeLimit = level.id === 1 ? 0 : Math.max(minimumTimeLimit, Math.round(previousTimeLimit * 0.65));
+  const timeLimit = campaignTimeLimit(level.id, solution.length);
   const game = createGame({ ...level, timeLimit });
   for (const move of solution) {
     if (game.apply(move).blocked) throw new Error(`${label} has a blocked solution move`);
@@ -170,7 +188,8 @@ const report = [
   "Campaign boards have at least two rows and two columns and cannot be 2×2. Levels 1 and 3 use lighter fill.",
   "",
   "Decision #33 sets each countdown to 65% of its previous value, rounded to whole seconds.",
-  "The minimum is 22 s for routes of at least three moves and 14 s for shorter routes. Level 1 is untimed.",
+  "Decision #46 applies a second cut to levels 6–30, with a 12 s floor and at least 1.3 s per optimal move plus 4 s.",
+  "Levels 1–5 keep their previous timers. Level 1 is untimed and level 30 has the lowest seconds per optimal move.",
   "",
   "| Level | Board (W×H) | Starting gifts | Fill | Optimal moves | Timer in seconds |",
   "| ---: | :---: | ---: | ---: | ---: | ---: |",
