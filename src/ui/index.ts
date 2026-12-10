@@ -94,6 +94,7 @@ export function showSettings(
   };
   const popup = showModal(s, {
     title: t("settings.title"),
+    reduceMotion: () => reduceMotion ?? false,
     body: t("settings.language"),
     footer: t("common.build", { build: __BUILD__ }),
     actions: [

@@ -5,6 +5,7 @@ import { HEIGHT, WIDTH } from "../scenes/geometry";
 import { UI_FONT } from "../scenes/presentation";
 import { cameraScrollAtRest } from "../scenes/renderCamera";
 import { createDialogButton, dialogElf, type DialogButtonTone, type DialogElf } from "./dialogButtons";
+import { ScrollArea } from "./scroll";
 
 const INK = "#512d26";
 const PAPER = 0xfff3db;
@@ -40,6 +41,8 @@ interface ModalOptions {
   footer?: string;
   badge?: { text: string; icon?: "coin" | "star" };
   content?: { height: number; draw(root: Phaser.GameObjects.Container, top: number): void | (() => void) };
+  scrollContent?: boolean;
+  reduceMotion?: () => boolean;
   resultCue?: boolean;
   elf?: DialogElf;
   actions: Action[];
@@ -68,8 +71,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const scrim = scene.add.rectangle(0, 0, WIDTH, HEIGHT, 0x221614, 0.73).setScrollFactor(0).setInteractive();
   const panel = scene.add.graphics();
   root.add([scrim, panel]);
-  const catalog = options.close ? scene.add.container() : undefined;
-  if (catalog) root.add(catalog);
+  const catalog = scene.add.container();
+  root.add(catalog);
 
   // Phaser selects drag targets before dispatching pointerdown.
   const previousTopOnly = scene.input.topOnly;
@@ -80,7 +83,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const stopWheel = (_pointer: Phaser.Input.Pointer, _dx: number, _dy: number, _dz: number, event: Phaser.Types.Input.EventData) => {
     event.stopPropagation();
   };
-  for (const event of ["pointerdown", "pointerup", "pointermove"]) scrim.on(event, stop);
+  scrim.on("pointerdown", stop);
   scrim.on("wheel", stopWheel);
 
   let closed = false;
@@ -102,7 +105,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     if (modalRevision.get(scene) === revision) audio.play("modal_close");
   };
 
-  const titleWidth = innerWidth - (catalog ? 88 : 0);
+  const titleWidth = innerWidth - (options.close ? 88 : 0);
   const title = fitText(popupText(scene, options.title, titleWidth, 28, true), titleWidth, 20);
   const body = options.body ? popupText(scene, options.body, innerWidth, 17) : undefined;
   root.add(title);
@@ -140,44 +143,17 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
 
   const elf = options.elf && dialogElf(scene, options.elf);
   const minButtonHeight = Math.max(48, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY));
-  let scroll = 0;
-  let maxScroll = 0;
-  let viewportTop = 0;
+  let scroll: ScrollArea | undefined;
   let viewportHeight = 0;
-  let scrollThumb: Phaser.GameObjects.Graphics | undefined;
-  let swipe: { id: number; start: number; scroll: number; moved: boolean } | undefined;
-  const scrollTo = (value: number) => {
-    if (!catalog || maxScroll <= 0) return;
-    scroll = Phaser.Math.Clamp(value, 0, maxScroll);
-    catalog.y = viewportTop - scroll;
-    const thumbHeight = Math.max(16, viewportHeight ** 2 / (viewportHeight + maxScroll));
-    scrollThumb?.clear().fillStyle(0xc18045).fillRoundedRect(innerWidth / 2 + 5,
-      viewportTop + (viewportHeight - thumbHeight) * scroll / maxScroll, 4, thumbHeight, 2);
-  };
-  const startSwipe = (pointer: Phaser.Input.Pointer) => {
-    if (maxScroll && pointer.primaryDown) swipe = { id: pointer.id, start: pointer.y, scroll, moved: false };
-  };
-  const moveSwipe = (pointer: Phaser.Input.Pointer) => {
-    if (!swipe || swipe.id !== pointer.id || !pointer.primaryDown) return;
-    const delta = (swipe.start - pointer.y) / scene.cameras.main.zoomY;
-    if (!swipe.moved && Math.abs(delta) < 6) return;
-    swipe.moved = true;
-    scrollTo(swipe.scroll + delta);
-  };
-  const scrollWheel = (pointer: Phaser.Input.Pointer, dx: number, dy: number, dz: number,
-    event: Phaser.Types.Input.EventData) => {
-    stopWheel(pointer, dx, dy, dz, event);
-    scrollTo(scroll + dy);
-  };
   const actions = options.close ? [...options.actions, { label: "×", run: options.close, tone: "negative" as const }] : options.actions;
   const choiceWidth = (innerWidth - BUTTON_GAP) / 2;
   const buttons = actions.map((action, i) => {
-    const corner = !!catalog && i === options.actions.length;
-    const row = !!catalog && !corner;
+    const corner = !!options.close && i === options.actions.length;
+    const row = !!options.close && !corner;
     const detail = action.detail ? popupText(scene, action.detail, 108, 15, true).setColor("#fff4db").setOrigin(1, 0.5).setAlign("right") : undefined;
     const note = action.note ? popupText(scene, action.note, 108, 12).setColor("#fff4db").setOrigin(1, 0.5).setAlign("right") : undefined;
     const group = action.group ? popupText(scene, action.group, innerWidth, 16, true).setOrigin(0, 0.5) : undefined;
-    const parent = row ? catalog! : root;
+    const parent = corner ? root : catalog;
     const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX)) : action.choice ? choiceWidth : innerWidth;
     const toggle = action.checked !== undefined;
     const button = createDialogButton(scene, parent, buttonWidth, i, action,
@@ -187,35 +163,30 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     if (detail) parent.add(detail);
     if (note) parent.add(note);
 
-    let pressedBy: number | undefined;
     if (action.run && !action.disabled) {
       hit.setInteractive(new Phaser.Geom.Rectangle(0, 0, buttonWidth, buttonHeight), (bounds, x, y) => {
-        const localY = hit.y - buttonHeight / 2 + y - scroll;
-        return Phaser.Geom.Rectangle.Contains(bounds, x, y) && (!row || (localY >= 0 && localY < viewportHeight));
+        const localY = hit.y - buttonHeight / 2 + y - (scroll?.offset ?? 0);
+        return Phaser.Geom.Rectangle.Contains(bounds, x, y) && (corner || (localY >= 0 && localY < viewportHeight));
       });
       hit.input!.cursor = "pointer";
-      hit.on("pointerdown", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
-        stop(pointer, x, y, event);
-        if (!pointer.wasTouch && pointer.button !== 0) return;
-        if (row) startSwipe(pointer);
-        pressedBy = pointer.id;
-        focus(i);
-      });
-      hit.on("pointerup", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
-        stop(pointer, x, y, event);
-        if (pressedBy !== pointer.id) return;
-        pressedBy = undefined;
-        if ((!row || swipe?.id !== pointer.id || !swipe.moved) &&
-          !pointer.wasCanceled && (pointer.wasTouch || pointer.button === 0)) activate(i);
-      });
-      hit.on("pointerout", (pointer: Phaser.Input.Pointer) => {
-        if (pressedBy === pointer.id) pressedBy = undefined;
-      });
-      hit.on("pointermove", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
-        if (row) moveSwipe(pointer);
-        stop(pointer, x, y, event);
-      });
-      hit.on("wheel", row ? scrollWheel : stopWheel);
+      if (corner) {
+        let pressedBy: number | undefined;
+        hit.on("pointerdown", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
+          stop(pointer, x, y, event);
+          if (!pointer.wasTouch && pointer.button !== 0) return;
+          pressedBy = pointer.id;
+          focus(i);
+        });
+        hit.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+          if (pressedBy !== pointer.id || pointer.primaryDown) return;
+          pressedBy = undefined;
+          if (!pointer.wasCanceled) activate(i);
+        });
+        hit.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+          if (pressedBy === pointer.id) pressedBy = undefined;
+        });
+        hit.on("wheel", stopWheel);
+      }
     }
     return { action, ...button, detail, note, group, corner, row, toggle };
   });
@@ -253,8 +224,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       const shift = event.shiftKey ? -1 : 1;
       if (enabled.length) {
         const index = enabled[(enabled.indexOf(focused) + shift + enabled.length) % enabled.length];
-        const { row, hit, height: h } = buttons[index];
-        if (row) scrollTo(Phaser.Math.Clamp(scroll, hit.y + h / 2 - viewportHeight, hit.y - h / 2));
+        const { corner, hit, height: h } = buttons[index];
+        if (!corner) scroll?.reveal(hit.y - h / 2, hit.y + h / 2);
         focus(index);
       }
     } else if (event.key === "Enter" || event.key === " ") {
@@ -273,7 +244,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   if (footer) panelHeight += footer.height + 14;
   if (body) panelHeight += body.height + 16;
   if (badge) panelHeight += 56 + 16;
-  if (options.content) panelHeight += options.content.height + 16;
+  const contentHeight = options.content ? options.content.height + 16 : 0;
+  if (!options.scrollContent) panelHeight += contentHeight;
   if (elf) panelHeight += elf.displayHeight + 16;
   const rows = buttons.filter(button => !button.corner);
   const rowHeights: number[] = [];
@@ -286,8 +258,8 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     else rowHeights[i] = button.height + (button.group ? 28 : 0);
   });
   const listHeight = Math.max(0, rowHeights.reduce((total, height) => total + height + BUTTON_GAP, -BUTTON_GAP));
-  viewportHeight = catalog ? Math.min(listHeight, Math.max(2 * minButtonHeight, HEIGHT - panelHeight - 48)) : listHeight;
-  maxScroll = listHeight - viewportHeight;
+  const innerHeight = listHeight + (options.scrollContent ? contentHeight : 0);
+  viewportHeight = Math.min(innerHeight, Math.max(2 * minButtonHeight, HEIGHT - panelHeight - 48));
   panelHeight += viewportHeight;
 
   const left = -panelWidth / 2;
@@ -312,7 +284,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     badgeIcon?.setPosition(-badge.width / 2 - 9, y + 28);
     y += 56 + 16;
   }
-  if (options.content) {
+  if (options.content && !options.scrollContent) {
     const release = options.content.draw(root, y);
     if (release) cleanup.push(release);
     y += options.content.height + 16;
@@ -321,36 +293,12 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     root.add(elf.setY(y + elf.displayHeight / 2));
     y += elf.displayHeight + 16;
   }
-  viewportTop = y;
-  if (catalog) {
-    catalog.setY(viewportTop);
-    if (maxScroll > 0) {
-      const clip = scene.make.graphics({ x: root.x, y: root.y }, false).setScrollFactor(0);
-      clip.fillStyle(0xffffff).fillRect(-innerWidth / 2 - 2, y, innerWidth + 4, viewportHeight);
-      const mask = clip.createGeometryMask();
-      catalog.setMask(mask);
-      cleanup.push(() => {
-        catalog.clearMask(true);
-        clip.destroy();
-      });
-      const viewport = scene.add.zone(0, y + viewportHeight / 2, innerWidth, viewportHeight).setScrollFactor(0).setInteractive();
-      viewport.on("pointerdown", (pointer: Phaser.Input.Pointer, x: number, z: number, event: Phaser.Types.Input.EventData) => {
-        stop(pointer, x, z, event);
-        startSwipe(pointer);
-      });
-      viewport.on("pointermove", (pointer: Phaser.Input.Pointer, x: number, z: number, event: Phaser.Types.Input.EventData) => {
-        stop(pointer, x, z, event);
-        moveSwipe(pointer);
-      });
-      viewport.on("pointerup", stop);
-      viewport.on("wheel", scrollWheel);
-      root.addAt(viewport, root.getIndex(catalog));
-      scrollThumb = scene.add.graphics();
-      root.add(scrollThumb);
-      scrollTo(0);
-    }
-    y = 0;
+  const viewportTop = y;
+  if (options.scrollContent && options.content) {
+    const release = options.content.draw(catalog, 0);
+    if (release) cleanup.push(release);
   }
+  y = options.scrollContent ? contentHeight : 0;
   buttons.forEach((button, index) => {
     if (button.group) {
       button.group.setPosition(-innerWidth / 2, y + 12);
@@ -367,7 +315,17 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     paintButton(index);
     if (choiceColumn !== 1 || columns[index + 1] !== 2) y += rowHeight - (button.group ? 28 : 0) + BUTTON_GAP;
   });
-  if (footer) root.add(footer.setY(y + 4));
+  if (footer) root.add(footer.setY(viewportTop + viewportHeight + BUTTON_GAP + 4));
+  if (innerHeight > 0) {
+    scroll = new ScrollArea(scene, catalog, root, {
+      x: 0, y: viewportTop, width: innerWidth + 4, height: viewportHeight, contentHeight: innerHeight,
+      reduceMotion: options.reduceMotion, thumbGap: 3,
+    });
+    cleanup.push(scroll.destroy);
+    buttons.forEach(({ corner, hit }, index) => {
+      if (!corner && hit.input?.enabled) scroll?.bind(hit, () => activate(index), () => focus(index));
+    });
+  }
   if (!options.resultCue) audio.play("modal_open");
 
   return {

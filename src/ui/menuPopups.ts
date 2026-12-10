@@ -10,6 +10,7 @@ import { WIDTH, HEIGHT } from "../scenes/geometry";
 import { cameraScrollAtRest } from "../scenes/renderCamera";
 import { createDialogButton } from "./dialogButtons";
 import { UI_FONT } from "../scenes/presentation";
+import { ScrollArea } from "./scroll";
 
 export const MENU_ATLAS = "menu";
 const AVATARS = ["avatar_santa", "avatar_elf", "avatar_reindeer"];
@@ -20,9 +21,11 @@ export function avatarFrame(index: number): string {
 
 type Close = () => void;
 
-export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close): Popup {
+export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close, reduceMotion = false): Popup {
   return showModal(scene, {
     title: t("profile.title"),
+    scrollContent: true,
+    reduceMotion: () => reduceMotion,
     content: {
       height: 194,
       draw(root, top) {
@@ -87,37 +90,16 @@ export function showMenuShop(
   const status = line(root, -156, balance.y + balance.height + 6, message || t("shop.mock"), 14, 310);
   const top = status.y + status.height + 9;
   const viewportHeight = panelTop + panelHeight - 15 - top;
-  const viewport = scene.add.zone(0, top + viewportHeight / 2, listWidth, viewportHeight)
-    .setScrollFactor(0).setInteractive();
-  const thumb = scene.add.graphics();
-  root.add([viewport, thumb]);
-  const clip = scene.make.graphics({ x, y }, false).setScrollFactor(0)
-    .fillStyle(0xffffff).fillRect(-listWidth / 2, top, listWidth, viewportHeight);
-  catalog.setMask(clip.createGeometryMask());
-
   const previousTopOnly = scene.input.topOnly;
   scene.input.setTopOnly(true);
   const buttons: { paint: (focused: boolean) => void; run: Close; center?: number; height?: number }[] = [];
   let focused = 0;
-  let scroll = 0;
+  let scroll: ScrollArea;
+  const scrollButtons: { hit: Phaser.GameObjects.Zone; index: number }[] = [];
   let nextY = 6;
   let closed = false;
   let shine: Phaser.Tweens.Tween | undefined;
   let sparks: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
-  let gesture: { id: number; y: number; startScroll: number | undefined; index?: number; moved: boolean } | undefined;
-
-  function scrollTo(value: number) {
-    const maxScroll = Math.max(0, nextY - viewportHeight);
-    scroll = Phaser.Math.Clamp(value, 0, maxScroll);
-    catalog.y = y + top - scroll;
-    thumb.clear();
-    if (maxScroll > 0) {
-      const height = Math.max(24, viewportHeight ** 2 / nextY);
-      thumb.fillStyle(0xc18045).fillRoundedRect(listWidth / 2 + 3,
-        top + (viewportHeight - height) * scroll / maxScroll, 4, height, 2);
-    }
-  }
-
   function focus(index: number) {
     buttons[focused]?.paint(false);
     focused = index;
@@ -131,39 +113,6 @@ export function showMenuShop(
     audio.play("modal_close");
     close();
     run();
-  }
-
-  function bindPointer(hit: Phaser.GameObjects.Zone | Phaser.GameObjects.Rectangle, index?: number, scrollable = false) {
-    const drag = (pointer: Phaser.Input.Pointer) => {
-      if (gesture?.id !== pointer.id || !pointer.primaryDown) return;
-      const delta = (gesture.y - pointer.y) / camera.zoomY;
-      if (Math.abs(delta) >= 6) gesture.moved = true;
-      if (gesture.moved && gesture.startScroll !== undefined) scrollTo(gesture.startScroll + delta);
-    };
-    const stop = (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) =>
-      event.stopPropagation();
-    hit.on("pointerdown", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
-      stop(pointer, x, y, event);
-      if (!pointer.wasTouch && pointer.button !== 0) return;
-      gesture = { id: pointer.id, y: pointer.y, startScroll: scrollable ? scroll : undefined, index, moved: false };
-      if (index !== undefined) focus(index);
-    });
-    hit.on("pointermove", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
-      stop(pointer, x, y, event);
-      drag(pointer);
-    });
-    hit.on("pointerup", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
-      stop(pointer, x, y, event);
-      if (gesture?.id !== pointer.id) return;
-      const tapped = !gesture.moved && gesture.index === index && Math.abs(gesture.y - pointer.y) / camera.zoomY < 6;
-      gesture = undefined;
-      if (tapped && index !== undefined && !pointer.wasCanceled) activate(index);
-    });
-    hit.on("wheel", (_pointer: Phaser.Input.Pointer, _dx: number, dy: number, _dz: number,
-      event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      if (scrollable) scrollTo(scroll + dy / camera.zoomY);
-    });
   }
 
   const atlas = scene.textures.exists(MENU_ATLAS) ? scene.textures.get(MENU_ATLAS) : undefined;
@@ -229,7 +178,7 @@ export function showMenuShop(
         shine = scene.tweens.add({
           targets: glint, alpha: 0.85, duration: 850, yoyo: true, repeat: -1, repeatDelay: 1350, ease: "Sine.InOut",
           onYoyo: () => {
-            if (!scene.time.paused && scroll < card.y + height) emitter.explode(3, glint.x, glint.y);
+            if (!scene.time.paused && scroll.offset < card.y + height) emitter.explode(3, glint.x, glint.y);
           },
         });
       }
@@ -258,11 +207,11 @@ export function showMenuShop(
       const center = nextY + buttonRoot.y;
       buttons.push({ paint: active => button.paint(true, active), run: () => select(item), center, height: hitHeight });
       button.hit.setInteractive(new Phaser.Geom.Rectangle(0, 0, buttonWidth, button.height), (bounds, x, y) => {
-        const visibleY = center + (y - button.height / 2) * buttonRoot.scaleY - scroll;
+        const visibleY = center + (y - button.height / 2) * buttonRoot.scaleY - scroll.offset;
         return visibleY >= 0 && visibleY < viewportHeight && Phaser.Geom.Rectangle.Contains(bounds, x, y);
       });
       button.hit.input!.cursor = "pointer";
-      bindPointer(button.hit, index, true);
+      scrollButtons.push({ hit: button.hit, index });
     }
     button.paint(!disabled, false);
     nextY += height + 10;
@@ -290,12 +239,36 @@ export function showMenuShop(
   const dismiss = createDialogButton(scene, corner, closeWidth, 0, { label: "×", tone: "negative" }, "close");
   corner.y += dismiss.height / 2;
   dismiss.hit.setInteractive({ useHandCursor: true });
-  bindPointer(dismiss.hit, buttons.length);
+  const closeIndex = buttons.length;
   buttons.push({ paint: active => dismiss.paint(true, active), run: back });
   dismiss.paint(true, false);
-  bindPointer(viewport, undefined, true);
-  bindPointer(scrim);
-  scrollTo(0);
+  const stop = (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) =>
+    event.stopPropagation();
+  scrim.on("pointerdown", stop);
+  const stopWheel = (_pointer: Phaser.Input.Pointer, _dx: number, _dy: number, _dz: number,
+    event: Phaser.Types.Input.EventData) => event.stopPropagation();
+  scrim.on("wheel", stopWheel);
+  dismiss.hit.on("wheel", stopWheel);
+  let pressed: number | undefined;
+  dismiss.hit.on("pointerdown", (pointer: Phaser.Input.Pointer, x: number, y: number, event: Phaser.Types.Input.EventData) => {
+    stop(pointer, x, y, event);
+    if (!pointer.wasTouch && pointer.button !== 0) return;
+    pressed = pointer.id;
+    focus(closeIndex);
+  });
+  dismiss.hit.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+    if (pressed === pointer.id) pressed = undefined;
+  });
+  dismiss.hit.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+    if (pressed !== pointer.id || pointer.primaryDown) return;
+    pressed = undefined;
+    if (!pointer.wasCanceled) activate(closeIndex);
+  });
+  scroll = new ScrollArea(scene, catalog, root, {
+    x: 0, y: top, width: listWidth, height: viewportHeight, contentHeight: nextY,
+    reduceMotion: () => reduceMotion, thumbMinHeight: 24, thumbGap: 3,
+  });
+  for (const { hit, index } of scrollButtons) scroll.bind(hit, () => activate(index), () => focus(index));
   focus(0);
 
   const keydown = (event: KeyboardEvent) => {
@@ -305,7 +278,7 @@ export function showMenuShop(
       focus((focused + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length);
       const { center, height } = buttons[focused];
       if (center !== undefined && height !== undefined) {
-        scrollTo(Phaser.Math.Clamp(scroll, center + height / 2 - viewportHeight, center - height / 2));
+        scroll.reveal(center - height / 2, center + height / 2);
       }
     } else if (["Escape", "Enter", " "].includes(event.key)) {
       event.preventDefault();
@@ -313,7 +286,7 @@ export function showMenuShop(
     }
   };
   const keyboard = scene.input.keyboard;
-  const pauseSparks = () => { shine?.pause(); sparks?.pause(); };
+  const pauseSparks = () => { pressed = undefined; shine?.pause(); sparks?.pause(); };
   const resumeSparks = () => { shine?.resume(); sparks?.resume(); };
   keyboard?.on("keydown", keydown);
   scene.game.events.on(Phaser.Core.Events.HIDDEN, pauseSparks).on(Phaser.Core.Events.VISIBLE, resumeSparks);
@@ -329,8 +302,7 @@ export function showMenuShop(
     scene.game.events.off(Phaser.Core.Events.HIDDEN, pauseSparks).off(Phaser.Core.Events.VISIBLE, resumeSparks);
     scene.input.setTopOnly(previousTopOnly);
     shine?.remove();
-    catalog.clearMask(true);
-    clip.destroy();
+    scroll.destroy();
     catalog.destroy();
     root.destroy();
   }

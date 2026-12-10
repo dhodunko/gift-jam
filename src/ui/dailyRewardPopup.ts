@@ -13,11 +13,14 @@ const INK = "#512d26";
 
 export function showDailyReward(
   scene: Phaser.Scene, read: () => DailyReward, claim: () => void, rollover: () => void, close: () => void,
+  reduceMotion = false,
 ): Popup {
   const current = read();
   let countdown: Phaser.GameObjects.Text | undefined;
   const popup = showModal(scene, {
     title: t("daily.title"),
+    scrollContent: true,
+    reduceMotion: () => reduceMotion,
     content: {
       height: current.canClaim ? 116 : 160,
       draw(root, top) {
