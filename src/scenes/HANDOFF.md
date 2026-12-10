@@ -8,7 +8,7 @@ The delivery launch uses the 55 ms `belt_whoosh` variant of `gift_delivery`. Its
 
 ## Entry and lifecycle
 
-The entry point supplies the Core, campaign, `MenuMeta` port and UI. Boot loads the menu and workshop atlases from the Vite base URL and starts Menu. Menu starts the level returned by `currentLevel()`. Game accepts `{ levelId }` and opens a fresh attempt. It settles a loss on retry or exit and uses stored time before charging coins or offering rewarded time. Wins return to Menu with the first-clear decoration reward after any interstitial.
+The entry point supplies the Core, campaign, `MenuMeta` port and UI. Boot loads the menu and workshop atlases from the Vite base URL and starts Menu. Menu starts the level returned by `currentLevel()`. Game accepts `{ levelId }` and opens a fresh attempt. It settles a loss on retry or exit and uses stored time before charging coins or offering rewarded time. Wins return to Menu with the first-clear decoration reward. Meta can start an automatic interstitial countdown on the win transition or on retry or exit after a loss. Closing the countdown early continues the transition.
 
 In Vite development, use `?decor=0` through `?decor=8` to preview the tree and furniture without changing saved progress. Use `?map=1` to open the debug level map. The regular campaign returns to Menu and displays the final state there. The leaderboard is a separate menu screen with a continuous ranking list and a pinned player row.
 
