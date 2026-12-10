@@ -1,0 +1,195 @@
+import Phaser from "phaser";
+import { showHint, showModal, type Popup } from "./modal";
+
+export type { Popup } from "./modal";
+
+type S = Phaser.Scene;
+type Act = () => void;
+
+export interface ShopItem {
+  id: string;
+  label: string;
+  coins: number;
+}
+
+// Display balances and awards using Ukrainian digit grouping.
+const numbers = new Intl.NumberFormat("uk-UA");
+const plurals = new Intl.PluralRules("uk-UA");
+const coinForms = { one: "монета", few: "монети" } as const;
+
+function coinAmount(coins: number): string {
+  const plural = plurals.select(coins);
+  const unit = plural === "one" || plural === "few" ? coinForms[plural] : "монет";
+  return `${numbers.format(coins)} ${unit}`;
+}
+
+export function showWin(s: S, coins: number, canDouble: boolean, next: Act, double: Act): Popup {
+  return showModal(s, {
+    title: "Рівень пройдено!",
+    body: "Усі подарунки доставлено.",
+    badge: { text: coins ? `+${coinAmount(coins)}` : coinAmount(coins), icon: "coin" },
+    actions: [
+      { label: "Далі", run: next, primary: true },
+      ...(canDouble ? [{ label: "Подвоїти нагороду", run: double }] : []),
+    ],
+  });
+}
+
+export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act): Popup {
+  return showModal(s, {
+    title: "Час вийшов",
+    actions: [
+      { label: "Спробувати ще", run: retry, primary: true },
+      ...(canReward ? [{ label: "+30 с за рекламу", run: reward }] : []),
+      { label: "До мапи", run: exit },
+    ],
+  });
+}
+
+export function showPause(s: S, resume: Act, restart: Act, menu: Act): Popup {
+  return showModal(s, {
+    title: "Пауза",
+    actions: [
+      { label: "Продовжити", run: resume, primary: true },
+      { label: "Почати спочатку", run: restart },
+      { label: "До меню", run: menu },
+    ],
+  });
+}
+
+export function showSettings(
+  s: S,
+  music: boolean,
+  sfx: boolean,
+  change: (music: boolean, sfx: boolean) => void,
+  back: Act,
+): Popup {
+  const musicLabel = () => music ? "Музика · Увімкнено" : "Музика · Вимкнено";
+  const sfxLabel = () => sfx ? "Звуки · Увімкнено" : "Звуки · Вимкнено";
+  const popup = showModal(s, {
+    title: "Налаштування",
+    actions: [
+      { label: musicLabel(), staysOpen: true, run: () => {
+        music = !music;
+        popup.setActionLabel(0, musicLabel());
+        change(music, sfx);
+      } },
+      { label: sfxLabel(), staysOpen: true, run: () => {
+        sfx = !sfx;
+        popup.setActionLabel(1, sfxLabel());
+        change(music, sfx);
+      } },
+      { label: "Назад", run: back, primary: true },
+    ],
+  });
+  return popup;
+}
+
+export function showShop(s: S, coins: number, items: ShopItem[], owned: string[], select: (id: string) => void, back: Act): Popup {
+  const available = items.find(item => !owned.includes(item.id));
+  return showModal(s, {
+    title: "Крамниця",
+    badge: { text: coinAmount(coins), icon: "coin" },
+    actions: [
+      ...items.map(({ id, label, coins }) => {
+        const bought = owned.includes(id);
+        return {
+          label: bought ? `${label} · Придбано` : coins > 0 ? `${label}\n${coinAmount(coins)}` : label,
+          run: bought ? undefined : () => select(id),
+          primary: id === available?.id,
+        };
+      }),
+      { label: "Назад", run: back, primary: !available },
+    ],
+  });
+}
+
+const adCopy = new Map([
+  ["time", "Перегляньте рекламу до кінця, щоб отримати ще 30 секунд на цей рівень."],
+  ["double", "Перегляньте рекламу до кінця, щоб подвоїти нагороду за рівень."],
+  ["interstitial", "Коротка рекламна пауза перед наступним рівнем. Можна пропустити й одразу грати далі."],
+]);
+
+export function showAdConfirm(s: S, placement: string, accept: Act, cancel: Act): Popup {
+  return showModal(s, {
+    title: "Переглянути рекламу?",
+    body: adCopy.get(placement) ?? "Показати коротку імітацію реклами?",
+    actions: [
+      { label: "Переглянути", run: accept, primary: true },
+      { label: "Пропустити", run: cancel },
+    ],
+  });
+}
+
+export function showFakeAd(s: S, done: (completed: boolean) => void): Popup {
+  const popup = showModal(s, {
+    title: "Імітація реклами",
+    badge: { text: "3 с" },
+    actions: [{ label: "Закрити раніше", run: () => done(false), primary: true }],
+  });
+
+  let seconds = 3;
+  let blurred = !document.hasFocus();
+  const timer = s.time.addEvent({
+    delay: 1000,
+    repeat: 2,
+    paused: document.hidden || blurred,
+    callback: () => {
+      seconds--;
+      if (seconds === 0) popup.finish(() => done(true));
+      else popup.setBadge(`${seconds} с`);
+    },
+  });
+  const syncVisibility = () => { timer.paused = document.hidden || blurred; };
+  const blur = () => {
+    blurred = true;
+    syncVisibility();
+  };
+  const focus = () => {
+    blurred = false;
+    syncVisibility();
+  };
+  document.addEventListener("visibilitychange", syncVisibility);
+  s.game.events.on(Phaser.Core.Events.BLUR, blur).on(Phaser.Core.Events.FOCUS, focus);
+  popup.cleanup.push(() => {
+    document.removeEventListener("visibilitychange", syncVisibility);
+    s.game.events.off(Phaser.Core.Events.BLUR, blur).off(Phaser.Core.Events.FOCUS, focus);
+    // Leave removal to the clock so closing from a timer callback cannot skip another event.
+    timer.paused = false;
+    timer.remove(false);
+    timer.destroy();
+  });
+  return popup;
+}
+
+export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Act): Popup {
+  return showModal(s, {
+    title: "Підтвердити покупку?",
+    body: `${label}\n\nСимуляція — кошти не списуються`,
+    actions: [
+      { label: "Підтвердити", run: accept, primary: true },
+      { label: "Скасувати", run: cancel },
+    ],
+  });
+}
+
+export function showTutorial(s: S, hint: string): Popup {
+  return showHint(s, hint);
+}
+
+export function showComingSoon(s: S, back: Act): Popup {
+  return showModal(s, {
+    title: "Сезони Санти",
+    body: "Вже зовсім скоро",
+    actions: [{ label: "Назад", run: back, primary: true }],
+  });
+}
+
+export function showFinal(s: S, stars: number, menu: Act): Popup {
+  return showModal(s, {
+    title: "Майстерня святкує!",
+    body: "Усі 30 рівнів пройдено. Подарунки вже в санях Санти!",
+    badge: { text: `${numbers.format(stars)} / 30 зірок`, icon: "star" },
+    actions: [{ label: "До меню", run: menu, primary: true }],
+  });
+}
