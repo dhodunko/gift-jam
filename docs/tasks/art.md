@@ -27,8 +27,8 @@ Use CSS hex colours. giftColors follows GiftColor order. Use these exact case-se
 
 | Frames | Drawing convention |
 |---|---|
-| gift-0 … gift-4 | Square base with a central symbol and safe nine-slice edges. For a 64 px frame keep corners inside 12 px bands. |
-| belt-0-1 … belt-4-2 | All ten colour/width combinations. Faces up by default. Width 2 spans two tiles. Same symbol as its gift. |
+| gift-0 … gift-4 | Square coloured box with a ribbon, bow and safe nine-slice edges. For a 64 px frame keep corners inside 12 px bands. |
+| belt-0-1 … belt-4-2 | All ten colour/width combinations. Faces up by default. Width 2 spans two tiles. Matches its gift colour and shows outward chevrons. |
 | elf-idle, elf-pack, elf-cheer | Common feet anchor, same dimensions. |
 | santa, reindeer, snowman, sleigh, tree | Three distinct mascots, separate sleigh and evergreen. |
 | tile, hole, logo, button-primary, button-secondary, coin | Table surface, blocked recess, legible “Gift Jam”, stretchable buttons, currency. |
@@ -36,14 +36,14 @@ Use CSS hex colours. giftColors follows GiftColor order. Use these exact case-se
 
 ## Consumes
 
-Read sketch `docs/sketches/A_cozy_workshop.png` and shared COLOR_SYMBOL (star, snowflake, bell, tree, heart). No area code imports or external assets. Vote #9 is open. Theme JSON is the single editable colour source for rendering; keep filenames, metrics and frame keys stable across styles.
+Read sketch `docs/sketches/A_cozy_workshop.png` and the shared GiftColor order. No area code imports or external assets. Vote #9 is open. Theme JSON is the single editable colour source for rendering; keep filenames, metrics and frame keys stable across styles.
 
 ## Implementation plan
 
-1. Draw original SVG sources in art/src using semantic colour tokens/classes. Use one cell scale, generous outlines, warm wood and winter accents from sketch A. Make symbols distinguishable at phone tile size. Place frames in a deterministic sheet with transparent gutters (≥2 px), untrimmed and unrotated. Aim for a power-of-two sheet.
+1. Draw original SVG sources in art/src using semantic colour tokens/classes. Use one cell scale, generous outlines, warm wood and winter accents from sketch A. Place frames in a deterministic sheet with transparent gutters (≥2 px), untrimmed and unrotated. Aim for a power-of-two sheet.
 2. Write `scripts/art/render.mjs` using built-in Node modules. Read theme and SVGs, substitute palette, compose a transparent local sheet at explicit integer coordinates and emit the atlas frames/meta with matching dimensions. Render locally with headless Brave at `/Applications/Brave Browser.app/Contents/MacOS/Brave Browser` using --headless=new, --screenshot=<absolute output>, --window-size=<w>,<h>, device scale factor 1, transparent background and a zero-margin page. Verify screenshot dimensions, alpha and edge clipping. Commit the resulting PNG and JSON. The pre-rendered PNG frames and standalone SVG sources must be usable outside Phaser.
 3. Add `scripts/art/check.mjs` using Node built-ins to verify required keys, bounds, sheet dimensions, non-overlap, palette order/count and shipped byte total. Document local regeneration and anchor/orientation conventions in HANDOFF.md. CI/build consumes committed files without launching Brave.
-4. Inspect the PNG on light and dark backgrounds, and at logical phone size. Check both belt widths, nine-slice corners, centred symbols, sharp logo and transparent particles.
+4. Inspect the PNG on light and dark backgrounds, and at logical phone size. Check both belt widths, nine-slice corners, ribbons and chevrons, sharp logo and transparent particles.
 
 ## Acceptance checks
 

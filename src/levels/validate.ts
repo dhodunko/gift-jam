@@ -1,4 +1,4 @@
-import { Axis, COLOR_SYMBOL, Side } from "../shared/types";
+import { Axis, GiftColor, Side } from "../shared/types";
 import type { ExitDef, GiftDef, LevelData } from "../shared/types";
 
 function isPositiveInteger(value: number): boolean {
@@ -6,7 +6,7 @@ function isPositiveInteger(value: number): boolean {
 }
 
 function isColor(color: number): boolean {
-  return Number.isInteger(color) && Boolean(COLOR_SYMBOL[color]);
+  return Number.isInteger(color) && color >= GiftColor.Red && color <= GiftColor.Purple;
 }
 
 function occupiedCells({ x, y, w, h, cells }: GiftDef): { x: number; y: number }[] {

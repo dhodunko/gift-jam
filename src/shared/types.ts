@@ -2,9 +2,6 @@
 
 export enum GiftColor { Red = 0, Blue = 1, Green = 2, Gold = 3, Purple = 4 }
 
-/** Symbol shown on a gift and its conveyor; index matches GiftColor (colour-blind support). */
-export const COLOR_SYMBOL: readonly string[] = ["star", "snowflake", "bell", "tree", "heart"];
-
 export enum Axis { Any = 0, Horizontal = 1, Vertical = 2 }
 
 export enum Side { Top = 0, Right = 1, Bottom = 2, Left = 3 }

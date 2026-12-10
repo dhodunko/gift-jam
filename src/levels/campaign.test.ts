@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Axis, COLOR_SYMBOL, GameStatus, GiftColor, Side } from "../shared/types";
+import { Axis, GameStatus, GiftColor, Side } from "../shared/types";
 import type { Move } from "../shared/types";
 import { Board, createGame, solve } from "../core";
 import { getLevel } from "./index";
@@ -9,8 +9,7 @@ const ids = Array.from({ length: 30 }, (_, index) => index + 1);
 const campaignLevels = ids.map((id) => getLevel(id));
 
 describe("campaign content", () => {
-  it("has the canonical colour symbols and 30 distinct title keys and boards", () => {
-    expect(COLOR_SYMBOL).toEqual(["star", "snowflake", "bell", "tree", "heart"]);
+  it("has 30 distinct title keys and boards", () => {
     expect(campaignLevels.map(({ id }) => id)).toEqual(ids);
     expect(new Set(campaignLevels.map(({ name }) => name)).size).toBe(ids.length);
     const layouts = new Set<string>();
@@ -29,6 +28,16 @@ describe("campaign content", () => {
 
   it.each(ids)("validates board %i", (id) => {
     expect(validateLevel(getLevel(id))).toEqual([]);
+  });
+
+  it.each([-1, 0.5, 5])("rejects invalid gift and exit colour %s", (color) => {
+    const level = getLevel(1);
+    level.gifts[0].color = color as GiftColor;
+    level.exits[0].color = color as GiftColor;
+    expect(validateLevel(level)).toEqual(expect.arrayContaining([
+      "Gift 1 has an invalid colour",
+      "Exit 1 has an invalid colour",
+    ]));
   });
 
   it("keeps legacy twist fields out of all campaign JSON files", () => {

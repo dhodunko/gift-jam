@@ -89,7 +89,7 @@
   "game.time.cost": "+30 s · {cost}",
   "game.time.stock": "+30 s · Stock {stock}",
   "game.time.used": "+30 s · Used",
-  "game.tutorial": "Drag the gift right → to the star conveyor.",
+  "game.tutorial": "Drag the gift right → to the matching conveyor.",
   "language.uk": "Ukrainian",
   "leaderboard.name.blizzard": "Blizzard",
   "leaderboard.name.caramel": "Caramel",

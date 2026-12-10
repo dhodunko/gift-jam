@@ -2,7 +2,7 @@ import { LEVEL_THEMES, type LevelBackground } from "./levelBackground";
 import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
-import { label, sprite } from "./presentation";
+import { WORKSHOP_ATLAS, label, sprite } from "./presentation";
 
 export const WORKSHOP_INK = "#552b2c";
 const CREAM = 0xffe5af;
@@ -137,7 +137,7 @@ export function workshopButton(
 
 export function workshopLogo(scene: Phaser.Scene, x: number, y: number, width: number): Phaser.GameObjects.Container {
   const logo = scene.add.container(x, y);
-  if (scene.textures.exists("workshop") && scene.textures.get("workshop").has("logo")) {
+  if (scene.textures.exists(WORKSHOP_ATLAS) && scene.textures.get(WORKSHOP_ATLAS).has("logo")) {
     const image = sprite(scene, "logo", 0, 0);
     logo.add(image.setScale(width / image.width));
   } else {

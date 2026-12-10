@@ -13,7 +13,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 | `showFakeAd` | Completion callback receiving `true` after three visible seconds or `false` on early close |
 | `showPurchaseConfirm` | Localized offer label, accept, cancel, and optional numeric coin cost. Mock shop offers can omit the cost. |
 | `showTimePurchase` | Current coin balance, price, accept, and cancel for adding 30 seconds during play |
-| `showTutorial` | Localized hint and an optional anchor callback returning the gift center X and board assembly top Y in scene coordinates. Close its handle on the first successful move. |
+| `showTutorial` | Localized hint and an optional anchor callback returning the gift center X and board assembly top Y in scene coordinates, followed by an optional gift-colour swatch in CSS hex. Close its handle on the first successful move. |
 | `showComingSoon` | Back from the Santa seasons teaser |
 | `showFinal` | Total stars and menu |
 
@@ -21,7 +21,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 
 Keep one active modal per scene. Each action closes its modal before it invokes the callback. Settings toggles stay open, redraw immediately, and pass both flags to the callback. Language selection loads and saves the choice, invokes back, and restarts the settings scene. `Popup.close()` and scene shutdown both tear down silently. The tutorial hint accepts no input. The modal backdrop intercepts Phaser pointer events, and keyboard users can move focus with Tab and activate with Enter or Space.
 
-Keep the owning scene and its clock running while gameplay is paused. Gate board commands and gameplay ticks in Scenes and clear active drags when opening a modal. The ad uses a scene timer that pauses on tab hide and window blur. Apply grants in Scenes through Meta and Core, validate callbacks against the current attempt, and reopen the previous popup with fresh state after an ad or purchase. Pass `meta.catalog()` directly to the shop. Build the owned ID list from `meta.state().starterPackBought` (`starter`) and `meta.state().noAds` (`noAds`). The art is optional for UI. If the `workshop` atlas is loaded, the balance and celebration badges can use its `coin` and `star` frames.
+Keep the owning scene and its clock running while gameplay is paused. Gate board commands and gameplay ticks in Scenes and clear active drags when opening a modal. The ad uses a scene timer that pauses on tab hide and window blur. Apply grants in Scenes through Meta and Core, validate callbacks against the current attempt, and reopen the previous popup with fresh state after an ad or purchase. Pass `meta.catalog()` directly to the shop. Build the owned ID list from `meta.state().starterPackBought` (`starter`) and `meta.state().noAds` (`noAds`). The art is optional for UI. If the `workshop-v2` atlas is loaded, the balance and celebration badges can use its `coin` and `star` frames.
 
 Main Menu uses `menuPopups.ts` for the profile, priced shop and wheel with the menu atlas. Pass the saved reduce-motion flag after the shop status message. The shop ranks coin packs by coins per USD cent and clips the scrollable list. Menu owns the Meta transaction callbacks. Meta grants the wheel reward when the spin is accepted. The wheel calls its finish callback after the animation or during teardown so Menu can release the spin lock.
 

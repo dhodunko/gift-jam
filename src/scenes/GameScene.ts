@@ -198,7 +198,7 @@ export class GameScene extends Phaser.Scene {
     if (id === 1 && initial.moves === 0 && initial.status === GameStatus.Playing) {
       const firstGift = initial.gifts.reduce((rightmost, gift) => gift.x > rightmost.x ? gift : rightmost);
       attempt.tutorial = ports.ui.showTutorial(this, t("game.tutorial"),
-        () => board.tutorialAnchor(firstGift));
+        () => board.tutorialAnchor(firstGift), palette(this).giftColors[firstGift.color]);
     }
 
     game.on(GameEvent.MoveApplied, payload => {

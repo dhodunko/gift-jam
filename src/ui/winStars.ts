@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { WORKSHOP_ATLAS } from "../scenes/presentation";
 import { audio } from "../scenes/audio/AudioBus";
 
 const FALLBACK = "win-star";
@@ -27,8 +28,8 @@ function starFrame(scene: Phaser.Scene): [string, string?] {
 export function drawWinStars(root: Phaser.GameObjects.Container, top: number, stars: number, reduceMotion: boolean) {
   const scene = root.scene;
   const star = starFrame(scene);
-  const [sparkKey, sparkFrame] = scene.textures.exists("workshop") && scene.textures.get("workshop").has("spark")
-    ? ["workshop", "spark"] : star;
+  const [sparkKey, sparkFrame] = scene.textures.exists(WORKSHOP_ATLAS) && scene.textures.get(WORKSHOP_ATLAS).has("spark")
+    ? [WORKSHOP_ATLAS, "spark"] : star;
   const timers: Phaser.Time.TimerEvent[] = [];
   const targets: Phaser.GameObjects.Image[] = [];
   const y = top + 29;

@@ -6,7 +6,7 @@ import backdropUrl from "./workshop-backdrop.png";
 import { addWorkshopBackground, BACKDROP } from "./background";
 import { HEIGHT, LAST_LEVEL, WIDTH } from "./geometry";
 import { scenePorts } from "./ports";
-import { frameFor, label, sprite } from "./presentation";
+import { WORKSHOP_ATLAS, frameFor, label, sprite } from "./presentation";
 import { watchScene } from "./sceneFlow";
 import { paintPill, prepareGameTrim, WORKSHOP_INK, workshopLogo } from "./workshopControls";
 import parcelsUrl from "./parcels.png";
@@ -64,7 +64,7 @@ export class BootScene extends Phaser.Scene {
     const progress = (value: number) => animate(value * 0.65, 150);
     const complete = () => {
       this.load.off(Phaser.Loader.Events.PROGRESS, progress);
-      if (this.textures.exists("workshop")) {
+      if (this.textures.exists(WORKSHOP_ATLAS)) {
         logo.destroy();
         workshopLogo(this, WIDTH / 2, 287, 290);
         const art = frameFor(this, "sleigh");
@@ -83,7 +83,7 @@ export class BootScene extends Phaser.Scene {
     this.load.atlas(MENU_ATLAS, `${assets}menu.png`, `${assets}menu.json`);
     this.load.atlas(PARCEL_ATLAS, parcelsUrl, parcelsData);
     if (scenePorts().atlasAvailable) {
-      this.load.atlas("workshop", `${assets}workshop.png`, `${assets}workshop.json`);
+      this.load.atlas(WORKSHOP_ATLAS, `${assets}workshop.png?v=2`, `${assets}workshop.json`);
       this.load.json("workshop-theme", `${assets}theme.json`);
     }
   }

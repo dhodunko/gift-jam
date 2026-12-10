@@ -53,7 +53,7 @@ function readSvg(file) {
   return { attributes, content, width, height };
 }
 
-function prepareSprite({ key, file = key, x, y, color, symbol, pose, scale = 1 }) {
+function prepareSprite({ key, file = key, x, y, color, pose, scale = 1 }) {
   const { attributes, content, width, height } = readSvg(file);
   const tokens = { ...palette };
   if (color !== undefined) {
@@ -64,16 +64,7 @@ function prepareSprite({ key, file = key, x, y, color, symbol, pose, scale = 1 }
   }
   const root = attributes.replace(`width="${width}"`, `width="${width * scale}"`)
     .replace(`height="${height}"`, `height="${height * scale}"`).replace(' data-pose="idle"', '');
-  let glyph = symbol && readSvg(`symbol-${symbol}`).content;
-  if (glyph && file.startsWith('belt-')) {
-    const outline = glyph.replace(/ stroke="currentColor"| stroke-width="[\d.]+"/g, '')
-      .replace('<path ', `<path stroke="var(--ink, #422835)" stroke-width="${symbol === 'snowflake' ? 4.5 : 3.5}" `);
-    glyph = outline + glyph;
-  }
-  let drawing = symbol
-    ? content.replace(/(<svg data-symbol=""[^>]*>)[\s\S]*?(<\/svg>)/,
-      (_, open, close) => `${open}${glyph}${close}`)
-    : content;
+  let drawing = content;
   if (pose) {
     drawing = drawing.replace(/<style>[\s\S]*?<\/style>/, '')
       .replace(/<g data-action="(\w+)">([\s\S]*?)<\/g>/g,

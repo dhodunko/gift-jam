@@ -228,8 +228,8 @@ export function showTimePurchase(s: S, coins: number, price: number, accept: Act
   });
 }
 
-export function showTutorial(s: S, hint: string, anchor?: () => { x: number; y: number }): Popup {
-  return showHint(s, hint, anchor);
+export function showTutorial(s: S, hint: string, anchor?: () => { x: number; y: number }, swatch?: string): Popup {
+  return showHint(s, hint, anchor, swatch);
 }
 
 export function showComingSoon(s: S, back: Act): Popup {

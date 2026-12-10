@@ -1,7 +1,6 @@
 import { SYSTEM_FONT } from "../i18n";
 import { fitText } from "../i18n/fitText";
 import Phaser from "phaser";
-import { COLOR_SYMBOL } from "../shared/types";
 import { HEIGHT, WIDTH } from "./geometry";
 
 const DEFAULT_THEME = {
@@ -11,7 +10,7 @@ const DEFAULT_THEME = {
 
 type Palette = typeof DEFAULT_THEME;
 type FrameRef = { key: string; frame?: string };
-const ATLAS = "workshop";
+export const WORKSHOP_ATLAS = "workshop-v2";
 export const UI_FONT = SYSTEM_FONT;
 
 export function palette(scene: Phaser.Scene): Palette {
@@ -114,39 +113,24 @@ export function backdrop(scene: Phaser.Scene): void {
   }
 }
 
-function mark(graphics: Phaser.GameObjects.Graphics, symbol: string): void {
+function particleMark(graphics: Phaser.GameObjects.Graphics, snow: boolean): void {
   graphics.fillStyle(0xfff5da).lineStyle(3, 0xfff5da);
-  switch (symbol) {
-    case "star": {
-      const points = Array.from({ length: 10 }, (_, index) => {
-        const angle = Math.PI * (index / 5 - 0.5);
-        const radius = index % 2 ? 6 : 13;
-        return { x: 32 + Math.cos(angle) * radius, y: 32 + Math.sin(angle) * radius };
-      });
-      graphics.fillPoints(points, true);
-      break;
+  if (snow) {
+    for (let index = 0; index < 6; index++) {
+      const angle = index * Math.PI / 3;
+      const x = 32 + 12 * Math.cos(angle);
+      const y = 32 + 12 * Math.sin(angle);
+      graphics.lineBetween(32, 32, x, y);
+      graphics.fillCircle(x, y, 2.6);
     }
-    case "snowflake":
-      for (let index = 0; index < 6; index++) {
-        const angle = index * Math.PI / 3;
-        const x = 32 + 12 * Math.cos(angle);
-        const y = 32 + 12 * Math.sin(angle);
-        graphics.lineBetween(32, 32, x, y);
-        graphics.fillCircle(x, y, 2.6);
-      }
-      break;
-    case "bell":
-      graphics.fillCircle(32, 28, 8).fillRoundedRect(24, 27, 16, 12, 3);
-      graphics.fillRect(21, 35, 22, 3).fillCircle(32, 41, 2.7);
-      break;
-    case "tree":
-      graphics.fillTriangle(32, 19, 21, 38, 43, 38).fillRect(29, 37, 6, 7);
-      break;
-    case "heart":
-      graphics.fillCircle(27, 29, 6.5).fillCircle(37, 29, 6.5);
-      graphics.fillTriangle(21, 31, 43, 31, 32, 43);
-      break;
+    return;
   }
+  const points = Array.from({ length: 10 }, (_, index) => {
+    const angle = Math.PI * (index / 5 - 0.5);
+    const radius = index % 2 ? 6 : 13;
+    return { x: 32 + Math.cos(angle) * radius, y: 32 + Math.sin(angle) * radius };
+  });
+  graphics.fillPoints(points, true);
 }
 
 function character(g: Phaser.GameObjects.Graphics, frame: string): void {
@@ -196,19 +180,18 @@ function character(g: Phaser.GameObjects.Graphics, frame: string): void {
 }
 
 export function frameFor(scene: Phaser.Scene, name: string): FrameRef {
-  if (scene.textures.exists(ATLAS) && scene.textures.get(ATLAS).has(name)) return { key: ATLAS, frame: name };
-  const key = `workshop-fallback-${name}`;
+  if (scene.textures.exists(WORKSHOP_ATLAS) && scene.textures.get(WORKSHOP_ATLAS).has(name)) return { key: WORKSHOP_ATLAS, frame: name };
+  const key = `${WORKSHOP_ATLAS}-fallback-${name}`;
   if (scene.textures.exists(key)) return { key };
   const g = new Phaser.GameObjects.Graphics(scene);
   const density = Math.ceil(scene.cameras.main.zoom);
   g.scaleCanvas(density, density);
   let width = 64;
-  let height = 64;
+  const height = 64;
   const parts = name.split("-");
   if (parts[0] === "gift" || parts[0] === "belt") {
     const isBelt = parts[0] === "belt";
     width *= isBelt ? Number(parts[2]) : 1;
-    height = isBelt ? 34 : 64;
     const giftColor = Number(parts[1]);
     g.fillStyle(0x291e29, 0.8).fillRoundedRect(2, 3, width - 4, height - 4, 9);
     g.fillStyle(color(palette(scene).giftColors[giftColor])).fillRoundedRect(3, 2, width - 6, height - 7, 8);
@@ -216,18 +199,19 @@ export function frameFor(scene: Phaser.Scene, name: string): FrameRef {
     if (isBelt) {
       g.lineStyle(2, 0xffebba, 0.68);
       g.lineBetween(9, height - 9, width - 9, height - 9);
-      g.translateCanvas(width / 2 - 32, -17);
+      for (const x of [16, width - 16]) {
+        g.lineBetween(x - 4, 16, x, 11).lineBetween(x, 11, x + 4, 16);
+      }
     } else {
       g.fillStyle(0xffe4b0, 0.45).fillRect(7, 26, 50, 9).fillRect(27, 3, 10, 53);
-      g.fillStyle(0x2d2533, 0.55).fillCircle(32, 32, 17);
+      g.fillStyle(0xffe4b0).fillEllipse(26, 25, 14, 8).fillEllipse(38, 25, 14, 8);
     }
-    mark(g, COLOR_SYMBOL[giftColor]);
   } else if (name === "tile" || name === "hole") {
     g.fillStyle(name === "tile" ? color(palette(scene).board) : 0x101d25).fillRoundedRect(1, 1, 62, 62, 5);
     g.lineStyle(2, name === "tile" ? 0xe6b583 : 0x7f695c, 0.45).strokeRoundedRect(2, 2, 60, 60, 5);
     if (name === "tile") g.lineStyle(1, 0xd3a981, 0.16).lineBetween(7, 14, 57, 14).lineBetween(13, 49, 52, 49);
   } else if (name === "spark" || name === "star" || name === "snow") {
-    mark(g, name === "snow" ? "snowflake" : "star");
+    particleMark(g, name === "snow");
   } else {
     character(g, name);
   }

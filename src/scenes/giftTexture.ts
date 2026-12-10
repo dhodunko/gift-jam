@@ -1,16 +1,15 @@
 import type Phaser from "phaser";
-import { Axis, COLOR_SYMBOL, type Cell, type GiftDef } from "../shared/types";
+import { Axis, type Cell, type GiftDef } from "../shared/types";
 import { palette } from "./presentation";
 
 const DENSITY = 3;
 export const GIFT_SCALE = 1 / DENSITY;
 
-// Reuse the same vector silhouettes as the belts, including the open snowflake strokes.
-const symbols = import.meta.glob<string>("../../art/src/symbol-*.svg", {
-  eager: true, query: "?raw", import: "default",
-});
+export const PARCEL_ATLAS = "workshop-parcels-v2";
 
-export const PARCEL_ATLAS = "workshop-parcels";
+function drawPattern(_ctx: CanvasRenderingContext2D, _color: string, _w: number, _h: number): void {
+  // Reserved for the approved gift patterns.
+}
 
 // The joined ribbon artwork fits an elbow or a four-armed plus.
 export function hasJoinedWrap(gift: GiftDef): boolean {
@@ -65,7 +64,7 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     return scene.textures.getFrame(PARCEL_ATLAS, frame);
   }
   const footprint = gift.cells?.map(({ x, y }) => `${x},${y}`).sort().join("_") ?? "solid";
-  const key = `${frame}-${cell}-${footprint}`;
+  const key = `${PARCEL_ATLAS}-${frame}-${cell}-${footprint}`;
   if (scene.textures.exists(key)) return scene.textures.getFrame(key);
   const w = cell * gift.w - 6;
   const h = cell * gift.h - 6;
@@ -93,8 +92,6 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
   };
   let knotX = w * 0.25;
   let knotY = 13;
-  let badgeX = w * 0.60;
-  let badgeY = h * 0.57;
   let lockX = w - 12;
   let lockY = 14;
   if (gift.cells) {
@@ -111,9 +108,6 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     const center = (lane: number) => (lane + 0.5) * cell - 3;
     knotX = center(hub.x);
     knotY = center(hub.y);
-    const end = arms.find(arm => !ends.includes(arm)) ?? arms[0];
-    badgeX = center(end.x) + (end.x === hub.x && ends.includes(end) ? cell * 0.27 : 0);
-    badgeY = center(end.y) + (end.y === hub.y && ends.includes(end) ? cell * 0.27 : 0);
     lockX = center(arms[arms.length - 1].x) + cell * 0.28;
     lockY = center(arms[arms.length - 1].y) - cell * 0.24;
     ctx.save();
@@ -123,6 +117,7 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     ctx.translate(0, -4);
     ctx.fillStyle = paper;
     ctx.fill(parcel);
+    drawPattern(ctx, accent, w, h);
     ctx.strokeStyle = "#ffdfb4";
     ctx.lineWidth = 3;
     ctx.stroke(parcel);
@@ -152,6 +147,7 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
     ctx.lineWidth = 1;
     ctx.stroke();
     box(4, 3, w - 8, h - 12, 6, accent);
+    drawPattern(ctx, accent, w, h);
     const ribbon = ctx.createLinearGradient(knotX - 4, 0, knotX + 4, 0);
     ribbon.addColorStop(0, "#d89067");
     ribbon.addColorStop(0.45, "#ffedbb");
@@ -171,28 +167,6 @@ export function giftTexture(scene: Phaser.Scene, gift: GiftDef, cell: number): P
   box(-3, -4, 6, 6, 2, "#e9ae64");
   ctx.restore();
 
-  ctx.save();
-  ctx.translate(badgeX, badgeY);
-  if (gift.cells) ctx.scale(0.75, 0.75);
-  ctx.beginPath();
-  ctx.arc(0, 0, 16, 0, Math.PI * 2);
-  ctx.fillStyle = "#472b34";
-  ctx.globalAlpha = 0.76;
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = "#ffdfa0";
-  ctx.stroke();
-  ctx.translate(-11, -11);
-  ctx.scale(22 / 24, 22 / 24);
-  const name = COLOR_SYMBOL[gift.color];
-  const svg = symbols[`../../art/src/symbol-${name}.svg`];
-  const symbol = new Path2D(/ d="([^"]+)"/.exec(svg)![1]);
-  ctx.fillStyle = ctx.strokeStyle = "#fff2d2";
-  ctx.lineWidth = 1.9;
-  ctx.lineCap = ctx.lineJoin = "round";
-  if (name === "snowflake") ctx.stroke(symbol);
-  else ctx.fill(symbol);
-  ctx.restore();
   if (gift.axis === Axis.Horizontal || gift.axis === Axis.Vertical) {
     box(lockX - 10, lockY - 13, 20, 16, 5, "#493039");
     ctx.fillStyle = "#fff5dc";
