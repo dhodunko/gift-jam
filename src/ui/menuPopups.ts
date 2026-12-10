@@ -22,7 +22,7 @@ export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close)
         const avatar = (frame: string) => scene.add.image(0, top + 35, MENU_ATLAS, frame).setScale(0.72);
         const line = (y: number, text: string, size: number) => scene.add.text(0, top + y, text, {
           fontFamily: "Arial, sans-serif", fontStyle: "bold", fontSize: size, color: "#512d26",
-          wordWrap: { width: 290, useAdvancedWrap: true }, align: "center", resolution: 2,
+          wordWrap: { width: 290, useAdvancedWrap: true }, align: "center", resolution: scene.cameras.main.zoom,
         }).setOrigin(0.5);
         root.add([
           avatar("avatar_frame"), avatar(avatarFrame(profile.avatarIndex)),
@@ -85,12 +85,13 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           const labelY = Math.sin(angle) * 85;
           const quantity = scene.add.text(x, labelY, String(prize.coins || prize.lives), {
             fontFamily: "Arial, sans-serif", fontSize: 15, fontStyle: "bold",
-            color: "#fff8dd", stroke: "#563029", strokeThickness: 4, resolution: 2,
+            color: "#fff8dd", stroke: "#563029", strokeThickness: 4, resolution: scene.cameras.main.zoom,
           }).setOrigin(0.5);
           disc.add(quantity);
         });
         result = scene.add.text(0, top + 281, options.spinsLeft > 0 ? "Призи · монети та життя" : "Сьогодні вже зіграно", {
-          fontFamily: "Arial, sans-serif", fontSize: 17, fontStyle: "bold", color: "#512d26", resolution: 2,
+          fontFamily: "Arial, sans-serif", fontSize: 17, fontStyle: "bold", color: "#512d26",
+          resolution: scene.cameras.main.zoom,
         }).setOrigin(0.5);
         root.add([disc, scene.add.image(0, y - 111, MENU_ATLAS, "wheel_pointer").setScale(0.5), result]);
       },

@@ -3,6 +3,9 @@ import { createGame } from "./core";
 import { getLevel } from "./levels";
 import { createMeta, type SaveStore } from "./meta";
 import { BootScene, MenuScene, LevelMapScene, GameScene, configureScenes } from "./scenes";
+import { HEIGHT, WIDTH } from "./scenes/geometry";
+import { RenderCamera } from "./scenes/renderCamera";
+import { selectRenderScale } from "./scenes/renderScale";
 import * as popups from "./ui";
 import { installCheats } from "./cheats";
 
@@ -26,6 +29,9 @@ configureScenes({
   atlasAvailable: true,
 });
 
+const { hardwareConcurrency, deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+const renderScale = selectRenderScale(window.devicePixelRatio, hardwareConcurrency, deviceMemory);
+
 new Phaser.Game({
   audio: { noAudio: true },
   type: Phaser.AUTO,
@@ -34,9 +40,10 @@ new Phaser.Game({
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: 390,
-    height: 844,
+    width: Math.round(WIDTH * renderScale),
+    height: Math.round(HEIGHT * renderScale),
   },
+  plugins: { scene: [{ key: "renderCamera", plugin: RenderCamera }] },
   scene: [BootScene, MenuScene, LevelMapScene, GameScene],
 });
 

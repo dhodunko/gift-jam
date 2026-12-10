@@ -20,10 +20,10 @@ export function color(hex: string): number {
 }
 
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, size: number,
-                      ink = "#fff3db", align: "left" | "center" = "center", resolution = 1): Phaser.GameObjects.Text {
+                      ink = "#fff3db", align: "left" | "center" = "center"): Phaser.GameObjects.Text {
   return scene.add.text(x, y, text, {
     fontFamily: "Trebuchet MS, Arial, sans-serif", fontSize: size, fontStyle: "bold",
-    color: ink, align, resolution,
+    color: ink, align, resolution: scene.cameras.main.zoom,
   }).setOrigin(align === "left" ? 0 : 0.5, 0.5);
 }
 
@@ -188,6 +188,8 @@ export function frameFor(scene: Phaser.Scene, name: string): FrameRef {
   const key = `workshop-fallback-${name}`;
   if (scene.textures.exists(key)) return { key };
   const g = new Phaser.GameObjects.Graphics(scene);
+  const density = Math.ceil(scene.cameras.main.zoom);
+  g.scaleCanvas(density, density);
   let width = 64;
   let height = 64;
   const parts = name.split("-");
@@ -217,7 +219,7 @@ export function frameFor(scene: Phaser.Scene, name: string): FrameRef {
   } else {
     character(g, name);
   }
-  g.generateTexture(key, width, height);
+  g.generateTexture(key, width * density, height * density);
   g.destroy();
   return { key };
 }
