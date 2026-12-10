@@ -136,6 +136,8 @@
   "level.name.7": "Wide ramp",
   "level.name.8": "Tall tower",
   "level.name.9": "Long parcel",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "One life will be lost",
   "loss.body": "Retrying or leaving costs 1 life.",
   "loss.elfQuip": "The tape took a break.",
   "loss.title": "Time’s up",

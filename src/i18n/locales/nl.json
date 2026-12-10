@@ -136,6 +136,8 @@
   "level.name.7": "Brede helling",
   "level.name.8": "Hoge toren",
   "level.name.9": "Lang pakje",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "Je verliest één leven",
   "loss.body": "Opnieuw proberen of stoppen kost 1 leven.",
   "loss.elfQuip": "De plakbandrol nam pauze.",
   "loss.title": "Tijd om",

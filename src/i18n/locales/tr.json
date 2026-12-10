@@ -136,6 +136,8 @@
   "level.name.7": "Geniş rampa",
   "level.name.8": "Yüksek kule",
   "level.name.9": "Uzun paket",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "Bir can kaybedilecek",
   "loss.body": "Tekrar denemek veya çıkmak 1 cana mal olur.",
   "loss.elfQuip": "Bant mola verdi.",
   "loss.title": "Süre doldu",

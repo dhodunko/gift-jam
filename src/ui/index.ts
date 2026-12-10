@@ -43,20 +43,51 @@ export function showWin(
   return popup;
 }
 
-export function showLose(s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act): Popup {
-  return showModal(s, {
+export function showLose(
+  s: S, canReward: boolean, retry: Act, reward: Act, exit: Act, stock?: Act, reduceMotion = false,
+): Popup {
+  const showLoss = () => showModal(s, {
     title: t("loss.title"),
     elf: "dialog_elf_sad",
     resultCue: true,
-    body: t("loss.body"),
     footer: t("loss.elfQuip"),
+    close: () => confirmLoss(exit),
+    reduceMotion: () => reduceMotion,
     actions: [
-      ...(stock ? [{ label: t("time.stock"), run: stock, primary: true }] : []),
-      ...(canReward ? [{ label: t("time.ad"), run: reward, primary: true, tone: "neutral" as const }] : []),
-      { label: t("action.retry"), run: retry, tone: "positive" },
-      { label: t("action.menu"), run: exit, tone: "negative" },
+      ...(canReward ? [{ label: t("lose.addTime"), run: reward, primary: true, video: true, variant: "reward" as const }] : []),
+      ...(stock ? [{ label: t("time.stock"), run: stock, primary: !canReward, tone: "neutral" as const }] : []),
+      { label: t("action.retry"), run: () => confirmLoss(retry), variant: "secondary" },
     ],
   });
+
+  const confirmLoss = (leave: Act) => {
+    const openedAt = performance.now();
+    const confirm = showModal(s, {
+      title: t("lose.confirm"),
+      content: {
+        height: 40,
+        draw(root, top) {
+          const heart = s.add.graphics().setY(top + 2);
+          heart.fillStyle(0xb83c40).fillCircle(-9, 11, 12).fillCircle(9, 11, 12)
+            .fillTriangle(-20, 15, 20, 15, 0, 37);
+          heart.lineStyle(4, 0xfff3db).beginPath().moveTo(4, 2)
+            .lineTo(-3, 14).lineTo(4, 18).lineTo(-3, 28).strokePath();
+          root.add(heart);
+        },
+      },
+      actions: [
+        { label: t("action.confirm"), tone: "negative", staysOpen: true, run: () => {
+          // A second tap from the lose dialog must not accept the new prompt.
+          if (performance.now() - openedAt >= 300) confirm.finish(leave);
+        } },
+        { label: t("action.back"), primary: true, variant: "secondary", run: () => { popup = showLoss(); } },
+      ],
+    });
+    popup = confirm;
+  };
+
+  let popup = showLoss();
+  return { close: () => popup.close() };
 }
 
 export function showPause(s: S, resume: Act, restart: Act, menu: Act): Popup {

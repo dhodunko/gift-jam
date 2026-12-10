@@ -32,6 +32,7 @@ interface Action {
   checked?: boolean;
   video?: boolean;
   choice?: boolean;
+  variant?: "reward" | "secondary";
 }
 
 interface ModalOptions {
@@ -145,19 +146,20 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   const minButtonHeight = Math.max(48, Math.ceil(44 * scene.scale.displayScale.y / scene.cameras.main.zoomY));
   let scroll: ScrollArea | undefined;
   let viewportHeight = 0;
-  const actions = options.close ? [...options.actions, { label: "×", run: options.close, tone: "negative" as const }] : options.actions;
+  const actions: Action[] = options.close ? [...options.actions, { label: "", run: options.close, tone: "negative" }] : options.actions;
   const choiceWidth = (innerWidth - BUTTON_GAP) / 2;
   const buttons = actions.map((action, i) => {
     const corner = !!options.close && i === options.actions.length;
-    const row = !!options.close && !corner;
+    const row = !!options.close && !corner && !!(action.detail || action.note);
     const detail = action.detail ? popupText(scene, action.detail, 108, 15, true).setColor("#fff4db").setOrigin(1, 0.5).setAlign("right") : undefined;
     const note = action.note ? popupText(scene, action.note, 108, 12).setColor("#fff4db").setOrigin(1, 0.5).setAlign("right") : undefined;
     const group = action.group ? popupText(scene, action.group, innerWidth, 16, true).setOrigin(0, 0.5) : undefined;
     const parent = corner ? root : catalog;
-    const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX)) : action.choice ? choiceWidth : innerWidth;
+    const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX))
+      : action.choice ? choiceWidth : action.variant === "secondary" ? 210 : innerWidth;
     const toggle = action.checked !== undefined;
     const button = createDialogButton(scene, parent, buttonWidth, i, action,
-      row ? "row" : corner ? "close" : toggle ? "switch" : action.choice ? "choice" : "standard");
+      row ? "row" : corner ? "close" : toggle ? "switch" : action.choice ? "choice" : action.variant);
     const { hit, height: buttonHeight } = button;
     if (group) parent.add(group);
     if (detail) parent.add(detail);
@@ -315,6 +317,12 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     button.detail?.setPosition(innerWidth / 2 - 10, center - (button.note ? 7 : 0));
     button.note?.setPosition(innerWidth / 2 - 10, center + 11);
     paintButton(index);
+    if (button.glow && !options.reduceMotion?.()) {
+      const pulse = scene.tweens.add({
+        targets: button.glow, alpha: 1, duration: 900, ease: "Sine.InOut", yoyo: true, repeat: -1,
+      });
+      cleanup.push(() => pulse.remove());
+    }
     if (choiceColumn !== 1 || columns[index + 1] !== 2) y += rowHeight - (button.group ? 28 : 0) + BUTTON_GAP;
   });
   if (footer) root.add(footer.setY(viewportTop + viewportHeight + BUTTON_GAP + 4));

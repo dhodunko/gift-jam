@@ -5,7 +5,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 | Function | Caller inputs and actions |
 | --- | --- |
 | `showWin` | Earned coins, double eligibility, next, double, then optional decoration points, earned stars, reduce motion, and previous coins for the count-up |
-| `showLose` | Rewarded time eligibility, retry, reward, menu exit, and an optional stored-time action |
+| `showLose` | Rewarded time eligibility, retry, reward, menu exit, optional stored-time action, and optional reduce motion. Retry and menu exit run only after confirmation. The handle closes the current lose or confirmation dialog. |
 | `showPause` | Resume, restart, and menu |
 | `showSettings` | Current music and SFX flags, immediate change callback, back, and an optional reduce-motion flag |
 | `showShop` | Balance, Meta catalog, owned item IDs, selected ID callback, and back |

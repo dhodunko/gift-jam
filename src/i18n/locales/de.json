@@ -136,6 +136,8 @@
   "level.name.7": "Breite Rampe",
   "level.name.8": "Hoher Turm",
   "level.name.9": "Langes Paket",
+  "lose.addTime": "+30 s",
+  "lose.confirm": "Ein Leben geht verloren",
   "loss.body": "Neu starten oder verlassen kostet 1 Leben.",
   "loss.elfQuip": "Das Klebeband macht Pause.",
   "loss.title": "Zeit abgelaufen",
