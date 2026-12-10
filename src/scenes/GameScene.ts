@@ -31,6 +31,7 @@ interface Attempt {
   metaId: number;
   ports: ScenePorts;
   game: Game;
+  deliveries: Map<number, number>;
   level: LevelData;
   board: BoardView;
   rules: Board;
@@ -156,7 +157,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     const attempt: Attempt = {
-      id, metaId, ports, game, level, board, rules, dialogs: new DialogFlow(() => {
+      id, metaId, ports, game, deliveries: new Map(), level, board, rules, dialogs: new DialogFlow(() => {
         if (this.attempt !== attempt) return;
         attempt.lastTick = performance.now();
         attempt.boosters?.suspend(attempt.hidden, attempt.dialogs.busy);
@@ -206,7 +207,12 @@ export class GameScene extends Phaser.Scene {
       if (this.attempt === attempt && result.exitId === -1) this.animateMove(attempt, result);
     });
     game.on(GameEvent.Delivered, payload => {
-      if (this.attempt === attempt) this.animateMove(attempt, payload as MoveResult);
+      if (this.attempt !== attempt) return;
+      const result = payload as MoveResult;
+      // The delivery event identifies the exit used, including when two exits share a colour.
+      const delivered = (attempt.deliveries.get(result.exitId) ?? 0) + 1;
+      attempt.deliveries.set(result.exitId, delivered);
+      this.animateMove(attempt, result, delivered);
     });
     game.on(GameEvent.StateChanged, payload => {
       if (this.attempt === attempt) this.renderState(attempt, payload as GameState);
@@ -323,7 +329,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private addGift(attempt: Attempt, gift: GiftDef): Phaser.GameObjects.Image {
-    return attempt.board.addGift(gift, (pointer, selected) => {
+    const giftImage = attempt.board.addGift(gift, (pointer, selected) => {
       if (!this.ready(attempt) || this.drag || !pointer.primaryDown || attempt.boosters?.pickGift(selected.id)) return;
       const state = attempt.game.state();
       const current = state.gifts.find(candidate => candidate.id === selected.id);
@@ -341,11 +347,25 @@ export class GameScene extends Phaser.Scene {
       this.tweens.killTweensOf(image);
       image.setScale(1.025 * GIFT_SCALE);
     });
+    const hover = (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch && !pointer.primaryDown && !this.drag && this.ready(attempt)) {
+        attempt.board.highlightMouths(gift.color);
+      }
+    };
+    giftImage.on("pointerover", hover);
+    giftImage.on("pointermove", hover);
+    giftImage.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch && !this.drag) attempt.board.highlightMouths();
+    });
+    return giftImage;
   }
 
   private clearDrag(): void {
     const drag = this.drag;
-    if (!drag) return;
+    if (!drag) {
+      this.attempt?.board.highlightMouths();
+      return;
+    }
     this.drag = undefined;
     if (this.attempt) {
       this.attempt.bumpRequested = false;
@@ -424,7 +444,7 @@ export class GameScene extends Phaser.Scene {
     attempt.game.apply(move);
   }
 
-  private animateMove(attempt: Attempt, result: MoveResult): void {
+  private animateMove(attempt: Attempt, result: MoveResult, delivered = 0): void {
     const image = attempt.board.gifts.get(result.giftId);
     if (!image) return;
     this.tweens.killTweensOf(image);
@@ -461,10 +481,7 @@ export class GameScene extends Phaser.Scene {
         this.movementDone(attempt);
         return;
       }
-      if (this.game.renderer.type === Phaser.WEBGL && belt.image.preFX) {
-        belt.image.preFX.setPadding(8);
-        belt.image.preFX.addGlow(0xffdf99, 2, 0, false);
-      }
+      belt.mouthGlow.setVisible(true);
       attempt.board.pose(belt, "pack");
       attempt.board.layer.bringToTop(image);
       const layer = attempt.board.layer;
@@ -477,9 +494,9 @@ export class GameScene extends Phaser.Scene {
       const launchX = belt.image.x;
       const launchY = belt.image.y;
       const launchScale = Math.min(0.67, 0.57 * CELL / Math.max(image.width, image.height));
-      const receiver = belt.receiver;
-      const landX = receiver.x + (belt.sleigh ? receiver.displayWidth * (receiver.flipX ? 0.08 : -0.08) : 0);
-      const landY = receiver.y - receiver.displayHeight * (belt.sleigh ? 0.10 : 0.29);
+      const parcel = belt.parcels[Math.min(delivered, belt.parcels.length) - 1];
+      const landX = belt.receiver.x + parcel.x;
+      const landY = belt.receiver.y + parcel.y;
       this.tweens.add({
         targets: image, x: launchX, y: launchY, scale: launchScale, duration: 90, ease: "Quad.easeOut",
         onComplete: () => this.tweens.addCounter({
@@ -493,9 +510,10 @@ export class GameScene extends Phaser.Scene {
           },
           onComplete: () => {
             if (this.attempt !== attempt) return;
-            belt.image.preFX?.clear();
+            belt.mouthGlow.setVisible(false);
             attempt.board.gifts.delete(result.giftId);
             image.destroy();
+            if (delivered <= belt.parcels.length) attempt.board.landParcel(parcel);
             delivery.particleTint = color(palette(this).giftColors[belt.color]);
             delivery.explode(12, landX, landY);
             audio.play("gift_delivery");
