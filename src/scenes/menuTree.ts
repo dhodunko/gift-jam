@@ -22,7 +22,69 @@ export function menuArt(scene: Phaser.Scene, frame: string, x: number, y: number
   return scene.add.image(x, y, MENU_ATLAS, frame).setOrigin(0, 0).setScale(0.5);
 }
 
+function addWindowSnow(scene: Phaser.Scene, reduceMotion: boolean) {
+  const key = "menu-window-snow";
+  const glass = scene.make.graphics({}, false);
+  if (!scene.textures.exists(key)) {
+    glass.fillStyle(0xffffff).fillCircle(1.5, 1.5, 1.5).fillCircle(5, 1, 1).generateTexture(key, 8, 4);
+    const texture = scene.textures.get(key);
+    texture.add("near", 0, 0, 0, 3, 3);
+    texture.add("far", 0, 4, 0, 2, 2);
+    glass.clear();
+  }
+
+  // The arch and mullions are baked into the background. Trace the glass inside them.
+  const centerX = 195;
+  const springY = 244;
+  const radius = 125;
+  glass.fillStyle(0xffffff).beginPath();
+  for (const [left, right] of [[70, 116], [122, 268], [274, 320]]) {
+    const start = -Math.acos((left - centerX) / radius);
+    const end = -Math.acos((right - centerX) / radius);
+    glass.moveTo(left, 261).arc(centerX, springY, radius, start, end)
+      .lineTo(right, 261).closePath();
+  }
+  glass.fillPath();
+  glass.fillRect(67, 267, 49, 175).fillRect(122, 267, 146, 175).fillRect(274, 267, 49, 175);
+  const layer = scene.add.blitter(0, 0, key).setDepth(-1.95).setVisible(!reduceMotion);
+  layer.setMask(glass.createGeometryMask());
+  const flakes = Array.from({ length: 42 }, (_, index) => {
+    const near = index % 3 === 0;
+    const x = 64 + Math.random() * 262;
+    const y = 116 + Math.random() * 330;
+    const image = layer.create(Math.round(x), Math.round(y), near ? "near" : "far").setAlpha(near ? 0.78 : 0.52);
+    return { image, x, y, phase: Math.random() * Math.PI * 2, speed: near ? 25 : 14, sway: near ? 7 : 4 };
+  });
+  let suspended = false;
+  let elapsed = 0;
+  const update = (_time: number, delta: number) => {
+    if (reduceMotion || suspended) return;
+    const seconds = Math.min(delta, 50) / 1000;
+    elapsed += seconds;
+    for (let i = 0; i < flakes.length; i++) {
+      const flake = flakes[i];
+      flake.y += flake.speed * seconds;
+      if (flake.y > 446) flake.y -= 330;
+      flake.image.setPosition(Math.round(flake.x + flake.sway * Math.sin(elapsed + flake.phase)), Math.round(flake.y));
+    }
+  };
+  scene.events.on("update", update);
+  layer.once("destroy", () => {
+    scene.events.off("update", update);
+    layer.clearMask(true);
+    glass.destroy();
+  });
+  return {
+    setReducedMotion(reduced: boolean) {
+      reduceMotion = reduced;
+      layer.setVisible(!reduced);
+    },
+    suspend(hidden: boolean) { suspended = hidden; },
+  };
+}
+
 export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: boolean) {
+  const snow = addWindowSnow(scene, reduceMotion);
   const stages = Array.from({ length: maxStage + 1 }, (): Phaser.GameObjects.Image[] => []);
   const layerOrder = new Map<Phaser.GameObjects.Image, number>();
   let treeLayers = 0;
@@ -173,6 +235,7 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
     setReducedMotion(reduced: boolean) {
       if (reduced === reduceMotion) return;
       reduceMotion = reduced;
+      snow.setReducedMotion(reduced);
       if (reduced) {
         stopTwinkles();
         sparkles.killAll();
@@ -180,6 +243,7 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
       } else twinkle();
     },
     suspend(hidden: boolean) {
+      snow.suspend(hidden);
       if (hidden) {
         sparkles.pause();
         embers?.pause();
