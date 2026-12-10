@@ -1,15 +1,18 @@
 import Phaser from "phaser";
-import { Axis, Side, type GiftDef, type LevelData } from "../shared/types";
+import { Axis, Side, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
 import { boardWidth, exitFace, outward } from "./geometry";
 import { frameFor, sprite } from "./presentation";
 
 export const CELL = 64;
+export const CONVEYOR_FAREWELL_MS = 720;
+const RECEIVERS = ["sleigh-0", "sleigh-1", "sack-0", "sack-1"] as const;
 
 interface Belt {
   image: Phaser.GameObjects.Image;
   elf: Phaser.GameObjects.Image;
-  sleigh: Phaser.GameObjects.Image;
-  color: number;
+  receiver: Phaser.GameObjects.Image;
+  sleigh: boolean;
+  color: GiftColor;
   side: Side;
 }
 
@@ -82,12 +85,21 @@ export class BoardView {
       const y = direction.y ? across + direction.y * CELL * 0.68 : along;
       const image = sprite(scene, `belt-${exit.color}-${exit.width}`, x, y)
         .setDisplaySize(exit.width * CELL - 5, CELL * 0.39).setAngle(exit.side * 90);
-      const elf = sprite(scene, "elf-idle", x + direction.x * CELL * 0.45, y + direction.y * CELL * 0.45)
-        .setDisplaySize(CELL * 0.57, CELL * 0.57);
-      const sleigh = sprite(scene, "sleigh", elf.x + direction.y * CELL * 0.45,
-        elf.y - direction.x * CELL * 0.45).setDisplaySize(CELL * 0.54, CELL * 0.45);
-      this.layer.add([image, sleigh, elf]);
-      this.belts.set(exit.id, { image, elf, sleigh, color: exit.color, side: exit.side });
+      // LevelData has no separate seed. Include the exit ID so ordering doesn't affect the choice.
+      const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
+      const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
+      const sleigh = receiverFrame.startsWith("sleigh");
+      const outsideX = x + direction.x * CELL * 0.48;
+      const outsideY = y + direction.y * CELL * 0.48;
+      const tangentX = Math.abs(direction.y) * CELL;
+      const tangentY = Math.abs(direction.x) * CELL;
+      const elf = sprite(scene, "elf-idle", outsideX - tangentX * 0.27, outsideY - tangentY * 0.27)
+        .setDisplaySize(CELL * 0.43, CELL * 0.54);
+      const receiver = sprite(scene, receiverFrame, outsideX + tangentX * 0.27, outsideY + tangentY * 0.27)
+        .setDisplaySize(CELL * (sleigh ? 0.62 : 0.43), CELL * (sleigh ? 0.31 : 0.50))
+        .setFlipX(sleigh && exit.side === Side.Left);
+      this.layer.add([image, receiver, elf]);
+      this.belts.set(exit.id, { image, elf, receiver, sleigh, color: exit.color, side: exit.side });
     }
     this.selection = scene.add.graphics();
     this.layer.add(this.selection);
@@ -135,24 +147,60 @@ export class BoardView {
     }
   }
 
-  retireColor(completed: number): void {
+  retireColor(completed: GiftColor, snow: Phaser.GameObjects.Particles.ParticleEmitter): void {
     for (const [id, belt] of this.belts) {
       if (belt.color !== completed) continue;
       this.belts.delete(id);
-      const { image, elf, sleigh, side } = belt;
+      const { image, elf, receiver, sleigh, side } = belt;
+      const direction = outward[side];
+      const { width, height } = this.scene.scale.gameSize;
+      const x = ((direction.x < 0 ? 0 : width) - this.layer.x) / this.layer.scaleX + direction.x * CELL;
+      const y = ((direction.y < 0 ? 0 : height) - this.layer.y) / this.layer.scaleY + direction.y * CELL;
+      if (sleigh) {
+        this.scene.tweens.add({
+          targets: receiver, x: direction.x ? x : receiver.x, y: direction.y ? y : receiver.y,
+          angle: direction.y * 12, duration: 580, ease: "Quad.easeIn",
+          onComplete: () => receiver.destroy(),
+        });
+      } else {
+        this.scene.tweens.add({
+          targets: receiver, scaleX: 0, scaleY: 0, duration: 220, ease: "Back.easeIn",
+          onComplete: () => {
+            snow.explode(12, receiver.x, receiver.y);
+            receiver.destroy();
+          },
+        });
+      }
+      this.pose(belt, "cheer");
       this.scene.tweens.add({
-        targets: sleigh, x: sleigh.x + outward[side].x * CELL, y: sleigh.y + outward[side].y * CELL,
-        alpha: 0, duration: 270, ease: "Quad.easeIn", onComplete: () => sleigh.destroy(),
+        targets: elf, angle: { from: -11, to: 11 }, duration: 58, yoyo: true, repeat: 1,
+        onComplete: () => {
+          this.pose(belt, "idle");
+          const startX = elf.x;
+          const startY = elf.y;
+          this.scene.tweens.addCounter({
+            from: 0, to: 1, duration: 400,
+            onUpdate: tween => {
+              const progress = tween.getValue() ?? 0;
+              const step = Math.sin(progress * Math.PI * 8);
+              elf.setPosition(direction.x ? Phaser.Math.Linear(startX, x, progress) : startX,
+                (direction.y ? Phaser.Math.Linear(startY, y, progress) : startY) - Math.abs(step) * 5);
+              elf.setAngle(step * 8);
+            },
+            onComplete: () => elf.destroy(),
+          });
+        },
       });
       this.scene.tweens.add({
-        targets: [elf, image], alpha: 0, duration: 220, onComplete: () => { elf.destroy(); image.destroy(); },
+        targets: image, alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
+        onComplete: () => image.destroy(),
       });
     }
   }
 
   pose(belt: Belt, pose: "idle" | "pack" | "cheer"): void {
     const { key, frame } = frameFor(this.scene, `elf-${pose}`);
-    belt.elf.setTexture(key, frame).setDisplaySize(CELL * 0.57, CELL * 0.57);
+    belt.elf.setTexture(key, frame).setDisplaySize(CELL * 0.43, CELL * 0.54);
   }
 
   private cacheTable(grid: string[]): void {

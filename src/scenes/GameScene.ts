@@ -1,8 +1,9 @@
 import Phaser from "phaser";
-import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type Move, type MoveResult } from "../shared/types";
-import { BoardView, CELL } from "./boardView";
+import { GameEvent, GameStatus, type Game, type GameState, type GiftDef, type LevelData, type Move, type MoveResult } from "../shared/types";
+import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
+import { isColorDone } from "./colorProgress";
 import { Cues } from "./cues";
-import { LAST_LEVEL, outward, TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
+import { LAST_LEVEL, TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
 import { scenePorts, type ClearReward, type Popup, type ScenePorts } from "./ports";
 import { backdrop, button, color, frameFor, label, palette, sprite } from "./presentation";
 import { DialogFlow, watchScene } from "./sceneFlow";
@@ -14,6 +15,7 @@ interface Attempt {
   id: number;
   ports: ScenePorts;
   game: Game;
+  level: LevelData;
   board: BoardView;
   dialogs: DialogFlow;
   timer: Text;
@@ -21,6 +23,7 @@ interface Attempt {
   feedback: Text;
   flash: Phaser.GameObjects.Rectangle;
   delivery: Emitter;
+  snow: Emitter;
   celebrate: Emitter;
   cues: Cues;
   timed: boolean;
@@ -73,13 +76,14 @@ export class GameScene extends Phaser.Scene {
     sprite(this, mascot, 63, 767).setDisplaySize(69, 69);
     const feedback = label(this, WIDTH / 2, 802, "", 16, "#ffd899");
     const flash = this.add.rectangle(195, 422, 390, 844, 0xffe8a8).setAlpha(0).setScrollFactor(0);
-    const delivery = this.emitter("spark", 56, false);
-    const celebrate = this.emitter("star", 140, true);
-    board.layer.add(delivery);
+    const delivery = this.emitter("spark", 56);
+    const snow = this.emitter("snow", 32);
+    const celebrate = this.emitter("star", 140);
+    board.layer.add([delivery, snow]);
 
     const attempt: Attempt = {
-      id, ports, game, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
-      timer, remaining, feedback, flash, delivery, celebrate, cues: new Cues(), timed: level.timeLimit > 0,
+      id, ports, game, level, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
+      timer, remaining, feedback, flash, delivery, snow, celebrate, cues: new Cues(), timed: level.timeLimit > 0,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
@@ -94,6 +98,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     game.on(GameEvent.MoveApplied, payload => {
+      const result = payload as MoveResult;
+      if (this.attempt === attempt && result.exitId === -1) this.animateMove(attempt, result);
+    });
+    game.on(GameEvent.Delivered, payload => {
       if (this.attempt === attempt) this.animateMove(attempt, payload as MoveResult);
     });
     game.on(GameEvent.StateChanged, payload => {
@@ -120,8 +128,10 @@ export class GameScene extends Phaser.Scene {
       attempt.lastTick = performance.now();
       this.clearDrag();
       attempt.cues.suspend(hidden);
-      if (hidden) { delivery.pause(); celebrate.pause(); }
-      else { delivery.resume(); celebrate.resume(); }
+      for (const emitter of [delivery, snow, celebrate]) {
+        if (hidden) emitter.pause();
+        else emitter.resume();
+      }
     }, () => {
       this.clearDrag();
       board.layout();
@@ -247,30 +257,46 @@ export class GameScene extends Phaser.Scene {
         this.finishMove(attempt, result);
         return;
       }
-      const direction = outward[belt.side];
       if (this.game.renderer.type === Phaser.WEBGL && belt.image.preFX) {
         belt.image.preFX.setPadding(8);
         belt.image.preFX.addGlow(0xffdf99, 2, 0, false);
       }
       attempt.board.pose(belt, "pack");
+      attempt.board.layer.bringToTop(image);
+      attempt.board.layer.bringToTop(attempt.delivery);
+      attempt.board.layer.bringToTop(attempt.snow);
+      image.setOrigin(0.5).setPosition(x + image.displayWidth / 2, y + image.displayHeight / 2);
+      const launchX = belt.image.x;
+      const launchY = belt.image.y;
+      const launchScale = Math.min(0.67, 0.57 * CELL / Math.max(image.width, image.height));
+      const receiver = belt.receiver;
+      const landX = receiver.x + (belt.sleigh ? receiver.displayWidth * (receiver.flipX ? 0.08 : -0.08) : 0);
+      const landY = receiver.y - receiver.displayHeight * (belt.sleigh ? 0.10 : 0.29);
       this.tweens.add({
-        targets: image,
-        x: x + direction.x * (image.width + 0.3 * CELL),
-        y: y + direction.y * (image.height + 0.3 * CELL),
-        alpha: 0, duration: 165, ease: "Quad.easeIn",
-        onComplete: () => {
-          if (this.attempt !== attempt) return;
-          belt.image.preFX?.clear();
-          if (attempt.game.state().remaining[belt.color] === 0) attempt.board.retireColor(belt.color);
-          else attempt.board.pose(belt, "idle");
-          attempt.board.gifts.delete(result.giftId);
-          image.destroy();
-          attempt.delivery.particleTint = color(palette(this).giftColors[belt.color]);
-          attempt.delivery.explode(24, belt.image.x, belt.image.y);
-          this.flash(attempt, 0.12);
-          if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(DELIVERY_NOTES);
-          this.finishMove(attempt, result);
-        },
+        targets: image, x: launchX, y: launchY, scale: launchScale, duration: 90, ease: "Quad.easeOut",
+        onComplete: () => this.tweens.addCounter({
+          from: 0, to: 1, duration: 240,
+          onUpdate: tween => {
+            const progress = tween.getValue() ?? 0;
+            const arc = 4 * progress * (1 - progress);
+            image.setPosition(Phaser.Math.Linear(launchX, landX, progress),
+              Phaser.Math.Linear(launchY, landY, progress) - 0.48 * CELL * arc);
+            image.setAngle(20 * arc).setScale(launchScale * (1 - 0.88 * progress ** 2));
+          },
+          onComplete: () => {
+            if (this.attempt !== attempt) return;
+            belt.image.preFX?.clear();
+            attempt.board.gifts.delete(result.giftId);
+            image.destroy();
+            attempt.delivery.particleTint = color(palette(this).giftColors[belt.color]);
+            attempt.delivery.explode(12, landX, landY);
+            if (isColorDone(attempt.game.state(), belt.color, attempt.level)) attempt.board.retireColor(belt.color, attempt.snow);
+            else attempt.board.pose(belt, "idle");
+            this.flash(attempt, 0.12);
+            if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(DELIVERY_NOTES);
+            this.finishMove(attempt, result);
+          },
+        }),
       });
     };
     if (distance === 0) arrive();
@@ -301,15 +327,17 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: attempt.flash, alpha: 0, duration: 240, ease: "Sine.easeOut" });
   }
 
-  private emitter(name: string, maxParticles: number, clear: boolean): Emitter {
+  private emitter(name: "spark" | "snow" | "star", maxParticles: number): Emitter {
+    const clear = name === "star";
+    const snow = name === "snow";
     const { key, frame } = frameFor(this, name);
     const size = this.textures.getFrame(key, frame).width;
     return this.add.particles(0, 0, key, {
       frame, emitting: false, reserve: maxParticles, maxAliveParticles: maxParticles,
       lifespan: clear ? { min: 420, max: 880 } : { min: 270, max: 560 },
-      speed: clear ? { min: 90, max: 285 } : { min: 45, max: 190 },
-      gravityY: clear ? 155 : 120, rotate: { min: 0, max: 360 },
-      scale: { start: (clear ? 18 : 21) / size, end: 0 }, alpha: { start: 1, end: 0 },
+      speed: clear ? { min: 90, max: 285 } : { min: 35, max: snow ? 85 : 145 },
+      gravityY: clear ? 155 : snow ? 48 : 120, rotate: { min: 0, max: 360 },
+      scale: { start: (clear ? 18 : snow ? 14 : 16) / size, end: 0 }, alpha: { start: 1, end: 0 },
     });
   }
 
@@ -332,8 +360,8 @@ export class GameScene extends Phaser.Scene {
     attempt.celebrate.explode(48, WIDTH / 2 + 54, 385);
     this.flash(attempt, 0.24);
     if (attempt.ports.meta.state().settings.sfx) attempt.cues.play(CLEAR_NOTES);
-    // Leave a short beat for the board celebration before the result covers it.
-    this.time.delayedCall(420, () => { if (this.attempt === attempt) this.showWin(attempt); });
+    // Let the last conveyor clear the view before the result covers it.
+    this.time.delayedCall(CONVEYOR_FAREWELL_MS, () => { if (this.attempt === attempt) this.showWin(attempt); });
   }
 
   private showWin(attempt: Attempt): void {

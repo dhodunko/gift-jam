@@ -1,7 +1,9 @@
 import { EventEmitter } from "eventemitter3";
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
-import { GameEvent, GameStatus, GiftColor, Side } from "../shared/types";
+import { createGame } from "../core";
+import { GameEvent, GameStatus, GiftColor, Side, type LevelData } from "../shared/types";
+import { isColorDone } from "./colorProgress";
 import { fixturePorts } from "./fixtures";
 import { exitFace } from "./geometry";
 import { DialogFlow, watchScene } from "./sceneFlow";
@@ -27,6 +29,38 @@ describe("conveyor faces", () => {
   it("uses the nearest island when scanning across a split board", () => {
     expect(exitFace(["..  .."], { ...exit, side: Side.Left, offset: 0, width: 1 })).toBe(0);
     expect(exitFace(["..  .."], { ...exit, side: Side.Right, offset: 0, width: 1 })).toBe(5);
+  });
+});
+
+describe("colour completion", () => {
+  it("keeps a conveyor active for a queued gift and retires its colour after the last delivery", () => {
+    const red = { id: 1, color: GiftColor.Red, x: 1, y: 0, w: 1, h: 1 };
+    const blue = { ...red, id: 2, color: GiftColor.Blue, x: 0 };
+    const level: LevelData = {
+      id: 13, name: "Queue", grid: ["...", "..."], timeLimit: 0, gifts: [red, blue, { ...blue, id: 4, x: 2, y: 1 }],
+      exits: [
+        { id: 1, color: GiftColor.Red, side: Side.Right, offset: 0, width: 1 },
+        { id: 2, color: GiftColor.Blue, side: Side.Left, offset: 0, width: 2 },
+      ],
+      goals: [{ color: GiftColor.Red, count: 1 }, { color: GiftColor.Blue, count: 2 }],
+      spawns: [{ gift: { ...red, id: 3, x: 0 } }],
+    };
+    const game = createGame(level);
+
+    expect(game.apply({ giftId: 1, dx: 1, dy: 0 }).spawned).toEqual([]);
+    expect(isColorDone(game.state(), GiftColor.Red, level)).toBe(false);
+    expect(game.apply({ giftId: 2, dx: -1, dy: 0 }).spawned.map(gift => gift.id)).toEqual([3]);
+    expect(isColorDone(game.state(), GiftColor.Blue, level)).toBe(false);
+    expect(isColorDone(game.state(), GiftColor.Red, level)).toBe(false);
+    expect(game.apply({ giftId: 3, dx: 1, dy: 0 }).exitId).toBe(1);
+    expect(isColorDone(game.state(), GiftColor.Red, level)).toBe(true);
+  });
+
+  it("keeps a conveyor usable while a surplus gift of that colour is still on the board", () => {
+    const ports = fixturePorts;
+    const state = ports.createGame(ports.getLevel(1)).state();
+    state.remaining[GiftColor.Red] = 0;
+    expect(isColorDone(state, GiftColor.Red, ports.getLevel(1))).toBe(false);
   });
 });
 

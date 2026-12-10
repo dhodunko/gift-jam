@@ -138,11 +138,18 @@ function mark(graphics: Phaser.GameObjects.Graphics, symbol: string): void {
 }
 
 function character(g: Phaser.GameObjects.Graphics, frame: string): void {
-  if (frame === "sleigh") {
+  if (frame === "sleigh" || frame.startsWith("sleigh-")) {
     g.fillStyle(0xab3739).fillRoundedRect(9, 30, 49, 16, 7);
     g.fillRoundedRect(39, 22, 19, 20, 5);
     g.lineStyle(3, 0xeec36f).lineBetween(10, 51, 55, 51);
     g.lineBetween(22, 44, 22, 51).lineBetween(45, 44, 45, 51);
+    return;
+  }
+  if (frame.startsWith("sack-")) {
+    g.fillStyle(frame === "sack-0" ? 0xd74d59 : 0x3188bb)
+      .fillEllipse(32, 38, 47, 40).fillTriangle(17, 8, 47, 8, 32, 34);
+    g.lineStyle(3, 0xeec36f).lineBetween(23, 22, 41, 22);
+    g.fillStyle(0xfff5dc).fillCircle(32, 39, 5);
     return;
   }
   if (frame === "tree") {
@@ -205,8 +212,8 @@ export function frameFor(scene: Phaser.Scene, name: string): FrameRef {
     g.fillStyle(name === "tile" ? color(palette(scene).board) : 0x101d25).fillRoundedRect(1, 1, 62, 62, 5);
     g.lineStyle(2, name === "tile" ? 0xe6b583 : 0x7f695c, 0.45).strokeRoundedRect(2, 2, 60, 60, 5);
     if (name === "tile") g.lineStyle(1, 0xd3a981, 0.16).lineBetween(7, 14, 57, 14).lineBetween(13, 49, 52, 49);
-  } else if (name === "spark" || name === "star") {
-    mark(g, "star");
+  } else if (name === "spark" || name === "star" || name === "snow") {
+    mark(g, name === "snow" ? "snowflake" : "star");
   } else {
     character(g, name);
   }
