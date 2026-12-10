@@ -1,0 +1,166 @@
+{
+  "id": 26,
+  "name": "Підміна в майстерні",
+  "grid": [
+    "...   ",
+    "...   ",
+    "..... ",
+    "..#...",
+    "......"
+  ],
+  "gifts": [
+    {
+      "id": 1,
+      "color": 0,
+      "x": 0,
+      "y": 2,
+      "w": 2,
+      "h": 1,
+      "axis": 1
+    },
+    {
+      "id": 2,
+      "color": 1,
+      "x": 2,
+      "y": 0,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 3,
+      "color": 2,
+      "x": 2,
+      "y": 1,
+      "w": 1,
+      "h": 2,
+      "axis": 2
+    },
+    {
+      "id": 4,
+      "color": 3,
+      "x": 4,
+      "y": 3,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 5,
+      "color": 4,
+      "x": 4,
+      "y": 4,
+      "w": 1,
+      "h": 1
+    }
+  ],
+  "exits": [
+    {
+      "id": 1,
+      "color": 0,
+      "side": 1,
+      "offset": 2,
+      "width": 1
+    },
+    {
+      "id": 2,
+      "color": 1,
+      "side": 3,
+      "offset": 0,
+      "width": 1
+    },
+    {
+      "id": 3,
+      "color": 2,
+      "side": 0,
+      "offset": 2,
+      "width": 1
+    },
+    {
+      "id": 4,
+      "color": 3,
+      "side": 1,
+      "offset": 3,
+      "width": 1
+    },
+    {
+      "id": 5,
+      "color": 4,
+      "side": 0,
+      "offset": 4,
+      "width": 1
+    }
+  ],
+  "timeLimit": 95,
+  "solution": [
+    {
+      "giftId": 2,
+      "dx": -1,
+      "dy": 0
+    },
+    {
+      "giftId": 3,
+      "dx": 0,
+      "dy": -1
+    },
+    {
+      "giftId": 1,
+      "dx": 1,
+      "dy": 0
+    },
+    {
+      "giftId": 4,
+      "dx": 1,
+      "dy": 0
+    },
+    {
+      "giftId": 5,
+      "dx": 0,
+      "dy": -1
+    }
+  ],
+  "spawns": [
+    {
+      "gift": {
+        "id": 6,
+        "color": 2,
+        "x": 2,
+        "y": 1,
+        "w": 1,
+        "h": 2,
+        "axis": 2
+      }
+    },
+    {
+      "gift": {
+        "id": 7,
+        "color": 0,
+        "x": 0,
+        "y": 2,
+        "w": 2,
+        "h": 1,
+        "axis": 1
+      }
+    }
+  ],
+  "goals": [
+    {
+      "color": 0,
+      "count": 2
+    },
+    {
+      "color": 1,
+      "count": 1
+    },
+    {
+      "color": 2,
+      "count": 2
+    },
+    {
+      "color": 3,
+      "count": 1
+    },
+    {
+      "color": 4,
+      "count": 1
+    }
+  ]
+}
