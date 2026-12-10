@@ -134,7 +134,7 @@ export class GameScene extends Phaser.Scene {
     const timerFill = this.add.rectangle(124, 104, 72, 2, theme.timerFill).setOrigin(0).setVisible(level.timeLimit > 0);
     const timer = label(this, 166, 88, "", 22, theme.ink).setStroke(theme.stroke, 3).setFontFamily("monospace");
     const timerWarning = label(this, 126, 88, "!", 16, "#fff4db").setVisible(false);
-    const board = new BoardView(this, level, this.background);
+    const board = new BoardView(this, level, this.background, reduceMotion);
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
     const coinX = level.timeLimit > 0 ? 92 : WIDTH / 2;
     this.add.image(coinX - 58, 750, gameTrimTexture(this, "wallet", this.background)).setOrigin(0).setScale(1 / density);
@@ -151,7 +151,11 @@ export class GameScene extends Phaser.Scene {
     });
 
     const attempt: Attempt = {
-      id, metaId, ports, game, level, board, rules, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
+      id, metaId, ports, game, level, board, rules, dialogs: new DialogFlow(() => {
+        if (this.attempt !== attempt) return;
+        attempt.lastTick = performance.now();
+        board.setEntrancePaused(attempt.dialogs.busy || attempt.status !== GameStatus.Playing);
+      }),
       timer, timerSlot, timerTrack, timerFill, urgent: false, timerWarning,
       balance, rewardCoin, feedback, flash, bump, timed: level.timeLimit > 0,
       bumpRequested: false, bumpSounded: false,
@@ -266,6 +270,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private renderState(attempt: Attempt, state: GameState): void {
+    if (attempt.status !== state.status) {
+      attempt.board.setEntrancePaused(attempt.dialogs.busy || state.status !== GameStatus.Playing);
+    }
     attempt.status = state.status;
     attempt.timeLeft = state.timeLeft;
     const seconds = Math.ceil(state.timeLeft);

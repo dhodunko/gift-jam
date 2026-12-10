@@ -1,11 +1,12 @@
-import { LEVEL_THEMES, backgroundForLevel, type LevelBackground } from "./levelBackground";
+import { backgroundForLevel, type LevelBackground } from "./levelBackground";
 import { forcedLevelBackground } from "../cheats";
 import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { Side, type Cell, type GiftColor, type GiftDef, type LevelData } from "../shared/types";
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
-import { HEIGHT, WIDTH, boardWidth, exitFace, outward } from "./geometry";
+import { HEIGHT, WIDTH, boardWidth, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
+import { FRAME_TEXTURE_PADDING, entranceTextures, frameGaps, paintBoardFrame } from "./boardFrame";
 
 export const CELL = 64;
 export const CONVEYOR_FAREWELL_MS = 720;
@@ -16,6 +17,9 @@ interface Belt {
   image: Phaser.GameObjects.Image;
   plate?: Phaser.GameObjects.Rectangle;
   track?: Phaser.GameObjects.Container;
+  mouth: Phaser.GameObjects.Image;
+  chevrons: Phaser.GameObjects.Image;
+  entranceTween?: Phaser.Tweens.Tween;
   elf: Phaser.GameObjects.Image;
   receiver: Phaser.GameObjects.Image;
   sleigh: boolean;
@@ -89,9 +93,12 @@ function beltTexture(scene: Phaser.Scene, color: GiftColor, width: number, side:
 // warm without retaining a canvas and GPU upload for every campaign layout.
 const tableCache = new WeakMap<Phaser.Textures.TextureManager, Set<string>>();
 
-function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height: number, variant: LevelBackground): string {
+function tableTexture(scene: Phaser.Scene, level: LevelData, variant: LevelBackground): string {
   const density = Math.ceil(scene.cameras.main.zoom);
-  const key = `workshop-table-${variant}-${density}-${grid.join("/")}`;
+  const { grid } = level;
+  const { gaps } = boardGeometry(level);
+  const cuts = gaps.map(({ exit, edge, start, end }) => `${exit.side},${edge},${start},${end}`).sort().join("/");
+  const key = `workshop-table-${variant}-${density}-${grid.join("/")}-${cuts}`;
   let recent = tableCache.get(scene.textures);
   if (!recent) tableCache.set(scene.textures, recent = new Set());
   recent.delete(key);
@@ -102,26 +109,15 @@ function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height
     recent.delete(oldest);
     scene.textures.remove(oldest);
   }
-  const texture = scene.textures.createCanvas(key, (width + 16) * density, (height + 16) * density)!;
+  const padding = FRAME_TEXTURE_PADDING;
+  const texture = scene.textures.createCanvas(key, (boardWidth(grid) * CELL + 2 * padding) * density,
+    (grid.length * CELL + 2 * padding) * density)!;
   const tile = imageFrame(scene, "tile");
   const hole = imageFrame(scene, "hole");
   const ctx = texture.context;
   ctx.scale(density, density);
-  ctx.translate(8, 8);
-  // Paint each molding layer across all cells before the next. Adjacent edges
-  // disappear under the tiles while islands and concave corners keep their rim.
-  const [shadow, frame, highlight] = LEVEL_THEMES[variant].boardRim;
-  for (const [padding, fill] of [[8, shadow], [6, frame], [3, highlight]] as const) {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    grid.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        if (row[x] === " ") continue;
-        ctx.roundRect(x * CELL - padding, y * CELL - padding, CELL + 2 * padding, CELL + 2 * padding, padding);
-      }
-    });
-    ctx.fill();
-  }
+  ctx.translate(padding, padding);
+  paintBoardFrame(ctx, grid, gaps, CELL, density, variant);
   grid.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       if (row[x] === "." || row[x] === "#") {
@@ -134,8 +130,7 @@ function tableTexture(scene: Phaser.Scene, grid: string[], width: number, height
 }
 
 export function prepareTable(scene: Phaser.Scene, level: LevelData): void {
-  tableTexture(scene, level.grid, boardWidth(level.grid) * CELL, level.grid.length * CELL,
-    forcedLevelBackground() ?? backgroundForLevel(level.id));
+  tableTexture(scene, level, forcedLevelBackground() ?? backgroundForLevel(level.id));
 }
 
 const HIGHLIGHT_PADDING = 3;
@@ -172,8 +167,12 @@ function prepareGift(scene: Phaser.Scene, gift: GiftDef): void {
 }
 
 export function prepareBoardTextures(scene: Phaser.Scene, level: LevelData): void {
-  boardGeometry(level);
-  for (const exit of level.exits) beltTexture(scene, exit.color, exit.width, exit.side);
+  const density = Math.ceil(scene.cameras.main.zoom);
+  const colors = palette(scene).giftColors;
+  for (const { exit } of boardGeometry(level).docks) {
+    beltTexture(scene, exit.color, exit.width, exit.side);
+    entranceTextures(scene, exit.width * CELL, colors[exit.color], density);
+  }
   for (const gift of level.gifts) prepareGift(scene, gift);
 }
 
@@ -193,9 +192,8 @@ function deriveBoardGeometry(level: LevelData) {
   const sideCount = [Side.Left, Side.Right].filter(side => level.exits.some(exit => exit.side === side)).length;
   const compactSides = width / CELL * MIN_GRAB + sideCount * (MIN_GRAB + 4) >
     WIDTH - 32;
-  const docks = level.exits.flatMap(exit => {
-    const face = exitFace(level.grid, exit);
-    if (face === undefined) return [];
+  const gaps = frameGaps(level.grid, level.exits);
+  const docks = gaps.map(({ exit, face, edge }) => {
     const direction = outward[exit.side];
     const along = (exit.offset + exit.width / 2) * CELL;
     const across = (face + 0.5) * CELL;
@@ -204,10 +202,11 @@ function deriveBoardGeometry(level: LevelData) {
     const y = direction.y ? across + direction.y * CELL : along;
     const rng = new Phaser.Math.RandomDataGenerator([`${level.id}:${exit.id}`]);
     const receiverFrame = RECEIVERS[rng.between(0, RECEIVERS.length - 1)];
-    return [{ exit, direction, x, y, depth, receiverFrame, w: direction.x ? depth : exit.width * CELL,
-      h: direction.y ? CELL : exit.width * CELL }];
+    return { exit, direction, x, y, depth, receiverFrame, w: direction.x ? depth : exit.width * CELL,
+      h: direction.y ? CELL : exit.width * CELL, mouthX: direction.x ? edge * CELL : along,
+      mouthY: direction.y ? edge * CELL : along };
   });
-  return { compactSides, docks };
+  return { compactSides, docks, gaps };
 }
 
 export class BoardView {
@@ -223,19 +222,21 @@ export class BoardView {
   private readonly width: number;
   private readonly height: number;
   private readonly compactSides: boolean;
-  private left = -8;
+  private left = -FRAME_TEXTURE_PADDING;
   private right: number;
-  private top = -8;
+  private top = -FRAME_TEXTURE_PADDING;
   private bottom: number;
 
-  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground) {
+  constructor(private readonly scene: Phaser.Scene, level: LevelData, variant: LevelBackground, reduceMotion: boolean) {
     this.width = boardWidth(level.grid) * CELL;
     this.height = level.grid.length * CELL;
-    this.right = this.width + 8;
-    this.bottom = this.height + 8;
+    this.right = this.width + FRAME_TEXTURE_PADDING;
+    this.bottom = this.height + FRAME_TEXTURE_PADDING;
     this.layer = scene.add.container();
-    const table = tableTexture(scene, level.grid, this.width, this.height, variant);
-    this.layer.add(scene.add.image(-8, -8, table).setOrigin(0).setScale(1 / Math.ceil(scene.cameras.main.zoom)));
+    const density = Math.ceil(scene.cameras.main.zoom);
+    const table = tableTexture(scene, level, variant);
+    this.layer.add(scene.add.image(-FRAME_TEXTURE_PADDING, -FRAME_TEXTURE_PADDING, table).setOrigin(0).setScale(1 / density));
+    const colors = palette(scene).giftColors;
     const { compactSides, docks } = boardGeometry(level);
     this.compactSides = compactSides;
     for (const dock of docks) {
@@ -253,7 +254,7 @@ export class BoardView {
         track = scene.add.container(x, y, [
           scene.add.rectangle(0, 0, trackWidth, trackHeight, 0x795234),
           scene.add.rectangle(0, 0, direction.x ? trackWidth : 3, direction.y ? trackHeight : 3,
-            Phaser.Display.Color.HexStringToColor(palette(scene).giftColors[exit.color]).color),
+            Phaser.Display.Color.HexStringToColor(colors[exit.color]).color),
         ]);
         this.layer.addAt(plate, 1);
         this.layer.add(track);
@@ -276,11 +277,27 @@ export class BoardView {
       const receiver = sprite(scene, receiverFrame, 0, 0)
         .setDisplaySize(CELL * (sleigh ? 1.24 : 0.86), CELL * (sleigh ? 0.62 : 1))
         .setFlipX(sleigh && exit.side === Side.Left);
+      const { mouthX, mouthY } = dock;
+      const art = entranceTextures(scene, exit.width * CELL, colors[exit.color], density);
+      const mouth = scene.add.image(mouthX, mouthY, art.mouth).setAngle(exit.side * 90).setScale(1 / density);
+      const chevrons = scene.add.image(mouthX, mouthY, art.chevrons)
+        .setAngle(exit.side * 90).setScale(1 / density).setAlpha(0.8);
+      const entranceTween = reduceMotion ? undefined : scene.tweens.addCounter({
+        from: 0, to: 1, duration: 900, loop: -1,
+        onUpdate: tween => {
+          const progress = tween.getValue() ?? 0;
+          const offset = (progress - 0.5) * 8;
+          chevrons.setPosition(mouthX + direction.x * offset, mouthY + direction.y * offset)
+            .setAlpha(0.26 + 0.54 * Math.sin(Math.PI * progress));
+        },
+      });
       this.layer.add([image, receiver, elf]);
-      this.belts.set(exit.id, { image, plate, track, elf, receiver, sleigh, color: exit.color, side: exit.side });
+      this.belts.set(exit.id, { image, plate, track, mouth, chevrons, entranceTween, elf, receiver, sleigh,
+        color: exit.color, side: exit.side });
     }
     this.placeReceivers();
-    for (const { image, receiver } of this.belts.values()) {
+    for (const { image, receiver, mouth, chevrons } of this.belts.values()) {
+      this.layer.add([mouth, chevrons]);
       for (const part of [image, receiver]) part.setData({ boardX: part.x, boardY: part.y });
     }
     this.selection = scene.add.graphics();
@@ -288,6 +305,13 @@ export class BoardView {
     this.giftShadow = scene.add.image(0, 0, "__WHITE").setOrigin(0).setVisible(false);
     this.layer.add([this.selection, this.giftShadow, this.giftOutline]);
     this.layout();
+  }
+
+  setEntrancePaused(paused: boolean): void {
+    for (const { entranceTween } of this.belts.values()) {
+      if (paused) entranceTween?.pause();
+      else entranceTween?.resume();
+    }
   }
 
   private placeReceivers(): void {
@@ -439,6 +463,7 @@ export class BoardView {
     for (const [id, belt] of this.belts) {
       if (belt.color !== completed) continue;
       this.belts.delete(id);
+      belt.entranceTween?.remove();
       const { image, elf, receiver, sleigh, side } = belt;
       const direction = outward[side];
       const x = ((direction.x < 0 ? 0 : WIDTH) - this.layer.x) / this.layer.scaleX + direction.x * CELL;
@@ -479,11 +504,14 @@ export class BoardView {
         },
       });
       this.scene.tweens.add({
-        targets: [image, belt.plate, belt.track].filter(Boolean), alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
+        targets: [image, belt.plate, belt.track, belt.mouth, belt.chevrons].filter(Boolean),
+        alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
         onComplete: () => {
           image.destroy();
           belt.plate?.destroy();
           belt.track?.destroy();
+          belt.mouth.destroy();
+          belt.chevrons.destroy();
         },
       });
     }

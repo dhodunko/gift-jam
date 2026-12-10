@@ -50,3 +50,7 @@ Enable the cheat panel with `?cheats=1` and toggle **FPS/мс кадру** for a
 ## Level backgrounds
 
 `backgroundForLevel` shuffles Warm, Night and Snow for each group of three level pairs using a fixed seed. Game requests only its selected alternate PNG when the file is present in `public/assets` and its texture is absent. A missing texture uses the Warm backdrop and theme. The frame, shadow and HUD text colors follow the art handoff in `art/backgrounds/HANDOFF.md`. Use `Фон рівня` in the cheats panel to force a variant or return to automatic selection.
+
+The board renderer bakes the thicker rim and shadow into the table texture, keyed by theme, grid and exit openings. Each dock has cached entrance art in its gift colour. The chevrons pause under dialogs, on win or loss, and during scene suspension. Reduced motion keeps them static. The mouth and chevrons fade with the dock when its colour is cleared.
+
+For Unity, slice `conveyor-entrances.png` by palette row (72 px tall). Each row contains the one-, two- and three-cell mouth sprites (128, 256 and 384 px wide by 64 px tall) followed by the 48 × 72 px chevrons. All face up at double resolution.
