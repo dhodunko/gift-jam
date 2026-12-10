@@ -21,6 +21,51 @@ const right = { giftId: 1, dx: 1, dy: 0 };
 const left = { giftId: 1, dx: -1, dy: 0 };
 const down = { giftId: 1, dx: 0, dy: 1 };
 
+describe("free movement", () => {
+  it("stops exactly at the requested cell, even when more cells are open", () => {
+    const game = createGame(level());
+    expect(game.apply({ ...right, steps: 1 })).toMatchObject({ to: { x: 1, y: 0 }, blocked: false });
+    expect(game.apply({ ...right, steps: 1 })).toMatchObject({ to: { x: 2, y: 0 }, blocked: false });
+    expect(game.state().moves).toBe(2);
+  });
+
+  it("requires a step beyond the outer face to deliver", () => {
+    const game = createGame(level());
+    expect(game.apply({ ...right, steps: 3 })).toMatchObject({ to: { x: 3, y: 0 }, exitId: -1, blocked: false });
+    expect(game.state().status).toBe(GameStatus.Playing);
+    expect(game.apply({ ...right, steps: 0 })).toMatchObject({ exitId: -1, blocked: true });
+    expect(game.apply({ ...right, steps: 1 })).toMatchObject({ to: { x: 3, y: 0 }, exitId: 7, blocked: false });
+    expect(game.state()).toMatchObject({ status: GameStatus.Won, moves: 2 });
+  });
+
+  it("delivers in one command when the drag reaches beyond the face", () => {
+    const game = createGame(level());
+    expect(game.apply({ ...right, steps: 4 })).toMatchObject({ to: { x: 3, y: 0 }, exitId: 7 });
+    expect(game.state().moves).toBe(1);
+  });
+
+  it.each([
+    ["hole", ["..#.."], [gift()], exit()],
+    ["outside gap", [".. .."], [gift()], exit()],
+    ["other gift", ["....."], [gift(), gift(2, { x: 2 })], exit()],
+    ["foreign exit", [".."], [gift()], exit({ color: Blue })],
+  ] as const)("stops an oversized drag at a %s and bumps on the next drag", (_obstacle, grid, gifts, conveyor) => {
+    const game = createGame(level({ grid: [...grid], gifts: [...gifts], exits: [conveyor] }));
+    expect(game.apply({ ...right, steps: 20 })).toMatchObject({ to: { x: 1, y: 0 }, exitId: -1, blocked: false });
+    expect(game.apply({ ...right, steps: 20 })).toMatchObject({ to: { x: 1, y: 0 }, exitId: -1, blocked: true });
+    expect(game.state().moves).toBe(1);
+  });
+
+  it("bumps on invalid step counts without changing state", () => {
+    const game = createGame(level());
+    const before = game.state();
+    for (const steps of [0, -1, 1.5, Infinity, NaN]) {
+      expect(game.apply({ ...right, steps })).toMatchObject({ blocked: true, exitId: -1 });
+    }
+    expect(game.state()).toEqual(before);
+  });
+});
+
 describe("sliding and exits", () => {
   it("slides the full footprint up to a gift and ignores its own overlapping cells", () => {
     const game = createGame(level({
@@ -227,11 +272,11 @@ describe("events and timer", () => {
 
 describe("solver", () => {
   it("finds a deterministic shortest replay with queued gifts and a bounded expansion budget", () => {
-    const input = level({ timeLimit: 1, solution: [down], spawns: [{ gift: gift(2) }] });
+    const input = level({ grid: ["."], timeLimit: 1, solution: [down], spawns: [{ gift: gift(2) }] });
     expect(solve(input, 0)).toBeNull();
     expect(solve(input, 1)).toBeNull();
     const path = solve(input, 2);
-    expect(path).toEqual([right, { ...right, giftId: 2 }]);
+    expect(path).toEqual([{ ...right, steps: 1 }, { ...right, giftId: 2, steps: 1 }]);
     expect(solve(input, 100)).toEqual(path);
     const game = createGame(input);
     for (const move of path ?? []) expect(game.apply(move).blocked).toBe(false);
@@ -242,7 +287,20 @@ describe("solver", () => {
     const input = level({ grid: ["....", "...."], gifts: [gift(4, { y: 1 }), gift(1)],
       exits: [exit({ width: 2 }), exit({ id: 8, side: Side.Left, width: 2 })],
     });
-    expect(solve(input, 20)).toEqual([left, { ...left, giftId: 4 }]);
+    expect(solve(input, 20)).toEqual([{ ...left, steps: 1 }, { ...left, giftId: 4, steps: 1 }]);
+  });
+
+  it("finds a shortest route that needs a mid-board stop", () => {
+    const input = level({ grid: ["....", "...."], gifts: [gift(1, { y: 1 })],
+      exits: [exit({ side: Side.Top, offset: 1 })],
+    });
+    const game = createGame(input);
+    expect(game.apply(right).to.x).toBe(3);
+    const path = solve(input, 20);
+    expect(path).toEqual([{ ...right, steps: 1 }, { ...down, dy: -1, steps: 2 }]);
+    const replay = createGame(input);
+    for (const move of path ?? []) expect(replay.apply(move).blocked).toBe(false);
+    expect(replay.state()).toMatchObject({ status: GameStatus.Won, moves: 2 });
   });
 
   it("handles an already-won start and exhausts an impossible board with cycles", () => {

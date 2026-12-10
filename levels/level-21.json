@@ -11,24 +11,24 @@
     {
       "id": 1,
       "color": 0,
-      "x": 1,
-      "y": 1,
-      "w": 1,
+      "x": 0,
+      "y": 0,
+      "w": 2,
       "h": 1
     },
     {
       "id": 2,
       "color": 1,
-      "x": 0,
-      "y": 2,
+      "x": 2,
+      "y": 1,
       "w": 1,
-      "h": 1
+      "h": 2
     },
     {
       "id": 3,
       "color": 2,
-      "x": 5,
-      "y": 2,
+      "x": 2,
+      "y": 0,
       "w": 1,
       "h": 1
     },
@@ -36,7 +36,15 @@
       "id": 4,
       "color": 3,
       "x": 6,
-      "y": 1,
+      "y": 3,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 5,
+      "color": 4,
+      "x": 4,
+      "y": 3,
       "w": 1,
       "h": 1
     }
@@ -46,52 +54,87 @@
       "id": 1,
       "color": 0,
       "side": 3,
-      "offset": 1,
+      "offset": 2,
       "width": 1
     },
     {
       "id": 2,
       "color": 1,
-      "side": 0,
-      "offset": 0,
+      "side": 2,
+      "offset": 2,
       "width": 1
     },
     {
       "id": 3,
       "color": 2,
-      "side": 1,
-      "offset": 2,
+      "side": 2,
+      "offset": 0,
       "width": 1
     },
     {
       "id": 4,
       "color": 3,
+      "side": 1,
+      "offset": 1,
+      "width": 1
+    },
+    {
+      "id": 5,
+      "color": 4,
       "side": 2,
-      "offset": 6,
+      "offset": 4,
       "width": 1
     }
   ],
-  "timeLimit": 70,
+  "timeLimit": 82,
   "solution": [
     {
       "giftId": 1,
+      "dx": 0,
+      "dy": 1,
+      "steps": 2
+    },
+    {
+      "giftId": 1,
       "dx": -1,
-      "dy": 0
+      "dy": 0,
+      "steps": 1
     },
     {
       "giftId": 2,
       "dx": 0,
-      "dy": -1
+      "dy": 1,
+      "steps": 2
     },
     {
       "giftId": 3,
-      "dx": 1,
-      "dy": 0
+      "dx": -1,
+      "dy": 0,
+      "steps": 2
+    },
+    {
+      "giftId": 3,
+      "dx": 0,
+      "dy": 1,
+      "steps": 4
     },
     {
       "giftId": 4,
       "dx": 0,
-      "dy": 1
+      "dy": -1,
+      "steps": 2
+    },
+    {
+      "giftId": 4,
+      "dx": 1,
+      "dy": 0,
+      "steps": 1
+    },
+    {
+      "giftId": 5,
+      "dx": 0,
+      "dy": 1,
+      "steps": 1
     }
   ]
 }

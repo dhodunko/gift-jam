@@ -3,7 +3,6 @@
   "name": "Під дзвіночком",
   "grid": [
     ".....",
-    ".....",
     "..#..",
     ".....",
     "....."
@@ -13,14 +12,14 @@
       "id": 1,
       "color": 0,
       "x": 0,
-      "y": 1,
+      "y": 0,
       "w": 1,
       "h": 2
     },
     {
       "id": 2,
       "color": 1,
-      "x": 4,
+      "x": 0,
       "y": 2,
       "w": 1,
       "h": 1
@@ -28,8 +27,16 @@
     {
       "id": 3,
       "color": 2,
-      "x": 1,
-      "y": 4,
+      "x": 2,
+      "y": 3,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": 4,
+      "color": 3,
+      "x": 3,
+      "y": 1,
       "w": 1,
       "h": 1
     }
@@ -38,46 +45,69 @@
     {
       "id": 1,
       "color": 0,
-      "side": 2,
-      "offset": 1,
-      "width": 1
+      "side": 3,
+      "offset": 0,
+      "width": 2
     },
     {
       "id": 2,
       "color": 1,
-      "side": 0,
-      "offset": 4,
+      "side": 3,
+      "offset": 2,
       "width": 1
     },
     {
       "id": 3,
       "color": 2,
-      "side": 3,
+      "side": 2,
+      "offset": 1,
+      "width": 1
+    },
+    {
+      "id": 4,
+      "color": 3,
+      "side": 2,
       "offset": 4,
       "width": 1
     }
   ],
-  "timeLimit": 50,
+  "timeLimit": 64,
   "solution": [
     {
       "giftId": 1,
-      "dx": 1,
-      "dy": 0
+      "dx": -1,
+      "dy": 0,
+      "steps": 1
+    },
+    {
+      "giftId": 2,
+      "dx": -1,
+      "dy": 0,
+      "steps": 1
     },
     {
       "giftId": 3,
       "dx": -1,
-      "dy": 0
+      "dy": 0,
+      "steps": 1
     },
     {
-      "giftId": 1,
+      "giftId": 3,
       "dx": 0,
-      "dy": 1
+      "dy": 1,
+      "steps": 1
     },
     {
-      "giftId": 2,
+      "giftId": 4,
+      "dx": 1,
+      "dy": 0,
+      "steps": 1
+    },
+    {
+      "giftId": 4,
       "dx": 0,
-      "dy": -1
+      "dy": 1,
+      "steps": 3
     }
   ]
 }

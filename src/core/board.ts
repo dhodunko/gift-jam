@@ -62,10 +62,14 @@ export class Board {
     const vertical = Math.abs(dy) === 1 && dx === 0;
     if ((!horizontal && !vertical) || (horizontal && gift.axis === Axis.Vertical) ||
         (vertical && gift.axis === Axis.Horizontal)) return { state, result };
+    if (move.steps !== undefined && (!Number.isInteger(move.steps) || move.steps < 1)) {
+      return { state, result };
+    }
 
     const side = horizontal ? (dx < 0 ? Side.Left : Side.Right) : (dy < 0 ? Side.Top : Side.Bottom);
     const to = result.to;
-    while (true) {
+    const steps = move.steps ?? Infinity;
+    for (let travelled = 0; travelled < steps; travelled++) {
       const exit = this.matchExit(gift, to, side);
       if (exit) {
         result.exitId = exit.id;

@@ -18,7 +18,11 @@ export function boardWidth(grid: string[]): number {
 /** Coordinate of the first face's board cell along the axis of travel. */
 export function exitFace(grid: string[], exit: ExitDef): number | undefined {
   const vertical = exit.side === Side.Top || exit.side === Side.Bottom;
-  const span = vertical ? grid.length : boardWidth(grid);
+  const columns = boardWidth(grid);
+  const span = vertical ? grid.length : columns;
+  const laneCount = vertical ? columns : grid.length;
+  if (!Number.isInteger(exit.offset) || !Number.isInteger(exit.width)
+    || exit.offset < 0 || exit.width < 1 || exit.offset + exit.width > laneCount) return undefined;
   const step = exit.side === Side.Top || exit.side === Side.Left ? 1 : -1;
   const start = step === 1 ? 0 : span - 1;
   let face: number | undefined;

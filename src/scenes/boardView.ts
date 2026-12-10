@@ -75,6 +75,7 @@ export class BoardView {
   readonly gifts = new Map<number, Phaser.GameObjects.Image>();
   readonly belts = new Map<number, Belt>();
   private selection: Phaser.GameObjects.Graphics;
+  private giftOutline: Phaser.GameObjects.Graphics;
   private glow?: Phaser.FX.Glow;
   private selected?: Phaser.GameObjects.Image;
   private readonly width: number;
@@ -146,7 +147,8 @@ export class BoardView {
     }
     this.placeReceivers();
     this.selection = scene.add.graphics();
-    this.layer.add(this.selection);
+    this.giftOutline = scene.add.graphics();
+    this.layer.add([this.selection, this.giftOutline]);
     this.layout();
   }
 
@@ -192,6 +194,7 @@ export class BoardView {
     image.on("pointerdown", (pointer: Phaser.Input.Pointer) => pick(pointer, gift));
     this.layer.add(image);
     this.layer.bringToTop(this.selection);
+    this.layer.bringToTop(this.giftOutline);
     this.gifts.set(gift.id, image);
     return image;
   }
@@ -201,12 +204,14 @@ export class BoardView {
     this.glow = undefined;
     this.selected = undefined;
     this.selection.clear();
+    this.giftOutline.clear();
     if (!gift) return;
     const selected = this.gifts.get(gift.id);
     if (!selected) return;
     this.selected = selected;
-    this.selection.lineStyle(4, 0xffe7ad, 1)
-      .strokeRoundedRect(selected.x, selected.y, selected.displayWidth, selected.displayHeight, 8);
+    this.giftOutline.setPosition(selected.x, selected.y).lineStyle(4, 0xffe7ad, 1)
+      .strokeRoundedRect(0, 0, selected.displayWidth, selected.displayHeight, 8);
+    this.selection.lineStyle(4, 0xffe7ad, 1);
     for (const { image, color, side } of this.belts.values()) {
       if (color !== gift.color) continue;
       const vertical = side === Side.Left || side === Side.Right;
@@ -218,6 +223,11 @@ export class BoardView {
       selected.preFX.setPadding(8);
       this.glow = selected.preFX.addGlow(0xffdf99, 2, 0, false);
     }
+  }
+
+  moveSelection(x: number, y: number): void {
+    this.selected?.setPosition(x, y);
+    this.giftOutline.setPosition(x, y);
   }
 
   retireColor(completed: GiftColor, snow: Phaser.GameObjects.Particles.ParticleEmitter): void {

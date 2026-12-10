@@ -38,22 +38,28 @@ export function solve(level: LevelData, maxNodes: number): Move[] | null {
     const gifts = state.gifts.filter(gift => !gift.delivered).sort((a, b) => a.id - b.id);
     for (const gift of gifts) {
       for (const direction of directions) {
-        const move = { giftId: gift.id, ...direction };
-        const next = board.apply(state, move);
-        if (next.result.blocked) continue;
-        if (next.state.status === GameStatus.Won) {
-          const path = [move];
-          for (let parent = index; parent !== -1; parent = nodes[parent].parent) {
-            const prior = nodes[parent].move;
-            if (prior) path.push(prior);
+        for (let steps = 1; ; steps++) {
+          const move = { giftId: gift.id, ...direction, steps };
+          const { state: next, result } = board.apply(state, move);
+          const delivered = result.exitId !== -1;
+          const distance = Math.abs(result.to.x - gift.x) + Math.abs(result.to.y - gift.y);
+          if (result.blocked || (!delivered && distance < steps)) break;
+          if (next.status === GameStatus.Won) {
+            const path: Move[] = [move];
+            for (let parent = index; parent !== -1; parent = nodes[parent].parent) {
+              const prior = nodes[parent].move;
+              if (prior) path.push(prior);
+            }
+            return path.reverse();
           }
-          return path.reverse();
-        }
 
-        const key = stateKey(next.state);
-        if (visited[key]) continue;
-        visited[key] = true;
-        nodes.push({ state: next.state, parent: index, move });
+          const key = stateKey(next);
+          if (!visited[key]) {
+            visited[key] = true;
+            nodes.push({ state: next, parent: index, move });
+          }
+          if (delivered) break;
+        }
       }
     }
   }

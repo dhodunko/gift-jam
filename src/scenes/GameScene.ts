@@ -6,6 +6,7 @@ import { GIFT_SCALE, PARCEL_ATLAS } from "./giftTexture";
 import { BoardView, CELL, CONVEYOR_FAREWELL_MS } from "./boardView";
 import { isColorDone } from "./colorProgress";
 import { Cues } from "./cues";
+import { dragRange, type DragRange } from "./dragRange";
 import { LAST_LEVEL, TIME_COST, TIME_GRANT, WIDTH } from "./geometry";
 import { scenePorts, type ClearReward, type Popup, type ScenePorts } from "./ports";
 import { color, frameFor, label, palette, sprite } from "./presentation";
@@ -33,6 +34,8 @@ interface Attempt {
   delivery: Emitter;
   snow: Emitter;
   celebrate: Emitter;
+  bump: Phaser.Tweens.Tween;
+  bumpRequested: boolean;
   cues: Cues;
   timed: boolean;
   status: GameStatus;
@@ -49,8 +52,24 @@ interface Attempt {
   feedbackTimer?: Phaser.Time.TimerEvent;
 }
 
-interface Drag { pointerId: number; gift: GiftDef; x: number; y: number; sent: boolean }
+interface Drag {
+  pointerId: number;
+  giftId: number;
+  image: Phaser.GameObjects.Image;
+  pointerX: number;
+  pointerY: number;
+  startX: number;
+  startY: number;
+  horizontal: DragRange;
+  vertical: DragRange;
+  axis?: DragRange;
+  offset: number;
+  blockedDirection: number;
+}
 
+const DRAG_THRESHOLD = 8;
+const EXIT_THRESHOLD = 0.4;
+const SNAP_MS = 80;
 const DELIVERY_NOTES = [880, 1320];
 const CLEAR_NOTES = [660, 880, 1108, 1320];
 
@@ -100,11 +119,16 @@ export class GameScene extends Phaser.Scene {
     const delivery = this.emitter("spark", 56);
     const snow = this.emitter("snow", 32);
     const celebrate = this.emitter("star", 140);
+    const bump = this.tweens.add({
+      targets: this.cameras.main, scrollX: { from: 0, to: 1.8 }, duration: 26,
+      yoyo: true, repeat: 1, ease: "Sine.easeInOut", paused: true, persist: true,
+    });
     board.layer.add([delivery, snow]);
 
     const attempt: Attempt = {
       id, ports, game, level, board, dialogs: new DialogFlow(() => { if (this.attempt === attempt) attempt.lastTick = performance.now(); }),
-      timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, cues: new Cues(), timed: level.timeLimit > 0,
+      timer, remaining, balance, rewardCoin, feedback, flash, delivery, snow, celebrate, bump, cues: new Cues(), timed: level.timeLimit > 0,
+      bumpRequested: false,
       status: GameStatus.Playing, count: -1, seconds: -1, timeLeft: 0, hidden: false, leaving: false, animating: false, lastTick: 0,
     };
     this.attempt = attempt;
@@ -133,18 +157,10 @@ export class GameScene extends Phaser.Scene {
     game.on(GameEvent.LevelWon, () => this.queueTerminal(attempt, GameStatus.Won));
     game.on(GameEvent.LevelLost, () => this.queueTerminal(attempt, GameStatus.Lost));
 
-    const { GAME_OUT, POINTER_MOVE, POINTER_UP, POINTER_UP_OUTSIDE } = Phaser.Input.Events;
-    const release = (pointer: Phaser.Input.Pointer) => {
-      if (this.drag?.pointerId === pointer.id) this.clearDrag();
-    };
-    const canvas = this.game.canvas;
+    const { POINTER_MOVE, POINTER_UP, POINTER_UP_OUTSIDE } = Phaser.Input.Events;
     this.input.on(POINTER_MOVE, this.dragMove, this);
-    this.input.on(POINTER_UP, release);
-    this.input.on(POINTER_UP_OUTSIDE, release);
-    this.input.on(GAME_OUT, this.clearDrag, this);
-    const cancel = () => this.clearDrag();
-    canvas.addEventListener("pointercancel", cancel);
-    canvas.addEventListener("touchcancel", cancel);
+    this.input.on(POINTER_UP, this.releaseDrag, this);
+    this.input.on(POINTER_UP_OUTSIDE, this.releaseDrag, this);
     watchScene(this, hidden => {
       if (hidden && attempt.lastTick > 0 && !attempt.hidden && !attempt.dialogs.busy) this.tickTimer(attempt, true);
       attempt.hidden = hidden;
@@ -163,11 +179,8 @@ export class GameScene extends Phaser.Scene {
       this.attempt = undefined;
       this.drag = undefined;
       this.input.off(POINTER_MOVE, this.dragMove, this);
-      this.input.off(POINTER_UP, release);
-      this.input.off(POINTER_UP_OUTSIDE, release);
-      this.input.off(GAME_OUT, this.clearDrag, this);
-      canvas.removeEventListener("pointercancel", cancel);
-      canvas.removeEventListener("touchcancel", cancel);
+      this.input.off(POINTER_UP, this.releaseDrag, this);
+      this.input.off(POINTER_UP_OUTSIDE, this.releaseDrag, this);
       attempt.dialogs.close();
       attempt.tutorial?.close();
       attempt.cues.close();
@@ -179,8 +192,12 @@ export class GameScene extends Phaser.Scene {
 
   update(): void {
     const attempt = this.attempt;
-    if (!attempt || attempt.hidden || attempt.leaving || attempt.dialogs.busy || !attempt.timed || attempt.status !== GameStatus.Playing) return;
-    this.tickTimer(attempt, false);
+    if (!attempt || attempt.hidden || attempt.leaving || attempt.dialogs.busy || attempt.status !== GameStatus.Playing) return;
+    if (attempt.bumpRequested) {
+      attempt.bumpRequested = false;
+      attempt.bump.restart();
+    }
+    if (attempt.timed) this.tickTimer(attempt, false);
   }
 
   private tickTimer(attempt: Attempt, flush: boolean): void {
@@ -219,9 +236,17 @@ export class GameScene extends Phaser.Scene {
   private addGift(attempt: Attempt, gift: GiftDef): Phaser.GameObjects.Image {
     return attempt.board.addGift(gift, (pointer, selected) => {
       if (!this.ready(attempt) || this.drag || !pointer.primaryDown) return;
-      this.drag = { pointerId: pointer.id, gift: selected, x: pointer.x, y: pointer.y, sent: false };
+      const state = attempt.game.state();
+      const current = state.gifts.find(candidate => candidate.id === selected.id);
+      const image = attempt.board.gifts.get(selected.id);
+      if (!current || current.delivered || !image) return;
+      this.drag = {
+        pointerId: pointer.id, giftId: current.id, image, pointerX: pointer.x, pointerY: pointer.y,
+        startX: image.x, startY: image.y, offset: 0, blockedDirection: 0,
+        horizontal: dragRange(attempt.level, state, current, true),
+        vertical: dragRange(attempt.level, state, current, false),
+      };
       attempt.board.highlight(selected);
-      const image = attempt.board.gifts.get(selected.id)!;
       this.tweens.killTweensOf(image);
       image.setScale(GIFT_SCALE);
       this.tweens.add({ targets: image, scale: 1.055 * GIFT_SCALE, duration: 70, yoyo: true, ease: "Sine.easeOut" });
@@ -230,26 +255,79 @@ export class GameScene extends Phaser.Scene {
   }
 
   private clearDrag(): void {
-    if (!this.drag) return;
+    const drag = this.drag;
+    if (!drag) return;
     this.drag = undefined;
-    this.attempt?.board.highlight();
+    if (this.attempt) {
+      this.attempt.bumpRequested = false;
+      this.attempt.board.highlight();
+    }
+    this.tweens.killTweensOf(drag.image);
+    drag.image.setPosition(drag.startX, drag.startY).setScale(GIFT_SCALE);
   }
 
   private dragMove(pointer: Phaser.Input.Pointer): void {
     const attempt = this.attempt;
     const drag = this.drag;
     if (!attempt || !drag || drag.pointerId !== pointer.id) return;
-    if (!pointer.isDown) { this.clearDrag(); return; }
-    if (drag.sent || !this.ready(attempt)) return;
-    const x = pointer.x - drag.x;
-    const y = pointer.y - drag.y;
-    if (Math.max(Math.abs(x), Math.abs(y)) < 12) return;
+    if (!pointer.primaryDown || !this.ready(attempt)) { this.clearDrag(); return; }
+    this.trackDrag(attempt, drag, pointer, true);
+  }
+
+  private trackDrag(attempt: Attempt, drag: Drag, pointer: Phaser.Input.Pointer, preview: boolean): void {
+    const x = pointer.x - drag.pointerX;
+    const y = pointer.y - drag.pointerY;
+    if (!drag.axis) {
+      if (Math.max(Math.abs(x), Math.abs(y)) < DRAG_THRESHOLD) return;
+      drag.axis = Math.abs(x) >= Math.abs(y) ? drag.horizontal : drag.vertical;
+    }
+    const horizontal = drag.axis === drag.horizontal;
+    const offset = (horizontal ? x : y) / (attempt.board.layer.scaleX * CELL);
+    const direction = Math.sign(offset);
+    const limit = offset < 0 ? drag.axis.negative : drag.axis.positive;
+    const max = limit.cells + Number(limit.canExit);
+    drag.offset = direction * Math.min(Math.abs(offset), max);
+
+    const overshoot = limit.canExit ? 0 : Math.max(0, Math.abs(offset) - max) * CELL;
+    const blockedDirection = overshoot > 4 ? direction : 0;
+    if (blockedDirection && blockedDirection !== drag.blockedDirection) attempt.bumpRequested = true;
+    if (blockedDirection || overshoot === 0) drag.blockedDirection = blockedDirection;
+    if (!preview) return;
+    const position = drag.offset * CELL + direction * Math.min(3, overshoot * 0.22);
+    attempt.board.moveSelection(drag.startX + (horizontal ? position : 0), drag.startY + (horizontal ? 0 : position));
+  }
+
+  private releaseDrag(pointer: Phaser.Input.Pointer): void {
+    const attempt = this.attempt;
+    const drag = this.drag;
+    if (!attempt || !drag || drag.pointerId !== pointer.id || pointer.primaryDown) return;
+    if (pointer.wasCanceled || !this.ready(attempt)) { this.clearDrag(); return; }
+    this.trackDrag(attempt, drag, pointer, false);
     this.tickTimer(attempt, true);
     if (!this.ready(attempt)) return;
-    const horizontal = Math.abs(x) >= Math.abs(y);
-    const move: Move = { giftId: drag.gift.id, dx: horizontal ? Math.sign(x) : 0, dy: horizontal ? 0 : Math.sign(y) };
-    drag.sent = true;
+    this.drag = undefined;
     attempt.board.highlight();
+
+    const distance = Math.abs(drag.offset);
+    const limit = drag.offset < 0 ? drag.axis?.negative : drag.axis?.positive;
+    const steps = limit
+      ? Math.min(Math.round(distance), limit.cells) + Number(limit.canExit && distance > limit.cells + EXIT_THRESHOLD)
+      : 0;
+    if (steps === 0) {
+      this.tweens.killTweensOf(drag.image);
+      drag.image.setScale(GIFT_SCALE);
+      if (drag.image.x !== drag.startX || drag.image.y !== drag.startY) {
+        attempt.animating = true;
+        this.tweens.add({
+          targets: drag.image, x: drag.startX, y: drag.startY, duration: SNAP_MS, ease: "Cubic.easeOut",
+          onComplete: () => this.movementDone(attempt),
+        });
+      }
+      return;
+    }
+    const horizontal = drag.axis === drag.horizontal;
+    const direction = Math.sign(drag.offset);
+    const move: Move = { giftId: drag.giftId, dx: horizontal ? direction : 0, dy: horizontal ? 0 : direction, steps };
     this.moveX = move.dx;
     this.moveY = move.dy;
     attempt.game.apply(move);
@@ -262,21 +340,21 @@ export class GameScene extends Phaser.Scene {
     image.setScale(GIFT_SCALE);
     attempt.animating = true;
     if (result.blocked) {
+      image.setPosition(result.from.x * CELL + 3, result.from.y * CELL + 3);
       this.tweens.add({
         targets: image, x: image.x + this.moveX * 5, y: image.y + this.moveY * 5,
         duration: 55, yoyo: true, ease: "Sine.easeOut", onComplete: () => this.finishMove(attempt, result),
       });
-      this.tweens.add({
-        targets: this.cameras.main, scrollX: 1.8, duration: 26, yoyo: true, repeat: 1, ease: "Sine.easeInOut",
-      });
+      attempt.bump.restart();
       return;
     }
     attempt.tutorial?.close();
     attempt.tutorial = undefined;
     const x = result.to.x * CELL + 3;
     const y = result.to.y * CELL + 3;
-    const distance = Math.abs(result.from.x - result.to.x) + Math.abs(result.from.y - result.to.y);
+    const remaining = Math.abs(x - image.x) + Math.abs(y - image.y);
     const belt = attempt.board.belts.get(result.exitId);
+    const passedEdge = belt && ((image.x - x) * this.moveX + (image.y - y) * this.moveY) > 0;
     const arrive = () => {
       if (this.attempt !== attempt) return;
       if (result.exitId === -1) { this.finishMove(attempt, result); return; }
@@ -294,7 +372,7 @@ export class GameScene extends Phaser.Scene {
       attempt.board.layer.bringToTop(image);
       attempt.board.layer.bringToTop(attempt.delivery);
       attempt.board.layer.bringToTop(attempt.snow);
-      image.setOrigin(0.5).setPosition(x + image.displayWidth / 2, y + image.displayHeight / 2);
+      image.setOrigin(0.5).setPosition(image.x + image.displayWidth / 2, image.y + image.displayHeight / 2);
       const launchX = belt.image.x;
       const launchY = belt.image.y;
       const launchScale = Math.min(0.67, 0.57 * CELL / Math.max(image.width, image.height));
@@ -328,9 +406,10 @@ export class GameScene extends Phaser.Scene {
         }),
       });
     };
-    if (distance === 0) arrive();
+    if (remaining === 0 || passedEdge) arrive();
     else this.tweens.add({
-      targets: image, x, y, duration: Math.min(300, 115 + distance * 24), ease: "Cubic.easeOut", onComplete: arrive,
+      targets: image, x, y, duration: Math.min(300, SNAP_MS + Math.max(0, remaining - CELL / 2) * 0.4),
+      ease: "Cubic.easeOut", onComplete: arrive,
     });
   }
 
