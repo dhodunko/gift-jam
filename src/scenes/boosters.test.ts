@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import { EventEmitter } from "eventemitter3";
 import { describe, expect, it, vi } from "vitest";
 import { BoosterBar } from "./boosters";
 import { GameStatus, GiftColor } from "../shared/types";
