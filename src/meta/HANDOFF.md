@@ -12,6 +12,8 @@ canPlay(): boolean
 maxLives(): number
 beginAttempt(levelId: number): number | null
 finalizeLoss(attemptId: number): boolean
+offerLossInterstitial(levelId: number, nowMs: number): boolean
+beginLossInterstitial(attemptId: number, nowMs: number): boolean
 clear(levelId: number): MenuClearReward
 decoration(): DecorationProgress
 difficulty(levelId: number): LevelDifficulty | null
@@ -43,6 +45,7 @@ finishSpin(spinId: number): boolean
 - Acquire browser storage in a try block and supply a session store if acquisition fails. Use one Meta instance per application. Denied or full storage leaves transaction results in memory. Attempt IDs and wheel animation IDs are local to that instance. Concurrent tabs have independent in-memory state.
 - For ads, use `canAd(placement: string, levelId: number, nowMs: number): boolean` and `finishAd(placement: string, levelId: number, nowMs: number, completed: boolean, done: (granted: boolean) => void): void`. A completed first-clear double ad grants additional coins. Unclaimed double rewards expire on retry, level change or reload.
 - Call `offerInterstitial(levelId: number, nowMs: number): boolean` on a win transition. Prompt cooldown starts immediately, including when declined. On consent, call `beginInterstitial(levelId: number, nowMs: number): boolean` before the countdown. This records the impression and lets completion and early close advance the flow. Prompt and impression history retain their separate existing storage keys. No Ads disables interstitials and preserves voluntary rewarded ads.
+- Call `offerLossInterstitial(levelId, nowMs)` before `finalizeLoss` when the player chooses retry or menu from a timeout popup that offered rewarded time. A true result records the prompt and starts the shared three-minute cooldown. Finalize the loss immediately. On consent, call beginLossInterstitial with that attempt ID to record the impression before starting the countdown. Navigate on skip, completion or early close. The loss placement starts at level 18 and leaves between-level spacing intact.
 - `purchase(id: string, confirmed: boolean, done: (granted: boolean) => void): void` and ad callbacks complete synchronously after updating state. `buyTime(): boolean` remains available to the existing Game scene.
 
 The prototype uses a 100-coin full refill with five max lives, no regeneration, and one free spin per UTC day. Refill and wheel balance are in `economy.json`. The leaderboard and purchases use local demo data and mock transactions.

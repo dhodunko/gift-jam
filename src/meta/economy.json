@@ -20,7 +20,7 @@
     }
   },
   "time": { "cost": 100, "seconds": 30 },
-  "interstitial": { "firstLevel": 6, "levelGap": 3, "intervalMs": 180000 },
+  "interstitial": { "firstLevel": 6, "lossFirstLevel": 18, "levelGap": 3, "intervalMs": 180000 },
   "shop": [
     { "id": "coinsSmall", "label": "Малий пакунок монет", "coins": 100 },
     { "id": "coinsLarge", "label": "Великий пакунок монет", "coins": 300 },
