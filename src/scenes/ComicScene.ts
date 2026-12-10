@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { t } from "../i18n";
 import { fitText } from "../i18n/fitText";
+import { dialogButtonFrame, preloadDialogAtlas } from "../ui/dialogButtons";
 import { audio } from "./audio/AudioBus";
 import { COMIC_PANELS, nextComicPanel } from "./comic";
 import { HEIGHT, WIDTH } from "./geometry";
@@ -35,6 +36,7 @@ export class ComicScene extends Phaser.Scene {
   constructor() { super("Comic"); }
 
   preload(): void {
+    preloadDialogAtlas(this);
     const files = Object.keys(import.meta.glob(["/public/assets/comic.png", "/public/assets/comic.json"]));
     if (files.length === 2 && !this.textures.exists(ATLAS)) {
       const asset = `${import.meta.env.BASE_URL}assets/comic`;
@@ -69,11 +71,16 @@ export class ComicScene extends Phaser.Scene {
     const dots = panels.map((_, index) => this.add.circle(WIDTH / 2 + (index - 1.5) * 19, 817, 4)
       .setStrokeStyle(1.5, 0x38231c).setDepth(3));
 
-    const start = this.add.graphics().setDepth(2)
-      .fillStyle(0x38231c).fillRoundedRect(83, 662, 224, 62, 18)
-      .fillStyle(0x9c3539).fillRoundedRect(86, 664, 218, 54, 15)
-      .lineStyle(2, 0xf6ca82).strokeRoundedRect(86, 664, 218, 54, 15);
-    const startText = fitText(label(this, WIDTH / 2, 691, t("comic.start"), 27).setDepth(3), 190, 15);
+    const startFrame = dialogButtonFrame("positive");
+    const renderer = this.game.renderer;
+    const startFace = renderer && "gl" in renderer
+      && this.textures.exists("dialog") && this.textures.get("dialog").has(startFrame)
+      ? this.add.nineslice(0, 0, "dialog", startFrame, 448, 124, 32, 32, 32, 40).setScale(0.5)
+      : this.add.graphics()
+        .fillStyle(0x245b46).fillRoundedRect(-112, -31, 224, 62, 12)
+        .lineStyle(2, 0x593e36).strokeRoundedRect(-112, -31, 224, 62, 12);
+    const startText = fitText(label(this, 0, 0, t("comic.start"), 27), 190, 15);
+    const start = this.add.container(WIDTH / 2, 691, [startFace, startText]).setDepth(2);
     const startHit = this.add.zone(WIDTH / 2, 691, 224, 62).setInteractive({ useHandCursor: true });
     const skipBounds = new Phaser.Geom.Rectangle();
     const skipHit = this.add.zone(WIDTH - 12, 12, 122, 44).setOrigin(1, 0)
@@ -90,6 +97,12 @@ export class ComicScene extends Phaser.Scene {
     let panel = 1;
     let finished = false;
     let fade: Phaser.Tweens.Tween | undefined;
+    let startPulse: Phaser.Tweens.Tween | undefined;
+    const stopStartPulse = () => {
+      if (!startPulse) return;
+      if (!startPulse.isDestroyed()) startPulse.remove().destroy();
+      startPulse = undefined;
+    };
     const timer = this.time.addEvent({ delay: PANEL_MS, loop: true, callback: () => advance() });
     const render = (animate: boolean) => {
       fade?.remove();
@@ -106,15 +119,20 @@ export class ComicScene extends Phaser.Scene {
       dots.forEach((dot, index) => dot.setFillStyle(index + 1 === panel ? 0xffda88 : 0xbaa397));
       const last = panel === COMIC_PANELS;
       start.setVisible(last);
-      startText.setVisible(last);
       startHit.input!.enabled = last;
       timer.paused = last;
+      if (last && !reduceMotion) {
+        startPulse = this.tweens.add({
+          targets: start, scale: 1.06, duration: 450, ease: "Sine.InOut", yoyo: true, repeat: -1,
+        });
+      }
     };
     const advance = (skip = false) => {
       if (finished) return;
       const next = nextComicPanel(panel, skip);
       if (next === null) {
         finished = true;
+        stopStartPulse();
         timer.paused = true;
         if (!replay) meta.markComicSeen();
         this.scene.start("Menu", {});
@@ -149,6 +167,7 @@ export class ComicScene extends Phaser.Scene {
       releaseKeyboard();
       timer.remove();
       fade?.remove();
+      stopStartPulse();
       for (const key of ownedTextures) this.textures.remove(key);
     });
   }
