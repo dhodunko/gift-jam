@@ -1,25 +1,55 @@
 import type Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { MENU_ATLAS } from "../ui/menuPopups";
+import economy from "../meta/economy.json";
+
+export const FURNITURE_ATLAS = "furniture";
+const { treeStage, maxStage } = economy.demoBalance.decoration;
+const FURNITURE_LAYERS = [
+  { stage: 8, frame: "furniture_shelf_lamp", x: 6, y: 176 },
+  { stage: 8, frame: "furniture_lamp_glow", x: 6, y: 176 },
+  { stage: 6, frame: "furniture_fireplace", x: 321, y: 416 },
+  { stage: 6, frame: "furniture_fireplace_glow", x: 321, y: 416 },
+  { stage: 5, frame: "furniture_armchair", x: 1, y: 431 },
+  { stage: 7, frame: "furniture_gifts_pile", x: 220, y: 502 },
+];
+const REVEAL_CENTERS = [
+  { x: 195, y: 461 }, { x: 195, y: 342 }, { x: 195, y: 342 }, { x: 195, y: 183 },
+  { x: 35, y: 472 }, { x: 355, y: 477 }, { x: 258, y: 521 }, { x: 36, y: 209 },
+];
 
 export function menuArt(scene: Phaser.Scene, frame: string, x: number, y: number): Phaser.GameObjects.Image {
   return scene.add.image(x, y, MENU_ATLAS, frame).setOrigin(0, 0).setScale(0.5);
 }
 
 export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: boolean) {
-  const stages: Phaser.GameObjects.Image[][] = [[], [], [], [], []];
+  const stages = Array.from({ length: maxStage + 1 }, (): Phaser.GameObjects.Image[] => []);
   const layerOrder = new Map<Phaser.GameObjects.Image, number>();
+  let treeLayers = 0;
   const layer = (unlock: number, frame: string, x: number, y: number) => {
-    const depth = -1 + layerOrder.size * 0.05;
+    const depth = -1 + treeLayers++ * 0.05;
     const image = menuArt(scene, frame, x, y).setDepth(depth);
     layerOrder.set(image, depth);
     if (unlock > 0) {
-      image.setOrigin(0.5).setPosition(x + image.displayWidth / 2, y + image.displayHeight / 2);
       image.setVisible(stage >= unlock);
       stages[unlock].push(image);
     }
     return image;
   };
+
+  const furniture = scene.textures.exists(FURNITURE_ATLAS) ? scene.textures.get(FURNITURE_ATLAS) : undefined;
+  let hearthGlow: Phaser.GameObjects.Image | undefined;
+  let lampGlow: Phaser.GameObjects.Image | undefined;
+  for (const [index, prop] of FURNITURE_LAYERS.entries()) {
+    if (!furniture?.has(prop.frame)) continue;
+    const depth = -1.9 + index * 0.05;
+    const image = scene.add.image(prop.x, prop.y, FURNITURE_ATLAS, prop.frame)
+      .setOrigin(0).setScale(0.5).setDepth(depth).setVisible(stage >= prop.stage);
+    stages[prop.stage].push(image);
+    layerOrder.set(image, depth);
+    if (prop.frame === "furniture_fireplace_glow") hearthGlow = image;
+    if (prop.frame === "furniture_lamp_glow") lampGlow = image;
+  }
 
   layer(0, "tree_bare", 80, 189);
   layer(3, "garland_off", 95, 249);
@@ -30,14 +60,20 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
   layer(1, "santa_with_gifts", 65, 437);
   layer(2, "mrs_claus", 267, 437);
   layer(0, "logo_plaque", 140, 47);
-  layer(4, "ribbon", 100, 540);
+  layer(maxStage, "ribbon", 100, 540);
 
   const sparkles = scene.add.particles(0, 0, MENU_ATLAS, {
     frame: "star", emitting: false, reserve: 48, maxAliveParticles: 48,
-    speed: { min: 35, max: 155 }, lifespan: { min: 320, max: 620 },
+    speed: { min: 35, max: 155 }, lifespan: { min: 260, max: 440 },
     scale: { start: 0.13, end: 0 }, alpha: { start: 1, end: 0 },
     rotate: { min: 0, max: 150 }, gravityY: 45, blendMode: "ADD",
   }).setDepth(12);
+  const embers = hearthGlow && scene.add.particles(0, 0, MENU_ATLAS, {
+    frame: "star", emitting: false, reserve: 16, maxAliveParticles: 16,
+    speedX: { min: -11, max: 11 }, speedY: { min: -36, max: -18 },
+    lifespan: { min: 230, max: 480 }, tint: 0xffae49,
+    scale: { start: 0.045, end: 0 }, alpha: { start: 0.85, end: 0 }, blendMode: "ADD",
+  }).setDepth(hearthGlow.depth + 0.025);
   const dim = scene.add.rectangle(195, 422, 430, 900, 0x000000, 0.3).setDepth(10).setVisible(false);
   const flash = scene.add.rectangle(195, 422, 430, 900, 0xffd67a).setDepth(13).setVisible(false);
   const ring = scene.add.graphics().lineStyle(2, 0xffdf88, 0.8).strokeEllipse(0, 0, 142, 84)
@@ -54,12 +90,21 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
       targets: glow, alpha: 0.5, duration: 1900, ease: "Sine.InOut", yoyo: true, repeat: -1,
       onYoyo: () => sparkles.explode(4, 195, 185),
     }));
+    if (stage >= 6 && hearthGlow) twinkles.push(scene.tweens.add({
+      targets: hearthGlow, alpha: 0.48, duration: 310, ease: "Sine.InOut", yoyo: true, repeat: -1,
+      onYoyo: () => embers?.explode(3, 355, 477),
+    }));
+    if (stage >= 8 && lampGlow) twinkles.push(scene.tweens.add({
+      targets: lampGlow, alpha: 0.66, duration: 1300, ease: "Sine.InOut", yoyo: true, repeat: -1,
+    }));
   };
   const stopTwinkles = () => {
     for (const tween of twinkles) tween.remove();
     twinkles.length = 0;
     lights.setAlpha(1);
     glow.setAlpha(1);
+    hearthGlow?.setAlpha(1);
+    lampGlow?.setAlpha(1);
   };
   twinkle();
 
@@ -69,14 +114,17 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
       stage = nextStage;
       const images = stages[stage];
       for (const image of images) image.setAlpha(0).setVisible(true);
-      if (stage < 4) audio.play("decoration_stage_up");
+      if (stage !== treeStage && stage !== maxStage) audio.play("decoration_stage_up");
       if (stage >= 3) audio.play("decoration_accent");
 
       if (!reduceMotion) {
-        for (const image of images) image.setScale(0.34).setDepth(11);
+        for (const image of images) {
+          image.setOrigin(0.5).setPosition(image.x + image.displayWidth / 2, image.y + image.displayHeight / 2)
+            .setScale(0.34).setDepth(11);
+        }
         dim.setVisible(true);
-        const accentY = stage === 4 ? 183 : stage === 1 ? 461 : 342;
-        ring.setPosition(195, accentY).setScale(0.65).setAlpha(1).setVisible(true);
+        const { x, y } = REVEAL_CENTERS[stage - 1];
+        ring.setPosition(x, y).setScale(0.65).setAlpha(1).setVisible(true);
         flash.setAlpha(0.4).setVisible(true);
         scene.tweens.add({
           targets: ring, scale: 1.55, alpha: 0, duration: 440, ease: "Cubic.Out",
@@ -86,27 +134,38 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
           targets: flash, alpha: 0, duration: 180, ease: "Cubic.Out",
           onComplete: () => flash.setVisible(false),
         });
-        sparkles.explode(14, 137, accentY);
-        sparkles.explode(14, 195, accentY - 30);
-        sparkles.explode(14, 253, accentY);
+        const spread = stage > treeStage ? 22 : 58;
+        sparkles.explode(14, x - spread, y);
+        sparkles.explode(14, x, y - 30);
+        sparkles.explode(14, x + spread, y);
         camera.shake(135, 0.002);
         scene.tweens.add({
           targets: camera, zoomX: camera.zoomX * 1.03, zoomY: camera.zoomY * 1.03,
           duration: 150, ease: "Sine.InOut", yoyo: true,
         });
       }
+      if (images.length === 0) {
+        scene.time.delayedCall(reduceMotion ? 230 : 450, finish);
+        return;
+      }
       scene.tweens.add({
         targets: images,
         alpha: { value: 1, duration: reduceMotion ? 230 : 200, ease: "Sine.Out" },
         scale: { value: 0.5, duration: reduceMotion ? 230 : 450, ease: reduceMotion ? "Linear" : "Back.Out" },
-        onComplete: () => {
-          for (const image of images) image.setDepth(layerOrder.get(image)!);
-          dim.setVisible(false);
-          if (stage === 4) audio.play("tree_completed");
-          twinkle();
-          done();
-        },
+        onComplete: finish,
       });
+      function finish() {
+        for (const image of images) {
+          if (!reduceMotion) {
+            image.setOrigin(0).setPosition(image.x - image.displayWidth / 2, image.y - image.displayHeight / 2);
+          }
+          image.setDepth(layerOrder.get(image)!);
+        }
+        dim.setVisible(false);
+        if (stage === treeStage || stage === maxStage) audio.play("tree_completed");
+        twinkle();
+        done();
+      }
     },
     sparkleAt(x: number, y: number) {
       if (!reduceMotion) sparkles.explode(6, x, y);
@@ -117,13 +176,18 @@ export function addMenuTree(scene: Phaser.Scene, stage: number, reduceMotion: bo
       if (reduced) {
         stopTwinkles();
         sparkles.killAll();
+        embers?.killAll();
       } else twinkle();
     },
     suspend(hidden: boolean) {
       if (hidden) {
         sparkles.pause();
+        embers?.pause();
         camera.shakeEffect.reset();
-      } else sparkles.resume();
+      } else {
+        sparkles.resume();
+        embers?.resume();
+      }
     },
   };
 }

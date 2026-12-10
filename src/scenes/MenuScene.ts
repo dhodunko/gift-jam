@@ -2,9 +2,10 @@ import Phaser from "phaser";
 import { audio } from "./audio/AudioBus";
 import { CoinPurchaseResult, type MenuShopItem } from "../meta";
 import economy from "../meta/economy.json";
-import { avatarFrame, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
+import { avatarFrame, MENU_ATLAS, showMenuShop, showProfile, showWheel } from "../ui/menuPopups";
 import { showModal } from "../ui/modal";
-import { addMenuTree, menuArt } from "./menuTree";
+import { HEIGHT } from "./geometry";
+import { addMenuTree, FURNITURE_ATLAS, menuArt } from "./menuTree";
 import { scenePorts } from "./ports";
 import { keyboardButtons, label } from "./presentation";
 import { DialogFlow, watchScene } from "./sceneFlow";
@@ -33,7 +34,7 @@ const PLAY_Y = 688;
 const PLAY_WIDTH = 224;
 const DECOR_X = 348;
 const DECOR_SIZE = 72;
-const { pointsPerStage, maxStage, finishedLabel } = economy.demoBalance.decoration;
+const { pointsPerStage, treeStage, maxStage, treeFinishedLabel, finishedLabel } = economy.demoBalance.decoration;
 type MenuText = (x: number, y: number, value: string, size: number, ink?: string) => Phaser.GameObjects.Text;
 type MenuControl = (x: number, y: number, w: number, h: number, action: () => void) => void;
 
@@ -51,6 +52,7 @@ export class MenuScene extends Phaser.Scene {
     const controls: Phaser.GameObjects.Zone[] = [];
     let leaving = false;
     let revealing = false;
+    let pressGeneration = 0;
     const dialogs = new DialogFlow(() => { if (!leaving) refreshHud?.(); });
     let refreshHud: (() => void) | undefined;
     const control = (x: number, y: number, width: number, height: number, action: () => void) => {
@@ -69,13 +71,17 @@ export class MenuScene extends Phaser.Scene {
         action();
       };
       let pressed: number | undefined;
+      let pressedGeneration: number;
       hit.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-        if (pointer.wasTouch || pointer.button === 0) pressed = pointer.id;
+        if (!revealing && (pointer.wasTouch || pointer.button === 0)) {
+          pressed = pointer.id;
+          pressedGeneration = pressGeneration;
+        }
       });
       hit.on("pointerup", (pointer: Phaser.Input.Pointer) => {
         if (pressed !== pointer.id) return;
         pressed = undefined;
-        if (!pointer.wasCanceled) activate();
+        if (!pointer.wasCanceled && pressedGeneration === pressGeneration) activate();
       });
       hit.on("pointerout", () => { pressed = undefined; outline.setVisible(false); });
       hit.on("activate", activate);
@@ -94,9 +100,45 @@ export class MenuScene extends Phaser.Scene {
       const state = meta.state();
       let progress = meta.decoration();
       const preview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get("decor") : null;
-      const previewStage = preview !== null && /^[0-4]$/.test(preview) ? Number(preview) : undefined;
+      const previewStage = preview !== null && /^\d$/.test(preview) && Number(preview) <= maxStage
+        ? Number(preview) : undefined;
       let reduceMotion = state.settings.reduceMotion;
+      let suspended = false;
       const tree = addMenuTree(this, previewStage ?? progress.stage, reduceMotion);
+      const flyers = [0, 1, 2].map(() => art("star", PLAY_X, PLAY_Y).setOrigin(0.5).setDepth(9).setVisible(false));
+      const groups: { container: Phaser.GameObjects.Container; x: number; y: number; delay: number }[] = [];
+      let groupStart = this.children.length;
+      const group = (x: number, y: number, delay: number) => {
+        const container = this.add.container(0, 0, this.children.list.slice(groupStart));
+        groups.push({ container, x, y, delay });
+        groupStart = this.children.length;
+      };
+      const moveUi = (out: boolean, done: () => void) => {
+        if (reduceMotion) {
+          const targets = groups.map(({ container }) => container);
+          if (!out) for (const container of targets) container.setVisible(true);
+          this.tweens.add({
+            targets, alpha: out ? 0 : 1, duration: 110, ease: "Sine.InOut",
+            onComplete: () => {
+              if (out) for (const container of targets) container.setVisible(false);
+              done();
+            },
+          });
+          return;
+        }
+        let remaining = groups.length;
+        for (const { container, x, y, delay } of groups) {
+          if (!out) container.setVisible(true);
+          this.tweens.add({
+            targets: container, x: out ? x : 0, y: out ? y : 0,
+            delay, duration: out ? 250 : 300, ease: out ? "Cubic.In" : "Cubic.Out",
+            onComplete: () => {
+              if (out) container.setVisible(false);
+              if (--remaining === 0) done();
+            },
+          });
+        }
+      };
 
       art("cream_chip", 52, 6);
       art("cream_chip", 159, 6).setDisplaySize(104, 50);
@@ -112,26 +154,11 @@ export class MenuScene extends Phaser.Scene {
       const coinCount = text(99, 31, "", 17);
       const lifeCount = text(202, 31, "", 17);
       const points = text(312, 31, "", 17);
-      const play = meta.currentLevel();
-      const difficulty = play === null ? null : meta.difficulty(play);
-      const style = DIFFICULTIES[difficulty?.difficulty ?? "normal"];
-      const plate = art(style.frame, PLAY_X, PLAY_Y).setOrigin(0.5).setDisplaySize(PLAY_WIDTH, 88);
-      const playText = text(PLAY_X, 673, "", 22, "#fff6d9");
-      const badge = this.add.graphics().fillStyle(style.chip).fillRoundedRect(116, 692, 158, 22, 11);
-      const difficultyText = text(195, 703, difficulty ? `${difficulty.symbol}  ${difficulty.label}` : "", 14, "#fff6d9");
-      refreshHud = () => {
-        const { coins, lives } = meta.state();
-        coinCount.setText(String(coins)).setScale(Math.min(1, 33 / coinCount.width), 1);
-        lifeCount.setText(`${lives}/${meta.maxLives()}`);
-        const playable = play !== null && lives > 0;
-        plate.setAlpha(playable ? 1 : 0.72);
-        playText.setText(play === null ? "Усі рівні пройдено!" : playable ? `Грати · Рівень ${play}` : "Немає життів");
-        playText.setScale(Math.min(1, (PLAY_WIDTH - 22) / playText.width), 1);
-        badge.setVisible(play !== null);
-        difficultyText.setVisible(play !== null).setText(playable && difficulty
-          ? `${difficulty.symbol}  ${difficulty.label}` : "Поповнити життя");
-      };
-
+      control(33, 33, 66, 66, () => dialogs.show(once => showProfile(this, meta.profile(), once(() => {}))));
+      control(135, 33, 66, 66, () => shop("coins"));
+      control(240, 33, 66, 66, () => offer("lives"));
+      control(357, 33, 66, 66, () => settings());
+      group(0, -72, 0);
       const settings = () => {
         const flags = meta.state().settings;
         dialogs.show((once, live) => ui.showSettings(this, flags.music, flags.sfx, live((music, sfx, reduced) => {
@@ -222,10 +249,6 @@ export class MenuScene extends Phaser.Scene {
         }));
       };
 
-      control(33, 33, 66, 66, () => dialogs.show(once => showProfile(this, meta.profile(), once(() => {}))));
-      control(135, 33, 66, 66, () => shop("coins"));
-      control(240, 33, 66, 66, () => offer("lives"));
-      control(357, 33, 66, 66, settings);
       const tile = (x: number, y: number, frame: string, caption: string, run: () => void) => {
         art("side_tile", x, y);
         art(frame, x + 14, y + 4);
@@ -234,13 +257,35 @@ export class MenuScene extends Phaser.Scene {
       };
       tile(5, 274, "no_ads", "Без\nреклами", () => offer("noAds"));
       tile(5, 353, "wheel_icon", "Колесо\nфортуни", wheel);
+      group(-80, 0, 20);
       tile(321, 274, "shop", "Магазин", () => shop());
+      group(80, 0, 20);
 
+      const play = meta.currentLevel();
+      const difficulty = play === null ? null : meta.difficulty(play);
+      const style = DIFFICULTIES[difficulty?.difficulty ?? "normal"];
+      const plate = art(style.frame, PLAY_X, PLAY_Y).setOrigin(0.5).setDisplaySize(PLAY_WIDTH, 88);
+      const playText = text(PLAY_X, 673, "", 22, "#fff6d9");
+      const badge = this.add.graphics().fillStyle(style.chip).fillRoundedRect(116, 692, 158, 22, 11);
+      const difficultyText = text(195, 703, difficulty ? `${difficulty.symbol}  ${difficulty.label}` : "", 14, "#fff6d9");
       if (play !== null) control(PLAY_X, PLAY_Y, PLAY_WIDTH, 88, () => {
         if (!meta.canPlay()) { offer("lives"); return; }
         leaving = true;
         this.scene.start("Game", { levelId: play });
       });
+      group(0, 210, 40);
+      refreshHud = () => {
+        const { coins, lives } = meta.state();
+        coinCount.setText(String(coins)).setScale(Math.min(1, 33 / coinCount.width), 1);
+        lifeCount.setText(`${lives}/${meta.maxLives()}`);
+        const playable = play !== null && lives > 0;
+        plate.setAlpha(playable ? 1 : 0.72);
+        playText.setText(play === null ? "Усі рівні пройдено!" : playable ? `Грати · Рівень ${play}` : "Немає життів");
+        playText.setScale(Math.min(1, (PLAY_WIDTH - 22) / playText.width), 1);
+        badge.setVisible(play !== null);
+        difficultyText.setVisible(play !== null).setText(playable && difficulty
+          ? `${difficulty.symbol}  ${difficulty.label}` : "Поповнити життя");
+      };
 
       const half = DECOR_SIZE / 2;
       const left = DECOR_X - half;
@@ -253,7 +298,6 @@ export class MenuScene extends Phaser.Scene {
       const ornament = art(NEXT_DECORATION[0], DECOR_X - 16, PLAY_Y + 4).setOrigin(0.5);
       const caption = text(DECOR_X, top + 14, "", 10).setLineSpacing(-2);
       const counter = text(DECOR_X + 15, PLAY_Y + 4, "", 14);
-      const flyers = [0, 1, 2].map(() => art("star", PLAY_X, PLAY_Y).setOrigin(0.5).setDepth(9).setVisible(false));
       let pulse: Phaser.Tweens.Tween | undefined;
       let flight: Phaser.Tweens.Tween | undefined;
       let displayedPoints = Math.max(0, progress.points - (entry.clear?.decorationPoints ?? 0));
@@ -265,10 +309,20 @@ export class MenuScene extends Phaser.Scene {
         const ready = !revealing && previewStage === undefined && displayedPoints === progress.points
           && progress.pendingStage !== null;
         points.setText(String(displayedPoints)).setScale(Math.min(1, 33 / points.width), 1);
-        caption.setText(complete ? finishedLabel.replace(" ", "\n") : ready ? "Прикрасити!" : "До наступної\nприкраси");
+        const furnitureNext = stage >= treeStage && !complete;
+        if (complete) caption.setText((progress.completedLabel ?? finishedLabel).replace(" ", "\n"));
+        else if (stage === treeStage) caption.setText(treeFinishedLabel.replace(" Далі", "\nДалі"));
+        else if (furnitureNext) caption.setText(ready ? "Поставити!" : "До наступного\nпредмета");
+        else caption.setText(ready ? "Прикрасити!" : "До наступної\nприкраси");
         caption.setScale(Math.min(1, (DECOR_SIZE - 6) / caption.width), 1);
-        ornament.setFrame(complete ? "star" : NEXT_DECORATION[stage])
-          .setScale(25 / Math.max(ornament.width, ornament.height))
+        const furnitureIcon = `icon_stage_${stage + 1}`;
+        if (furnitureNext && this.textures.exists(FURNITURE_ATLAS) && this.textures.get(FURNITURE_ATLAS).has(furnitureIcon)) {
+          ornament.setTexture(FURNITURE_ATLAS, furnitureIcon).setScale(0.5);
+        } else {
+          ornament.setTexture(MENU_ATLAS, complete ? "star" : furnitureNext ? "gift" : NEXT_DECORATION[stage]);
+          ornament.setScale(25 / Math.max(ornament.width, ornament.height));
+        }
+        ornament
           .setPosition(complete ? DECOR_X : DECOR_X - 16, complete ? PLAY_Y + 12 : PLAY_Y + 4);
         counter.setVisible(!complete).setText(`${have}/${pointsPerStage}`).setScale(1);
         face.clear().fillStyle(0x753c2b, 0.45).fillRoundedRect(left, top + 3, DECOR_SIZE, DECOR_SIZE, 12)
@@ -338,19 +392,32 @@ export class MenuScene extends Phaser.Scene {
         flight = undefined;
         points.alpha = counter.alpha = 1;
         revealing = true;
+        pressGeneration++;
+        this.input.enabled = false;
         drawDecoration();
-        tree.reveal(stage, () => {
-          revealing = false;
+        moveUi(true, () => tree.reveal(stage, () => {
           progress = meta.decoration();
           drawDecoration();
-        });
+          moveUi(false, () => {
+            revealing = false;
+            this.input.enabled = !suspended;
+            drawDecoration();
+          });
+        }));
       });
+      group(80, 0, 40);
       drawDecoration();
       flyPoint();
 
       refreshHud();
       this.drawNav(false, text, control, () => restart({ leaderboardPage: 0 }));
-      watchScene(this, hidden => tree.suspend(hidden));
+      text(195, HEIGHT - 104, `Збірка ${__BUILD__}`, 11, "#fff6d9");
+      group(0, 124, 60);
+      watchScene(this, hidden => {
+        suspended = hidden;
+        this.input.enabled = !hidden && !revealing;
+        tree.suspend(hidden);
+      });
       if (entry.offerLives) offer("lives");
     }
 
