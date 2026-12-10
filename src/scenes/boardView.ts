@@ -6,11 +6,14 @@ import { Side, type Cell, type GiftColor, type GiftDef, type LevelData } from ".
 import { GIFT_SCALE, giftOutline, giftTexture, hasJoinedWrap } from "./giftTexture";
 import { HEIGHT, WIDTH, boardWidth, outward } from "./geometry";
 import { frameFor, palette, sprite } from "./presentation";
-import { FRAME_TEXTURE_PADDING, entranceTextures, frameGaps, paintBoardFrame } from "./boardFrame";
+import { FRAME_TEXTURE_PADDING, entranceTextures, frameGaps, frameSegments, paintBoardFrame } from "./boardFrame";
 import { receiverParcelLayout, MAX_RECEIVER_PARCELS } from "./receiverParcels";
 
 export const CELL = 64;
 export const CONVEYOR_FAREWELL_MS = 720;
+const BELT_FADE_DELAY = 130;
+const BELT_FADE_MS = 340;
+const FRAME_CLOSE_MS = 160;
 const MIN_GRAB = 46;
 const RECEIVERS = ["sleigh-0", "sleigh-1", "sack-0", "sack-1"] as const;
 
@@ -89,7 +92,7 @@ const tableCache = new WeakMap<Phaser.Textures.TextureManager, Set<string>>();
 function tableTexture(scene: Phaser.Scene, level: LevelData, variant: LevelBackground): string {
   const density = Math.ceil(scene.cameras.main.zoom);
   const { grid } = level;
-  const { gaps } = boardGeometry(level);
+  const { gaps, segments } = boardGeometry(level);
   const cuts = gaps.map(({ exit, edge, start, end }) => `${exit.side},${edge},${start},${end}`).sort().join("/");
   const key = `workshop-table-${variant}-${density}-${grid.join("/")}-${cuts}`;
   let recent = tableCache.get(scene.textures);
@@ -103,14 +106,38 @@ function tableTexture(scene: Phaser.Scene, level: LevelData, variant: LevelBackg
     scene.textures.remove(oldest);
   }
   const padding = FRAME_TEXTURE_PADDING;
-  const texture = scene.textures.createCanvas(key, (boardWidth(grid) * CELL + 2 * padding) * density,
-    (grid.length * CELL + 2 * padding) * density)!;
+  const width = boardWidth(grid) * CELL + 2 * padding;
+  const height = grid.length * CELL + 2 * padding;
+  // Pack the original rim pixels below the table in the same cached texture.
+  let x = 1, y = height + 1, rowHeight = 0;
+  const patches = segments.map(segment => {
+    if (x + segment.width >= width) {
+      x = 1;
+      y += rowHeight + 1;
+      rowHeight = 0;
+    }
+    const patch = { segment, x, y };
+    x += segment.width + 1;
+    rowHeight = Math.max(rowHeight, segment.height);
+    return patch;
+  });
+  const atlasHeight = patches.length ? y + rowHeight + 1 : height;
+  const texture = scene.textures.createCanvas(key, width * density, atlasHeight * density)!;
   const tile = imageFrame(scene, "tile");
   const hole = imageFrame(scene, "hole");
   const ctx = texture.context;
   ctx.scale(density, density);
   ctx.translate(padding, padding);
-  paintBoardFrame(ctx, grid, gaps, CELL, density, variant);
+  paintBoardFrame(ctx, grid, CELL, density, variant);
+  ctx.clearRect(-padding, height - padding, width, atlasHeight - height);
+  texture.add("table", 0, 0, 0, width * density, height * density);
+  patches.forEach(({ segment, x, y }, index) => {
+    const { width, height } = segment;
+    ctx.drawImage(texture.canvas, (segment.x + padding) * density, (segment.y + padding) * density,
+      width * density, height * density, x - padding, y - padding, width, height);
+    texture.add(`rim-${index}`, 0, x * density, y * density, width * density, height * density);
+    ctx.clearRect(segment.x, segment.y, width, height);
+  });
   grid.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       if (row[x] === "." || row[x] === "#") {
@@ -199,7 +226,7 @@ function deriveBoardGeometry(level: LevelData) {
       h: direction.y ? CELL : exit.width * CELL, mouthWidth: (end - start) * CELL, mouthX: direction.x ? edge * CELL : along,
       mouthY: direction.y ? edge * CELL : along };
   });
-  return { compactSides, docks, gaps };
+  return { compactSides, docks, gaps, segments: frameSegments(gaps, CELL) };
 }
 
 export class BoardView {
@@ -207,6 +234,8 @@ export class BoardView {
   readonly gifts = new Map<number, Phaser.GameObjects.Image>();
   private readonly parcels: Phaser.GameObjects.Image[] = [];
   readonly belts = new Map<number, Belt>();
+  private readonly rimPatches: { image: Phaser.GameObjects.Image; exitIds: number[] }[];
+  private readonly frameProgress = new Map<number, number>();
   private giftOutline: Phaser.GameObjects.Image;
   private giftShadow: Phaser.GameObjects.Image;
   private glow?: Phaser.FX.Glow;
@@ -229,9 +258,14 @@ export class BoardView {
     this.layer = scene.add.container();
     const density = Math.ceil(scene.cameras.main.zoom);
     const table = tableTexture(scene, level, variant);
-    this.layer.add(scene.add.image(-FRAME_TEXTURE_PADDING, -FRAME_TEXTURE_PADDING, table).setOrigin(0).setScale(1 / density));
+    this.layer.add(scene.add.image(-FRAME_TEXTURE_PADDING, -FRAME_TEXTURE_PADDING, table, "table").setOrigin(0).setScale(1 / density));
     const colors = palette(scene).giftColors;
-    const { compactSides, docks } = boardGeometry(level);
+    const { compactSides, docks, segments } = boardGeometry(level);
+    this.rimPatches = segments.map(({ x, y, exitIds }, index) => {
+      const image = scene.add.image(x, y, table, `rim-${index}`).setOrigin(0).setScale(1 / density).setVisible(false);
+      this.layer.add(image);
+      return { image, exitIds };
+    });
     this.compactSides = compactSides;
     for (const dock of docks) {
       const { direction, exit, depth } = dock;
@@ -513,10 +547,17 @@ export class BoardView {
           });
         },
       });
+      if (!this.reduceMotion) {
+        this.scene.tweens.addCounter({
+          from: 0, to: 1, duration: FRAME_CLOSE_MS, delay: BELT_FADE_DELAY + BELT_FADE_MS - FRAME_CLOSE_MS,
+          ease: "Sine.easeOut", onUpdate: tween => this.closeFrame(id, tween.getValue() ?? 0),
+        });
+      }
       this.scene.tweens.add({
         targets: [image, belt.plate, belt.track, belt.mouth, belt.mouthGlow, belt.chevrons].filter(Boolean),
-        alpha: 0, delay: 130, duration: 340, ease: "Sine.easeOut",
+        alpha: 0, delay: BELT_FADE_DELAY, duration: BELT_FADE_MS, ease: "Sine.easeOut",
         onComplete: () => {
+          this.closeFrame(id, 1);
           image.destroy();
           belt.plate?.destroy();
           belt.track?.destroy();
@@ -525,6 +566,16 @@ export class BoardView {
           belt.chevrons.destroy();
         },
       });
+    }
+  }
+
+  private closeFrame(id: number, progress: number): void {
+    this.frameProgress.set(id, Math.max(this.frameProgress.get(id) ?? 0, progress));
+    for (const { image, exitIds } of this.rimPatches) {
+      if (!exitIds.includes(id)) continue;
+      let alpha = 1;
+      for (const exitId of exitIds) alpha = Math.min(alpha, this.frameProgress.get(exitId) ?? 0);
+      image.setVisible(alpha > 0).setAlpha(alpha);
     }
   }
 

@@ -17,7 +17,30 @@ export function frameGaps(grid: string[], exits: ExitDef[]) {
   });
 }
 
-export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[], gaps: ReturnType<typeof frameGaps>,
+export function frameSegments(gaps: ReturnType<typeof frameGaps>, cell: number) {
+  const cuts = gaps.map(({ exit, edge, start, end }) => {
+    const outside = edge * cell - (exit.side === Side.Top || exit.side === Side.Left ? FRAME_TEXTURE_PADDING : 0);
+    const horizontal = exit.side === Side.Top || exit.side === Side.Bottom;
+    return { id: exit.id, x: horizontal ? start * cell : outside, y: horizontal ? outside : start * cell,
+      right: horizontal ? end * cell : outside + FRAME_TEXTURE_PADDING,
+      bottom: horizontal ? outside + FRAME_TEXTURE_PADDING : end * cell };
+  });
+  // A recessed corner can belong to two mouths. Restore their shared pixels only after both close.
+  const edges = (values: number[]) => [...new Set(values)].sort((a, b) => a - b);
+  const rows = edges(cuts.flatMap(({ y, bottom }) => [y, bottom]));
+  return rows.slice(1).flatMap((bottom, row) => {
+    const y = rows[row];
+    const strip = cuts.filter(cut => cut.y <= y && bottom <= cut.bottom);
+    const columns = edges(strip.flatMap(({ x, right }) => [x, right]));
+    return columns.slice(1).flatMap((right, column) => {
+      const x = columns[column];
+      const exitIds = strip.filter(cut => cut.x <= x && right <= cut.right).map(cut => cut.id);
+      return exitIds.length ? [{ x, y, width: right - x, height: bottom - y, exitIds }] : [];
+    });
+  });
+}
+
+export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[],
                                 cell: number, density: number, variant: LevelBackground): void {
   const [shadow, frame, highlight, lip] = LEVEL_THEMES[variant].boardRim;
   // Build each layer as one path so adjoining cells have no internal seams.
@@ -39,16 +62,6 @@ export function paintBoardFrame(ctx: CanvasRenderingContext2D, grid: string[], g
     });
     ctx.fill();
     ctx.restore();
-  }
-  // Clear the rim and its shadow before painting the tiles, at the same plane as the dock.
-  for (const { exit, edge, start, end } of gaps) {
-    const length = (end - start) * cell;
-    const outside = edge * cell - (exit.side === Side.Top || exit.side === Side.Left ? FRAME_TEXTURE_PADDING : 0);
-    if (exit.side === Side.Top || exit.side === Side.Bottom) {
-      ctx.clearRect(start * cell, outside, length, FRAME_TEXTURE_PADDING);
-    } else {
-      ctx.clearRect(outside, start * cell, FRAME_TEXTURE_PADDING, length);
-    }
   }
 }
 
