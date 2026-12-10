@@ -1,3 +1,4 @@
+import { areCheatsEnabled } from "../cheats";
 import { coinAmount, formatNumber, getLocale, LANGUAGES, plural, setLocale, t, type Locale } from "../i18n";
 import Phaser from "phaser";
 import { showHint, showModal, type Popup } from "./modal";
@@ -117,6 +118,7 @@ export function showSettings(
   replayComic?: Act,
 ): Popup {
   const current = getLocale();
+  const firstLanguageAction = reduceMotion === undefined ? 2 : 3;
   let open = true;
   let selecting = false;
   const select = async (locale: Locale) => {
@@ -126,7 +128,7 @@ export function showSettings(
     selecting = false;
     if (!open) return;
     if (!changed) {
-      popup.setBody(t("settings.loadFailed"));
+      popup.setActionGroup(firstLanguageAction, t("settings.loadFailed"));
       return;
     }
     s.scene.restart({});
@@ -135,8 +137,7 @@ export function showSettings(
   const popup = showModal(s, {
     title: t("settings.title"),
     reduceMotion: () => reduceMotion ?? false,
-    body: t("settings.language"),
-    footer: t("common.build", { build: __BUILD__ }),
+    footer: areCheatsEnabled() ? t("common.build", { build: __BUILD__ }) : undefined,
     actions: [
       { label: t("settings.music"), checked: music, staysOpen: true, run: () => {
         music = !music;
@@ -153,12 +154,13 @@ export function showSettings(
         popup.setActionChecked(2, reduceMotion);
         change(music, sfx, reduceMotion);
       } }]),
-      ...Object.entries(LANGUAGES).map(([code, label]) => ({
+      ...Object.entries(LANGUAGES).map(([code, label], index) => ({
         label, choice: true, staysOpen: true, disabled: code === current,
+        group: index === 0 ? t("settings.language") : undefined,
         tone: code === current ? "positive" as const : "neutral" as const,
         run: () => { void select(code as Locale); },
       })),
-      ...(replayComic ? [{ label: t("comic.replay"), choice: true, staysOpen: true, run: () => {
+      ...(replayComic ? [{ label: t("comic.replay"), variant: "secondary" as const, fullWidth: true, video: true, staysOpen: true, run: () => {
         if (!selecting) popup.finish(replayComic);
       } }] : []),
       { label: t("action.back"), primary: true, staysOpen: true, run: () => {

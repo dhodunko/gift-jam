@@ -64,7 +64,7 @@ export function createDialogButton(
   const neutral = frame === frames.neutral;
   const corner = corners[index % corners.length];
   const hasCorner = layout === "standard" && atlas?.has(corner);
-  const video = (layout === "standard" || reward) && action.video ? videoIcon(scene) : undefined;
+  const video = (layout === "standard" || reward || secondary) && action.video ? videoIcon(scene) : undefined;
   const videoSpace = video ? VIDEO_WIDTH + VIDEO_GAP : 0;
   const leftAligned = layout === "row" || toggle;
   const textWidth = close ? width : width - (layout === "row" ? 128 : toggle ? 106 : hasCorner ? 44 : 28);

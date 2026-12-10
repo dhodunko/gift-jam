@@ -10,6 +10,7 @@ import type { LevelBackground } from "./scenes/levelBackground";
 const cheatText: typeof t = (key, params) => t(key, params, "uk");
 const FLAG_KEY = "gift-jam/cheats";
 let cheatsEnabled = false;
+export const areCheatsEnabled = () => cheatsEnabled;
 let stopHud: (() => void) | undefined;
 const BACKGROUND_KEY = "gift-jam/level-background";
 const FIRST = economy.campaign.firstLevel;

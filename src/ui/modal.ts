@@ -12,6 +12,7 @@ const PAPER = 0xfff3db;
 const GOLD = 0xe9ad50;
 const POPUP_DEPTH = 1000;
 const BUTTON_GAP = 9;
+const GROUP_HEIGHT = 28;
 const INSET = 20;
 const modalRevision = new WeakMap<Phaser.Scene, number>();
 
@@ -32,6 +33,7 @@ interface Action {
   checked?: boolean;
   video?: boolean;
   choice?: boolean;
+  fullWidth?: boolean;
   variant?: "reward" | "secondary";
 }
 
@@ -156,7 +158,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     const group = action.group ? popupText(scene, action.group, innerWidth, 16, true).setOrigin(0, 0.5) : undefined;
     const parent = corner ? root : catalog;
     const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX))
-      : action.choice ? choiceWidth : action.variant === "secondary" ? 210 : innerWidth;
+      : action.choice ? choiceWidth : action.variant === "secondary" && !action.fullWidth ? 210 : innerWidth;
     const toggle = action.checked !== undefined;
     const button = createDialogButton(scene, parent, buttonWidth, i, action,
       row ? "row" : corner ? "close" : toggle ? "switch" : action.choice ? "choice" : action.variant);
@@ -259,9 +261,10 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     column = button.action.choice ? (column === 1 ? 2 : 1) : 0;
     columns[i] = column;
     if (column === 2) rowHeights[i - 1] = Math.max(rowHeights[i - 1], button.height);
-    else rowHeights[i] = button.height + (button.group ? 28 : 0);
+    else rowHeights[i] = button.height;
   });
-  const listHeight = Math.max(0, rowHeights.reduce((total, height) => total + height + BUTTON_GAP, -BUTTON_GAP));
+  const groupHeight = GROUP_HEIGHT * rows.filter(button => button.group).length;
+  const listHeight = groupHeight + Math.max(0, rowHeights.reduce((total, height) => total + height + BUTTON_GAP, -BUTTON_GAP));
   const innerHeight = listHeight + (options.scrollContent ? contentHeight : 0);
   viewportHeight = Math.min(innerHeight, Math.max(2 * minButtonHeight, HEIGHT - panelHeight - 48));
   panelHeight += viewportHeight;
@@ -306,7 +309,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   buttons.forEach((button, index) => {
     if (button.group) {
       button.group.setPosition(-innerWidth / 2, y + 12);
-      y += 28;
+      y += GROUP_HEIGHT;
     }
     const choiceColumn = columns[index];
     const rowHeight = rowHeights[choiceColumn === 2 ? index - 1 : index] ?? button.height;
@@ -323,7 +326,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       });
       cleanup.push(() => pulse.remove());
     }
-    if (choiceColumn !== 1 || columns[index + 1] !== 2) y += rowHeight - (button.group ? 28 : 0) + BUTTON_GAP;
+    if (choiceColumn !== 1 || columns[index + 1] !== 2) y += rowHeight + BUTTON_GAP;
   });
   if (footer) root.add(footer.setY(viewportTop + viewportHeight + BUTTON_GAP + 4));
   if (innerHeight > 0) {
@@ -352,6 +355,10 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       else paintButton(index);
     },
     setBody(value: string) { body?.setText(value); },
+    setActionGroup(index: number, value: string) {
+      const group = buttons[index].group;
+      if (group) fitText(group.setText(value), innerWidth, 12);
+    },
     setBadge(value: string) {
       if (!badge) return;
       badge.setText(value);
