@@ -4,8 +4,8 @@ Reviewed in headless Google Chrome at 390×844 CSS px with touch emulation and 2
 
 ## Overall verdict
 
-The workshop and tree progression establish a clear visual identity, and the main Play button leads the eye at all three tree stages.
-The biggest mobile problems are undersized drag targets on level 21 and weak visual priority for the timer and recovery actions.
+The workshop and tree progression establish a clear visual identity, and the main Play button leads the eye at all three tree stages.  
+The biggest mobile problems are undersized drag targets on level 21 and weak visual priority for the timer and recovery actions.  
 The polish pass should make delivery feedback easier to read, sharpen gameplay text, and clarify the shop and reward controls.
 
 ## Prioritized changes

@@ -73,26 +73,23 @@ export function showSettings(
   back: Act,
   reduceMotion?: boolean,
 ): Popup {
-  const musicLabel = () => music ? "Музика · Увімкнено" : "Музика · Вимкнено";
-  const sfxLabel = () => sfx ? "Звуки · Увімкнено" : "Звуки · Вимкнено";
-  const motionLabel = () => `Менше анімацій · ${reduceMotion ? "Так" : "Ні"}`;
   const popup = showModal(s, {
     title: "Налаштування",
-    footer: `build ${__BUILD__}`,
+    footer: `Збірка ${__BUILD__}`,
     actions: [
-      { label: musicLabel(), staysOpen: true, run: () => {
+      { label: "Музика", checked: music, staysOpen: true, run: () => {
         music = !music;
-        popup.setActionLabel(0, musicLabel());
+        popup.setActionChecked(0, music);
         change(music, sfx, reduceMotion);
       } },
-      { label: sfxLabel(), staysOpen: true, run: () => {
+      { label: "Звуки", checked: sfx, staysOpen: true, run: () => {
         sfx = !sfx;
-        popup.setActionLabel(1, sfxLabel());
+        popup.setActionChecked(1, sfx);
         change(music, sfx, reduceMotion);
       } },
-      ...(reduceMotion === undefined ? [] : [{ label: motionLabel(), staysOpen: true, run: () => {
+      ...(reduceMotion === undefined ? [] : [{ label: "Менше анімацій", checked: reduceMotion, staysOpen: true, run: () => {
         reduceMotion = !reduceMotion;
-        popup.setActionLabel(2, motionLabel());
+        popup.setActionChecked(2, reduceMotion);
         change(music, sfx, reduceMotion);
       } }]),
       { label: "Назад", run: back, primary: true },
@@ -192,6 +189,17 @@ export function showPurchaseConfirm(s: S, label: string, accept: Act, cancel: Ac
     body,
     actions: [
       { label: "Підтвердити", run: accept, primary: true },
+      { label: "Скасувати", run: cancel, tone: "negative" },
+    ],
+  });
+}
+
+export function showTimePurchase(s: S, coins: number, price: number, accept: Act, cancel: Act): Popup {
+  return showModal(s, {
+    title: "Додати 30 секунд?",
+    body: `Баланс · ${coinAmount(coins)}`,
+    actions: [
+      { label: `Додати за ${coinAmount(price, "монету")}`, run: accept, primary: true },
       { label: "Скасувати", run: cancel, tone: "negative" },
     ],
   });

@@ -6,6 +6,7 @@ import { SFX_DURATION } from "../scenes/audio/ids";
 import { WIDTH, HEIGHT } from "../scenes/geometry";
 import { cameraScrollAtRest } from "../scenes/renderCamera";
 import { createDialogButton } from "./dialogButtons";
+import { UI_FONT } from "../scenes/presentation";
 
 export const MENU_ATLAS = "menu";
 const AVATARS = ["avatar_santa", "avatar_elf", "avatar_reindeer"];
@@ -20,18 +21,24 @@ export function showProfile(scene: Phaser.Scene, profile: Profile, close: Close)
   return showModal(scene, {
     title: "Профіль",
     content: {
-      height: 162,
+      height: 194,
       draw(root, top) {
         const avatar = (frame: string) => scene.add.image(0, top + 35, MENU_ATLAS, frame).setScale(0.72);
-        const line = (y: number, text: string, size: number) => scene.add.text(0, top + y, text, {
-          fontFamily: "Arial, sans-serif", fontStyle: "bold", fontSize: size, color: "#512d26",
-          wordWrap: { width: 290, useAdvancedWrap: true }, align: "center", resolution: scene.cameras.main.zoom,
-        }).setOrigin(0.5);
+        const line = (x: number, y: number, value: string, size: number, align: "left" | "center" | "right") =>
+          scene.add.text(x, top + y, value, {
+            fontFamily: UI_FONT, fontStyle: "bold", fontSize: size, color: "#512d26", align,
+            wordWrap: { width: 290, useAdvancedWrap: true }, resolution: Math.max(2, scene.cameras.main.zoom),
+          }).setOrigin(align === "left" ? 0 : align === "right" ? 1 : 0.5, 0.5);
+        const stats = scene.add.graphics().fillStyle(0xf6e1bc)
+          .fillRoundedRect(-146, top + 108, 292, 40, 9)
+          .fillRoundedRect(-146, top + 154, 292, 40, 9);
         root.add([
           avatar("avatar_frame"), avatar(avatarFrame(profile.avatarIndex)),
-          line(92, profile.name, 22),
-          line(127, `Рівні · ${profile.levelsCleared}/${profile.totalLevels}`, 17),
-          line(151, `Зірки · ${profile.stars}`, 17),
+          line(0, 88, profile.name, 22, "center"), stats,
+          line(-132, 128, "Пройдено рівнів", 17, "left"),
+          line(132, 128, `${profile.levelsCleared}/${profile.totalLevels}`, 17, "right"),
+          line(-132, 174, "Зірки", 17, "left"),
+          line(132, 174, String(profile.stars), 17, "right"),
         ]);
       },
     },
@@ -356,7 +363,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           const x = Math.cos(angle) * 94;
           const labelY = Math.sin(angle) * 94;
           const quantity = scene.add.text(x, labelY, String(prize.coins || prize.lives), {
-            fontFamily: "Arial, sans-serif", fontSize: 16, fontStyle: "bold",
+            fontFamily: UI_FONT, fontSize: 16, fontStyle: "bold",
             color: "#fff8dd", resolution: scene.cameras.main.zoom,
           }).setOrigin(0.5);
           const backing = scene.add.graphics().fillStyle(0x432722)
@@ -364,7 +371,7 @@ export function showWheel(scene: Phaser.Scene, options: WheelOptions): Popup {
           disc.add([backing, quantity]);
         });
         result = scene.add.text(0, top + 298, options.spinsLeft > 0 ? "Призи · монети та життя" : "", {
-          fontFamily: "Arial, sans-serif", fontSize: 17, fontStyle: "bold", color: "#512d26", resolution: scene.cameras.main.zoom,
+          fontFamily: UI_FONT, fontSize: 17, fontStyle: "bold", color: "#512d26", resolution: scene.cameras.main.zoom,
         }).setOrigin(0.5);
         root.add([disc, scene.add.image(0, y - 136, MENU_ATLAS, "wheel_pointer").setScale(0.5), result]);
       },

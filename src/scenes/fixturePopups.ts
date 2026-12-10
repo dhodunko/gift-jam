@@ -81,6 +81,10 @@ export const fixturePopups: PopupFunctions = {
     panel(s, "Підтвердити покупку?", `${offer}\nСимуляція — кошти не списуються`, [
       { caption: "Підтвердити", run: accept }, { caption: "Скасувати", run: cancel },
     ]),
+  showTimePurchase: (s, coins, price, accept, cancel) =>
+    panel(s, "Додати 30 секунд?", `Баланс · ${coins} монет`, [
+      { caption: `Додати за ${price} монет`, run: accept }, { caption: "Скасувати", run: cancel },
+    ]),
   showAdConfirm: (s, placement, accept, cancel) => panel(s, "Переглянути рекламу?", ({
     time: "Додаткові 30 секунд за повний перегляд",
     double: "Подвоєння нагороди за повний перегляд",

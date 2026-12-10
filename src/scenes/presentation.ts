@@ -10,6 +10,7 @@ const DEFAULT_THEME = {
 type Palette = typeof DEFAULT_THEME;
 type FrameRef = { key: string; frame?: string };
 const ATLAS = "workshop";
+export const UI_FONT = "Arial, sans-serif";
 
 export function palette(scene: Phaser.Scene): Palette {
   return scene.cache.json.get("workshop-theme") ?? DEFAULT_THEME;
@@ -22,8 +23,8 @@ export function color(hex: string): number {
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, size: number,
                       ink = "#fff3db", align: "left" | "center" = "center"): Phaser.GameObjects.Text {
   return scene.add.text(x, y, text, {
-    fontFamily: "Trebuchet MS, Arial, sans-serif", fontSize: size, fontStyle: "bold",
-    color: ink, align, resolution: scene.cameras.main.zoom,
+    fontFamily: UI_FONT, fontSize: size, fontStyle: "bold",
+    color: ink, align, resolution: Math.max(2, scene.cameras.main.zoom),
   }).setOrigin(align === "left" ? 0 : 0.5, 0.5);
 }
 

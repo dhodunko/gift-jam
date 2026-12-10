@@ -12,6 +12,7 @@ Once Scenes exports `configureScenes`, pass the popup namespace from `src/ui/ind
 | `showAdConfirm` | Placement (`time`, `double`, or `interstitial`), accept, and cancel |
 | `showFakeAd` | Completion callback receiving `true` after three visible seconds or `false` on early close |
 | `showPurchaseConfirm` | Localized offer label, accept, and cancel. For coin purchases, end the label with the price as in `+30 с за 100 монет` or `+30 с · 100 монет`. Mock shop offers pass the item label. |
+| `showTimePurchase` | Current coin balance, price, accept, and cancel for adding 30 seconds during play |
 | `showTutorial` | Localized hint and an optional anchor callback returning the gift center X and board assembly top Y in scene coordinates. Close its handle on the first successful move. |
 | `showComingSoon` | Back from the Santa seasons teaser |
 | `showFinal` | Total stars and menu |
