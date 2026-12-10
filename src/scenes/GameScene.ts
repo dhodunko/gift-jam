@@ -18,6 +18,7 @@ import backdropUrl from "./workshop-backdrop.png";
 import { addWorkshopBackground, BACKDROP } from "./background";
 import { paintPill, workshopButton, WORKSHOP_INK } from "./workshopControls";
 import { DialogFlow, watchScene } from "./sceneFlow";
+import { MENU_ATLAS } from "../ui/menuPopups";
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 type Text = Phaser.GameObjects.Text;
@@ -115,9 +116,10 @@ export class GameScene extends Phaser.Scene {
     paintPill(trim, 160, 91, 294, 54);
     label(this, 67, 91, `Рівень ${id}`, 19, WORKSHOP_INK);
     const timerSlot = this.add.graphics();
-    const timer = label(this, 164, 88, "", 22, WORKSHOP_INK).setFontFamily("monospace");
-    const timerWarning = label(this, 125, 88, "!", 16, "#fff4db").setVisible(false);
-    const remaining = label(this, 209, 91, "", 17, WORKSHOP_INK, "left");
+    const timer = label(this, 166, 88, "", 22, WORKSHOP_INK).setFontFamily("monospace");
+    const timerWarning = label(this, 126, 88, "!", 16, "#fff4db").setVisible(false);
+    this.add.image(219, 91, MENU_ATLAS, "gift").setDisplaySize(15, 18);
+    const remaining = label(this, 231, 91, "", 17, WORKSHOP_INK, "left");
     const deliveryDelta = label(this, 0, 92, "−1", 16, "#8f2835", "left").setVisible(false);
     const board = new BoardView(this, level);
     const mascot = ["santa", "reindeer", "snowman"][(id - 1) % 3];
@@ -250,6 +252,10 @@ export class GameScene extends Phaser.Scene {
       attempt.timerWarning.setVisible(urgent);
       const slot = attempt.timerSlot.clear();
       slot.fillStyle(urgent ? 0x8f2835 : 0xffedc5).fillRoundedRect(114, 69, 92, 44, 13);
+      if (!urgent) {
+        slot.lineStyle(2, 0x552b2c).strokeCircle(126, 88, 8)
+          .lineBetween(126, 83, 126, 88).lineBetween(126, 88, 130, 90);
+      }
       if (attempt.timed) {
         const fraction = Math.min(1, seconds / attempt.level.timeLimit);
         slot.fillStyle(urgent ? 0x611d26 : 0xcd9c6c).fillRect(124, 104, 72, 2);
@@ -264,7 +270,7 @@ export class GameScene extends Phaser.Scene {
     for (let index = 0; index < state.remaining.length; index++) count += state.remaining[index];
     if (count !== attempt.count) {
       attempt.count = count;
-      attempt.remaining.setText(`🎁 ${count}`);
+      attempt.remaining.setText(String(count));
       attempt.deliveryDelta.setX(attempt.remaining.x + attempt.remaining.width + 3);
     }
   }
@@ -654,7 +660,7 @@ export class GameScene extends Phaser.Scene {
     const { meta, ui } = attempt.ports;
     const seconds = meta.useTimeStock(attempt.metaId);
     if (seconds > 0) { this.grantTime(attempt, seconds); return; }
-    attempt.dialogs.show(once => ui.showPurchaseConfirm(this, `+30 с за ${TIME_COST} монет`, once(() => {
+    attempt.dialogs.show(once => ui.showTimePurchase(this, meta.state().coins, TIME_COST, once(() => {
       if (meta.buyTime()) {
         this.grantTime(attempt, TIME_GRANT);
         attempt.balance.setText(String(meta.state().coins));

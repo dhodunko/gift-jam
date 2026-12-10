@@ -1,13 +1,13 @@
 import Phaser from "phaser";
 import { audio } from "../scenes/audio/AudioBus";
 import { HEIGHT, WIDTH } from "../scenes/geometry";
+import { UI_FONT } from "../scenes/presentation";
 import { cameraScrollAtRest } from "../scenes/renderCamera";
 import { createDialogButton, dialogElf, type DialogButtonTone, type DialogElf } from "./dialogButtons";
 
 const INK = "#512d26";
 const PAPER = 0xfff3db;
 const GOLD = 0xe9ad50;
-const FONT = "Arial, sans-serif";
 const POPUP_DEPTH = 1000;
 const BUTTON_GAP = 9;
 const INSET = 20;
@@ -27,6 +27,7 @@ interface Action {
   tone?: DialogButtonTone;
   staysOpen?: boolean;
   disabled?: boolean;
+  checked?: boolean;
 }
 
 interface ModalOptions {
@@ -44,7 +45,7 @@ interface ModalOptions {
 
 function popupText(scene: Phaser.Scene, value: string, width: number, size: number, bold = false) {
   return scene.add.text(0, 0, value, {
-    fontFamily: FONT,
+    fontFamily: UI_FONT,
     fontSize: size,
     fontStyle: bold ? "bold" : "normal",
     color: INK,
@@ -186,7 +187,9 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     const group = action.group ? popupText(scene, action.group, innerWidth, 16, true).setOrigin(0, 0.5) : undefined;
     const parent = row ? catalog! : root;
     const buttonWidth = corner ? Math.max(44, Math.ceil(44 * scene.scale.displayScale.x / scene.cameras.main.zoomX)) : innerWidth;
-    const button = createDialogButton(scene, parent, buttonWidth, i, action, row ? "row" : corner ? "close" : "standard");
+    const toggle = action.checked !== undefined;
+    const button = createDialogButton(scene, parent, buttonWidth, i, action,
+      row ? "row" : corner ? "close" : toggle ? "switch" : "standard");
     const { hit, height: buttonHeight } = button;
     if (group) parent.add(group);
     if (detail) parent.add(detail);
@@ -222,7 +225,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
       });
       hit.on("wheel", row ? scrollWheel : stopWheel);
     }
-    return { action, ...button, detail, note, group, corner, row };
+    return { action, ...button, detail, note, group, corner, row, toggle };
   });
 
   function paintButton(index: number) {
@@ -274,7 +277,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
   scene.events.once(Phaser.Scenes.Events.DESTROY, close);
 
   let panelHeight = 32 + title.height + 16 + 24 + (star ? 48 : 0);
-  const footer = options.footer ? popupText(scene, options.footer, innerWidth, 12).setColor("#745c4e") : undefined;
+  const footer = options.footer ? popupText(scene, options.footer, innerWidth, 14).setColor("#745c4e") : undefined;
   if (footer) panelHeight += footer.height + 14;
   if (body) panelHeight += body.height + 16;
   if (badge) panelHeight += 56 + 16;
@@ -359,7 +362,7 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
     const center = button.corner ? top + 12 + button.height / 2 : y + button.height / 2;
     const x = button.corner ? panelWidth / 2 - 12 - button.hit.width / 2 : 0;
     button.hit.setPosition(x, center);
-    button.label.setPosition(button.row ? -innerWidth / 2 + 10 : x, center);
+    button.label.setPosition(button.row ? -innerWidth / 2 + 10 : button.toggle ? -innerWidth / 2 + 16 : x, center);
     button.detail?.setPosition(innerWidth / 2 - 10, center - (button.note ? 7 : 0));
     button.note?.setPosition(innerWidth / 2 - 10, center + 11);
     paintButton(index);
@@ -370,7 +373,10 @@ export function showModal(scene: Phaser.Scene, options: ModalOptions) {
 
   return {
     close, finish, cleanup,
-    setActionLabel(index: number, label: string) { buttons[index].label.setText(label); },
+    setActionChecked(index: number, checked: boolean) {
+      buttons[index].action.checked = checked;
+      paintButton(index);
+    },
     disableAction(index: number) {
       const button = buttons[index];
       button.action.disabled = true;
