@@ -4,6 +4,7 @@ import { fitText } from "../i18n/fitText";
 import { audio } from "./audio/AudioBus";
 import { COMIC_PANELS, nextComicPanel } from "./comic";
 import { HEIGHT, WIDTH } from "./geometry";
+import { showLoadingPanel } from "./loadingPanel";
 import { scenePorts } from "./ports";
 import { keyboardButtons, label, UI_FONT } from "./presentation";
 import { watchScene } from "./sceneFlow";
@@ -38,6 +39,7 @@ export class ComicScene extends Phaser.Scene {
     if (files.length === 2 && !this.textures.exists(ATLAS)) {
       const asset = `${import.meta.env.BASE_URL}assets/comic`;
       this.load.atlas(ATLAS, `${asset}.png`, `${asset}.json`);
+      if (!this.scene.isActive("Boot")) showLoadingPanel(this);
     }
   }
 
@@ -115,7 +117,7 @@ export class ComicScene extends Phaser.Scene {
         finished = true;
         timer.paused = true;
         if (!replay) meta.markComicSeen();
-        this.scene.start("Menu");
+        this.scene.start("Menu", {});
         return;
       }
       panel = next;
