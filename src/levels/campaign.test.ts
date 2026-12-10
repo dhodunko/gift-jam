@@ -227,6 +227,20 @@ describe("campaign solver and replay", () => {
     }
   });
 
+  it("keeps the campaign timer targets and gives the finale the tightest timed route", () => {
+    expect(campaignLevels.map(level => level.timeLimit)).toEqual([
+      0, 26, 26, 30, 36, 29, 29, 34, 38, 42,
+      34, 38, 42, 42, 52, 42, 38, 38, 38, 52,
+      47, 47, 47, 47, 65, 45, 44, 51, 41, 50,
+    ]);
+
+    const finale = campaignLevels[29];
+    const finaleSecondsPerMove = finale.timeLimit / finale.solution!.length;
+    for (const level of campaignLevels.slice(1, 29)) {
+      expect(level.timeLimit / level.solution!.length, `level ${level.id}`).toBeGreaterThan(finaleSecondsPerMove);
+    }
+  });
+
   it.each(ids)("level %i reaches Won in the stored optimal move count", (id) => {
     const label = `level ${id}`;
     const level = getLevel(id);
@@ -235,9 +249,15 @@ describe("campaign solver and replay", () => {
     const stored = level.solution;
     if (!stored) throw new Error(`${label}: missing stored solution`);
 
+    expect(createGame(level).state().timeLeft).toBe(level.timeLimit);
+    if (id > 1) {
+      expect(level.timeLimit).toBeGreaterThanOrEqual(Math.max(12, Math.ceil(1.3 * path.length + 4)));
+    }
+
     function replay(moves: Move[], source: string): void {
       const game = createGame(level);
       for (const [index, move] of moves.entries()) {
+        if (id > 1) game.tick(1.3);
         expect(move, `${label}: ${source} move form`).not.toHaveProperty("steps");
         expect(Boolean(move.to) || move.deliver === true, `${label}: ${source} move form`).toBe(true);
         expect(game.apply(move).blocked, `${label}: ${source} move ${index + 1}`).toBe(false);
@@ -250,10 +270,5 @@ describe("campaign solver and replay", () => {
     replay(stored, "stored solution");
     expect(stored).toHaveLength(path.length);
     if (id >= 6) expect(path.some(move => move.to && !move.deliver)).toBe(true);
-    const previousTimeLimit = Math.max(id <= 3 ? 40 : 0, 9 * path.length + 10);
-    const minimumTimeLimit = path.length >= 3 ? 22 : 14;
-    const expectedTimer = id === 1 ? 0 : Math.max(minimumTimeLimit, Math.round(previousTimeLimit * 0.65));
-    expect(level.timeLimit).toBe(expectedTimer);
-    expect(createGame(level).state().timeLeft).toBe(expectedTimer);
   });
 });
