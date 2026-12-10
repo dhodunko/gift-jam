@@ -1,10 +1,10 @@
 import { Board } from "./board";
-import type { PuzzleState, ReachablePlacement } from "./board";
+import type { ReachablePlacement } from "./board";
 import { GameStatus } from "../shared/types";
-import type { LevelData, Move } from "../shared/types";
+import type { GameState, LevelData, Move } from "../shared/types";
 
 interface SearchNode {
-  state: PuzzleState;
+  state: GameState;
   parent: number;
   move: Move | null;
 }
@@ -16,16 +16,15 @@ interface Action {
   move: Move;
 }
 
-function stateKey(state: PuzzleState): string {
-  let key = `${state.queueCursor}|${state.remaining.join(",")}`;
+function stateKey(state: GameState): string {
+  let key = "";
   for (const gift of state.gifts) {
     if (!gift.delivered) key += `|${gift.id},${gift.x},${gift.y}`;
   }
   return key;
 }
 
-function actions(board: Board, state: PuzzleState): Action[] {
-  const deliveries: Action[] = [];
+function actions(board: Board, state: GameState): Action[] {
   const parking: Action[] = [];
   const indices = state.gifts.map((_, index) => index).sort((a, b) => state.gifts[a].id - state.gifts[b].id);
   for (const giftIndex of indices) {
@@ -35,20 +34,15 @@ function actions(board: Board, state: PuzzleState): Action[] {
     const exitAnchor = placements.find(anchor => anchor.exits.length > 0);
     if (exitAnchor) {
       const exitId = exitAnchor.exits[0].id;
-      deliveries.push({ giftIndex, anchor: exitAnchor, exitId, move: { giftId: gift.id, deliver: true } });
-      // With no pending spawns, a required delivery commutes ahead of every other action:
-      // it opens space, and any later move of this gift can be removed from the route.
-      if (state.queueCursor === board.queueLength && state.remaining[gift.color] >=
-          state.gifts.filter(other => !other.delivered && other.color === gift.color).length) {
-        return [deliveries[deliveries.length - 1]];
-      }
+      // Delivering a gift opens space and removes any need to move it later.
+      return [{ giftIndex, anchor: exitAnchor, exitId, move: { giftId: gift.id, deliver: true } }];
     }
     for (let i = 1; i < placements.length; i++) {
       const anchor = placements[i];
       parking.push({ giftIndex, anchor, exitId: -1, move: { giftId: gift.id, to: { x: anchor.x, y: anchor.y } } });
     }
   }
-  return deliveries.concat(parking);
+  return parking;
 }
 
 export function solve(level: LevelData, maxNodes: number): Move[] | null {

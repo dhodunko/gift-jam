@@ -34,7 +34,7 @@ export interface ExitDef {
   width: number;
 }
 
-/** Gifts that appear in freed cells, in order, until the level goal is met (optional twist). */
+/** Legacy queued gift data. */
 export interface SpawnDef { gift: GiftDef; }
 
 export interface LevelData {
@@ -46,9 +46,10 @@ export interface LevelData {
   exits: ExitDef[];
   /** Seconds; 0 = no timer (tutorial). */
   timeLimit: number;
-  /** Optional goal per colour; when absent the goal is "deliver every gift on the board". */
+  /** Legacy colour goals and queued gifts are accepted and ignored. */
   goals?: { color: GiftColor; count: number }[];
   spawns?: SpawnDef[];
+  twist?: Pick<LevelData, "goals" | "spawns" | "solution"> & { timeLimit: number };
   /** Solver-verified solution as a list of moves (filled by the Levels area). */
   solution?: Move[];
 }
@@ -80,7 +81,7 @@ export interface GameState {
   status: GameStatus;
   gifts: GiftState[];
   timeLeft: number;
-  /** Remaining count per colour (goal progress). */
+  /** Undelivered gifts per colour. */
   remaining: number[];
   moves: number;
 }
@@ -94,6 +95,7 @@ export interface MoveResult {
   exitId: number;
   /** True when the gift could not move at all (play a "bump"). */
   blocked: boolean;
+  /** Legacy field, always empty. */
   spawned: GiftDef[];
 }
 

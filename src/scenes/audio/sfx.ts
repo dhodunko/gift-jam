@@ -40,7 +40,6 @@ export const sfx: Record<SfxId, Recipe> = {
   gift_blocked: fixed(["triangle", 165, 78, 110, 0.097]),
   gift_delivery: fixed(["sine", 880, 880, 190, 0.076], ["sine", 1319, 1319, 190, 0.053, 70]),
   color_complete: fixed(["sine", 1047, 1047, 190, 0.052, 100], ["triangle", 1568, 392, 360, 0.036, 220]),
-  gift_spawn: fixed(["sine", 290, 770, 135, 0.064]),
   timer_warning: variant => variant === "urgent" ? urgent() : warning(),
   timer_timeout: fixed(["triangle", 530, 150, 275, 0.080]),
   time_extended: fixed(["sine", 523, 523, 140, 0.055], ["sine", 659, 659, 155, 0.055, 80],

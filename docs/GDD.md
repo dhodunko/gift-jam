@@ -9,6 +9,6 @@ Full version: `docs/GDD.html`. Decisions: `DECISIONS.md`. Sketches: `docs/sketch
 5. Win: all gifts delivered. Lose: timer runs out. Level 1 has no timer and is an interactive tutorial.
 6. Boards may have holes, cut corners, L/plus shapes or two separate parts.
 7. 30 levels with a growing difficulty curve; every level is proven solvable by the solver.
-8. Economy: 200 coins at start, +50 coins and 1 star for the first clear, +30 s costs 100 coins or a rewarded ad. Decision #33 sets each campaign countdown, including twists, to 65% of its previous value, rounded to whole seconds. Timed routes of three or more moves have a 22 s minimum, and shorter timed routes have a 14 s minimum.
+8. Economy: 200 coins at start, +50 coins and 1 star for the first clear, +30 s costs 100 coins or a rewarded ad. Decision #33 sets each campaign countdown to 65% of its previous value, rounded to whole seconds. Timed routes of three or more moves have a 22 s minimum, and shorter timed routes have a 14 s minimum.
 9. Monetization mock: rewarded, interstitial, shop (coin packs, starter pack, No Ads). No real payments.
 10. Juicy feedback: highlight, bump, sparkles + bell on delivery, celebration on clear. Ukrainian UI, portrait phone first.

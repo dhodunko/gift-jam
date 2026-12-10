@@ -20,25 +20,19 @@ interface ExitFace extends ExitDef {
   line: number;
 }
 
-export interface PuzzleState extends GameState {
-  queueCursor: number;
-}
-
 interface Transition {
-  state: PuzzleState;
+  state: GameState;
   result: MoveResult;
 }
 
 export class Board {
   private readonly grid: string[];
   private readonly exits: ExitFace[] = [];
-  private readonly queue: GiftDef[];
   private readonly columns: number;
-  readonly initial: PuzzleState;
+  readonly initial: GameState;
 
   constructor(level: LevelData) {
     this.grid = level.grid.slice();
-    this.queue = (level.spawns ?? []).map(({ gift }) => copyGift(gift));
     this.columns = this.grid.reduce((max, row) => Math.max(max, row.length), 0);
     for (const exit of level.exits) {
       const face = this.resolveExit(exit, this.columns);
@@ -46,19 +40,14 @@ export class Board {
     }
 
     const remaining = [0, 0, 0, 0, 0];
-    if (level.goals) {
-      for (const goal of level.goals) remaining[goal.color] = goal.count;
-    } else {
-      for (const gift of [...level.gifts, ...this.queue]) remaining[gift.color]++;
-    }
+    for (const gift of level.gifts) remaining[gift.color]++;
     this.initial = {
       levelId: level.id,
-      status: remaining.every(count => count === 0) ? GameStatus.Won : GameStatus.Playing,
+      status: level.gifts.length === 0 ? GameStatus.Won : GameStatus.Playing,
       gifts: level.gifts.map(gift => ({ ...copyGift(gift), delivered: false })),
       timeLeft: level.timeLimit,
       remaining,
       moves: 0,
-      queueCursor: 0,
     };
   }
 
@@ -116,9 +105,7 @@ export class Board {
     return placements;
   }
 
-  get queueLength(): number { return this.queue.length; }
-
-  apply(state: PuzzleState, move: Move): Transition {
+  apply(state: GameState, move: Move): Transition {
     const giftIndex = state.gifts.findIndex(gift => gift.id === move.giftId);
     const gift = state.gifts[giftIndex];
     const from: Cell = gift ? { x: gift.x, y: gift.y } : { x: -1, y: -1 };
@@ -148,7 +135,7 @@ export class Board {
   }
 
   /** Apply a placement already checked by reachable during solver expansion. */
-  applyPlacement(state: PuzzleState, giftIndex: number, anchor: Cell, exitId: number): Transition {
+  applyPlacement(state: GameState, giftIndex: number, anchor: Cell, exitId: number): Transition {
     const gift = state.gifts[giftIndex];
     return this.finish(state, giftIndex, {
       giftId: gift.id, from: { x: gift.x, y: gift.y }, to: { x: anchor.x, y: anchor.y },
@@ -156,7 +143,7 @@ export class Board {
     });
   }
 
-  private legacyMove(state: PuzzleState, move: Move, gift: GiftState, giftIndex: number, result: MoveResult): void {
+  private legacyMove(state: GameState, move: Move, gift: GiftState, giftIndex: number, result: MoveResult): void {
     const { dx = 0, dy = 0 } = move;
     const horizontal = Math.abs(dx) === 1 && dy === 0;
     const vertical = Math.abs(dy) === 1 && dx === 0;
@@ -181,7 +168,7 @@ export class Board {
     }
   }
 
-  private finish(state: PuzzleState, giftIndex: number, result: MoveResult): Transition {
+  private finish(state: GameState, giftIndex: number, result: MoveResult): Transition {
     const gift = state.gifts[giftIndex];
     const { from, to } = result;
     const delivered = result.exitId !== -1;
@@ -192,17 +179,8 @@ export class Board {
     next.gifts[giftIndex] = { ...gift, x: to.x, y: to.y, delivered };
     if (delivered) {
       next.remaining = state.remaining.slice();
-      next.remaining[gift.color] = Math.max(0, next.remaining[gift.color] - 1);
-      if (next.remaining.every(count => count === 0)) next.status = GameStatus.Won;
-    }
-    if (next.status === GameStatus.Playing) {
-      while (next.queueCursor < this.queue.length) {
-        const queued = this.queue[next.queueCursor];
-        if (!this.fits(queued, queued.x, queued.y, next.gifts, -1)) break;
-        next.gifts.push({ ...queued, delivered: false });
-        result.spawned.push(copyGift(queued));
-        next.queueCursor++;
-      }
+      next.remaining[gift.color]--;
+      if (next.gifts.every(gift => gift.delivered)) next.status = GameStatus.Won;
     }
     return { state: next, result };
   }

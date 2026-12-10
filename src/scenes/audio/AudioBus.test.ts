@@ -215,10 +215,10 @@ describe("AudioBus", () => {
   });
 });
 
-it("renders all 25 cues to their specified lengths with silent endpoints", () => {
+it("renders all 24 cues to their specified lengths with silent endpoints", () => {
   const { webAudio } = setup();
   const ids = Object.keys(SFX_DURATION) as SfxId[];
-  expect(ids).toHaveLength(25);
+  expect(ids).toHaveLength(24);
   for (const id of ids) {
     const clip = renderSfx(webAudio, id);
     const samples = clip.getChannelData(0);

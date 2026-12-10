@@ -1,7 +1,8 @@
 # Core handoff
 
 Import `createGame`, `Board` and `solve` from `src/core/index.ts`. They share the
-collision, conveyor, goal and FIFO spawn rules.
+collision and conveyor rules. A level is won when every board gift is
+delivered. Legacy twist data is ignored.
 
 ## Scenes
 
@@ -17,7 +18,7 @@ collision, conveyor, goal and FIFO spawn rules.
 - Successful commands emit `MoveApplied`, then `Delivered` on delivery,
   `StateChanged`, and `LevelWon` on victory. A bump emits `MoveApplied` alone
   and does not count. Terminal moves are silent. On delivery, `to` is the last
-  board anchor. Animate departure before showing spawned gifts.
+  board anchor.
 - Pass elapsed seconds to `tick()` during active gameplay. Withhold ticks and
   commands while paused or hidden. Expiry emits `StateChanged` then `LevelLost`.
   `addTime(seconds)` revives or extends a timed attempt after an approved grant.
@@ -28,9 +29,8 @@ collision, conveyor, goal and FIFO spawn rules.
 ## Levels
 
 - `solve(level, maxNodes)` runs deterministic breadth-first search for the
-  fewest drags, trying deliveries before parking moves. It can force a required
-  delivery when the spawn queue is empty, since removing that gift only opens
-  space. While a spawn is pending, moving before delivering can matter.
+  fewest drags, taking an available
+  delivery before parking moves, since removing that gift only opens space.
 - The cap counts expanded states, including the start. A winning child can
   finish during the last permitted expansion. An already-won start returns
   `[]`. `null` means exhaustion or a node cap that prevented a solution.
